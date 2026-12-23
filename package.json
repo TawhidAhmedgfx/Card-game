@@ -1,6 +1,6 @@
 {
   "name": "tash-adda",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,20 +13,12 @@
     "check": "tsc --noEmit && tsc -p server/tsconfig.json"
   },
   "dependencies": {
-    "@capacitor-community/text-to-speech": "^9.0.0",
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/app": "^9.0.3",
-    "@capacitor/core": "^9.2.1",
-    "@capacitor/haptics": "^9.0.0",
-    "@capacitor/push-notifications": "^9.0.3",
-    "@fontsource/baloo-da-2": "^5.3.1",
-    "@fontsource/hind-siliguri": "^5.3.1",
+    "@fontsource-variable/anek-bangla": "^5.3.1",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.7.2",
     "@cloudflare/workers-types": "^5.20261217.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",

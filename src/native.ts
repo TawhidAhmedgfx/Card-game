@@ -1,57 +1,32 @@
-// Everything that touches the phone itself. Each call is harmless in a normal browser.
-import { Capacitor } from '@capacitor/core';
-import { App } from '@capacitor/app';
-import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { PushNotifications } from '@capacitor/push-notifications';
-import { TextToSpeech } from '@capacitor-community/text-to-speech';
+// The few phone features our Android app offers to the page. Every call is harmless in a normal browser.
+interface Shell {
+  table(on: boolean): void; minimize(): void; speak(text: string, lang: string): void; buzz(ms: number): void; bars(color: string, light: boolean): void;
+  signIn(server: string, token: string): void; signOut(): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
+  callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string;
+}
+const shell = (globalThis as any).Shell as Shell | undefined;
+export const isApp = !!shell;
+export const isAndroid = /Android/.test(navigator.userAgent);
+const safe = <T,>(f: () => T, d: T): T => { try { return shell ? f() : d; } catch (e) { console.error('shell', e); return d; } };
 
-/** Small bridge offered by our own Android activity: screen rotation and full screen for the table. */
-const shell = (globalThis as any).Shell as { table(on: boolean): void; minimize(): void; speak?(text: string): void } | undefined;
-export const isApp = Capacitor.isNativePlatform() || !!shell;
-const plugins = Capacitor.isNativePlatform();
-export const tableMode = (on: boolean) => shell?.table(on);
-export const pushReady = plugins && import.meta.env.VITE_PUSH === '1';
-export const buzz = () => { if (plugins) Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}); else navigator.vibrate?.(12); };
-
-export async function setupPush(onToken: (t: string) => void, onOpen: (target: string) => void) {
-  if (!pushReady) return;
-  await PushNotifications.removeAllListeners();
-  await PushNotifications.addListener('registration', t => onToken(t.value));
-  await PushNotifications.addListener('registrationError', e => console.error('push', e));
-  await PushNotifications.addListener('pushNotificationActionPerformed', a => onOpen(String(a.notification.data?.open ?? '')));
-  for (const c of [{ id: 'messages', name: 'মেসেজ' }, { id: 'calls', name: 'কল' }, { id: 'games', name: 'খেলার ডাক' }])
-    await PushNotifications.createChannel({ ...c, importance: c.id === 'calls' ? 5 : 4, visibility: 0, vibration: true });
-  const p = await PushNotifications.requestPermissions();
-  if (p.receive === 'granted') await PushNotifications.register();
-}
-export const clearNotices = () => { if (pushReady) PushNotifications.removeAllDeliveredNotifications().catch(() => {}); };
-export function onVisible(cb: (on: boolean) => void) {
-  if (plugins) App.addListener('appStateChange', s => cb(s.isActive));
-  else document.addEventListener('visibilitychange', () => cb(!document.hidden));
-}
-export function onBack(cb: () => boolean) { if (plugins) App.addListener('backButton', () => { if (!cb()) App.minimizeApp(); }); else (globalThis as any).onShellBack = () => { if (!cb()) shell?.minimize(); }; }
-export async function speak(text: string) {
-  if (shell?.speak) return shell.speak(text);
-  try { await TextToSpeech.stop(); await TextToSpeech.speak({ text, lang: 'bn-BD', rate: 1 }); } catch { /* no Bangla voice on this device */ }
-}
-
-// ---------- Small sounds, made on the spot ----------
-let ac: AudioContext | null = null;
-export const audio = () => (ac ??= new AudioContext());
-export function tone(freqs: number[], len = 0.09, gain = 0.08) {
-  try {
-    const a = audio(); if (a.state === 'suspended') void a.resume();
-    freqs.forEach((f, i) => {
-      const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * len;
-      o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len * 1.6);
-      o.connect(g).connect(a.destination); o.start(t); o.stop(t + len * 1.7);
-    });
-  } catch { /* sound is optional */ }
-}
-let ringer: ReturnType<typeof setInterval> | null = null;
-export function ring(on: 'in' | 'out' | null) {
-  if (ringer) clearInterval(ringer); ringer = null;
-  if (!on) return;
-  const go = () => { on === 'in' ? tone([660, 880, 660, 880], 0.16, 0.16) : tone([440, 440], 0.4, 0.04); if (on === 'in' && plugins) Haptics.vibrate({ duration: 400 }).catch(() => {}); };
-  go(); ringer = setInterval(go, on === 'in' ? 1800 : 3000);
+let vibrate = true;
+export const setVibrate = (on: boolean) => { vibrate = on; };
+export const buzz = (ms = 12) => { if (!vibrate) return; if (shell) safe(() => shell.buzz(ms), undefined); else navigator.vibrate?.(ms); };
+export const tableMode = (on: boolean) => { safe(() => shell!.table(on), undefined); };
+export const bars = (color: string, light: boolean) => { safe(() => shell!.bars(color, light), undefined); document.querySelector('meta[name=theme-color]')?.setAttribute('content', color); };
+export const signInShell = (server: string, token: string) => { safe(() => shell!.signIn(server, token), undefined); };
+export const signOutShell = () => { safe(() => shell!.signOut(), undefined); };
+export const background = (on: boolean) => { safe(() => shell!.background(on), undefined); };
+export const isBackground = () => safe(() => shell!.isBackground(), false);
+export const askBattery = () => { safe(() => shell!.battery(), undefined); };
+export const batteryOk = () => safe(() => shell!.batteryOk(), true);
+export const callAudio = (on: boolean, speaker = true) => { safe(() => shell!.callAudio(on, speaker), undefined); };
+export const takeOpen = () => safe(() => shell!.takeOpen(), '');
+export const clearNotices = () => { safe(() => shell!.clearNotices(), undefined); };
+export const appVersion = () => safe(() => shell!.version(), __VERSION__);
+export function onBack(cb: () => boolean) { (globalThis as any).onShellBack = () => { if (!cb()) safe(() => shell!.minimize(), undefined); }; }
+export function onOpen(cb: (target: string) => void) { (globalThis as any).onShellOpen = () => { const o = takeOpen(); if (o) cb(o); }; }
+export function speak(text: string, lang: 'bn' | 'en') {
+  if (shell) return void safe(() => shell.speak(text, lang), undefined);
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'bn' ? 'bn-BD' : 'en-US'; speechSynthesis.speak(u); } catch { /* no voice here */ }
 }

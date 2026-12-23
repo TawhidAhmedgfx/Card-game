@@ -1,34 +1,53 @@
-import { useState } from 'react';
-import { makeCard } from '../shared/cards';
-import { NO_SERVER, enter, startDemo, startPractice } from './store';
-import { Btn, PlayingCard, cx } from './ui';
+import { useEffect, useState } from 'react';
+import { Bot, Download, Hash, KeyRound, User } from 'lucide-react';
+import { ApiError, enter, findServer, setPrefs, useStore } from './store';
+import { t } from './i18n';
+import { isAndroid, isApp } from './native';
+import { Btn, Pick, Sheet } from './ui';
+import { Hero } from './Hero';
+import { PracticeSheet } from './Setup';
 
-export function Login() {
-  const [isNew, setNew] = useState(true), [f, setF] = useState({ name: '', pin: '', code: '' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const field = (k: keyof typeof f, label: string, note: string, extra = {}) => (
-    <label className="block"><span className="font-medium">{label}</span>
-      <input value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} {...extra} className="mt-1 h-12 w-full rounded-xl border border-line bg-soft px-4 text-lg" />
-      <span className="text-sm text-mute">{note}</span></label>
-  );
+const latin = (x: string) => x.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+function Field({ icon, label, note, value, onChange, ...p }: { icon: React.ReactNode; label: string; note?: string; value: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
   return (
-    <div className="felt min-h-full"><div className="mx-auto flex min-h-screen max-w-md flex-col">
-      <div className="top flex h-56 shrink-0 items-end justify-center pb-3">
-        {[makeCard(0, 14), makeCard(1, 13), makeCard(2, 12), makeCard(3, 11)].map((c, i) => <PlayingCard key={c} c={c} w={104} style={{ transform: `rotate(${(i - 1.5) * 13}deg) translateY(${Math.abs(i - 1.5) ** 2 * 9}px)`, marginLeft: i ? -46 : 0 }} />)}
+    <label className="block"><span className="mb-1.5 block text-[15px] font-semibold">{label}</span>
+      <span className="rk flex h-13 items-center gap-3 bg-s2 px-4.5 text-mute ring-1 ring-line focus-within:ring-2 focus-within:ring-acc">{icon}<input {...p} value={value} onChange={e => onChange(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent text-lg text-ink outline-none" /></span>
+      {note && <span className="mt-1 block text-[13px] leading-snug text-mute">{note}</span>}</label>
+  );
+}
+export function Login() {
+  const { server, prefs } = useStore(s => s), [kind, setKind] = useState<'signup' | 'login'>('signup'), [fresh, setFresh] = useState(false), [practice, setPractice] = useState(false), [form, setForm] = useState(false);
+  const [name, setName] = useState(''), [pin, setPin] = useState(''), [code, setCode] = useState(() => new URLSearchParams(location.search).get('g') ?? ''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { if (!server) return; let on = true; fetch(`${server}/api/health`).then(r => r.json()).then(j => on && setFresh(!!j.fresh)).catch(() => {}); return () => { on = false; }; }, [server]);
+  // Without an address yet, keep looking for the server
+  useEffect(() => { if (server) return; const i = setInterval(() => void findServer(), 15_000); return () => clearInterval(i); }, [server]);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault(); if (busy) return;
+    setBusy(true); setErr('');
+    try { await enter(kind, name.trim(), latin(pin), code.trim()); } catch (x) { setErr(x instanceof ApiError ? x.message : t('e_failed')); setBusy(false); }
+  };
+  const isNew = kind === 'signup';
+  const open = (k: typeof kind) => { setKind(k); setErr(''); setForm(true); };
+  return (
+    <div className="relative h-full overflow-hidden">
+      <Hero game="callbridge" className="absolute inset-x-0 top-0 h-[74%]" />
+      <div className="top absolute top-0 right-0 z-10 p-3 [--pt:12px]"><div className="w-44"><Pick label={t('language')} value={prefs.lang} options={[['bn', 'বাংলা'], ['en', 'English']]} onChange={lang => setPrefs({ lang })} /></div></div>
+      <div className="bottom relative mx-auto flex h-full max-w-md flex-col justify-end px-5 [--pb:22px]">
+        <h1 className="title text-center text-[3.4rem]">{t('app')}</h1><p className="mt-2 mb-8 text-center text-lg text-mute">{t('tagline')}</p>
+        {server ? <><Btn kind="white" className="min-h-14 w-full text-lg" onClick={() => open('signup')}>{t('newAcc')}</Btn><Btn kind="soft" className="mt-3 min-h-14 w-full text-lg" onClick={() => open('login')}>{t('oldAcc')}</Btn></>
+          : <p className="box p-4 text-center leading-snug text-mute">{t('noServer')}</p>}
+        <button onClick={() => setPractice(true)} className="mt-2 flex min-h-13 items-center justify-center gap-2 font-semibold text-mute"><Bot size={20} />{t('practiceNoAcc')}</button>
+        {!isApp && isAndroid && server && <a href={`${server}/app`} className="flex items-center justify-center gap-2 py-2 font-semibold"><Download size={19} />{t('getApp')}</a>}
+        <p className="mt-2 text-center text-[13px] text-mute">Made by Tawhid Ahmed</p>
       </div>
-      <form className="bottom flex-1 space-y-4 px-6 pt-6 [--pb:32px]" onSubmit={async e => { e.preventDefault(); setErr(''); setBusy(true); try { await enter(isNew ? 'signup' : 'login', f.name, f.pin, f.code); } catch (x) { setErr((x as Error).message); } setBusy(false); }}>
-        <div className="text-center"><h1 className="font-show text-4xl leading-tight font-bold text-gold">তাস আড্ডা</h1><p className="text-mute">বন্ধুদের তাসের টেবিল</p></div>
-        {NO_SERVER ? <div className="space-y-3 rounded-xl border border-line bg-soft p-4"><p>এটা টেস্ট ভার্সন, সার্ভার এখনো যুক্ত হয়নি। বটের সাথে খেলা যাবে, আর ডেমোতে পুরো অ্যাপ ঘুরে দেখা যাবে।</p><Btn type="button" className="w-full" onClick={startDemo}>পুরো অ্যাপ ঘুরে দেখো</Btn></div> : <>
-          <div className="flex gap-6 border-b border-line">{[true, false].map(x => <button type="button" key={String(x)} onClick={() => { setNew(x); setErr(''); }} className={cx('-mb-px min-h-11 border-b-3 font-semibold', x === isNew ? 'border-gold' : 'border-transparent text-mute')}>{x ? 'নতুন অ্যাকাউন্ট' : 'আগের অ্যাকাউন্ট'}</button>)}</div>
-          {field('name', 'তোমার নাম', 'বন্ধুরা এই নামেই তোমাকে দেখবে', { maxLength: 24, autoComplete: 'username', required: true })}
-          {field('pin', 'গোপন পিন', isNew ? '৪ থেকে ৮ সংখ্যা। ফোন বদলালে এটা দিয়ে ঢুকবে' : 'অ্যাকাউন্ট খোলার সময় যেটা দিয়েছিলে', { type: 'password', inputMode: 'numeric', pattern: '[0-9]{4,8}', maxLength: 8, autoComplete: isNew ? 'new-password' : 'current-password', required: true })}
-          {isNew && field('code', 'গ্রুপ কোড', 'যে তোমাকে অ্যাপ দিয়েছে তার কাছে পাবে', { autoCapitalize: 'none', autoComplete: 'off', required: true })}
-          {err && <p role="alert" className="font-medium text-[#ff9aa1]">{err}</p>}
-          <Btn className="w-full" disabled={busy}>{busy ? 'একটু দাঁড়াও…' : isNew ? 'আড্ডায় ঢোকো' : 'লগইন করো'}</Btn>
-        </>}
-        <div className="space-y-2"><p className="font-medium">বটের সাথে খেলো</p><div className="flex gap-2">
-          <Btn type="button" kind="line" className="flex-1 px-2" onClick={() => startPractice('callbridge', { rounds: 1, mustBeat: true }, 3)}>কল ব্রিজ</Btn>
-          <Btn type="button" kind="line" className="flex-1 px-2" onClick={() => startPractice('teenpatti', { rounds: 5 }, 4)}>তিন পাত্তি</Btn></div></div>
-      </form>
-    </div></div>
+      {form && server && <Sheet title={t(isNew ? 'newAcc' : 'oldAcc')} onClose={() => setForm(false)}><form onSubmit={go} className="space-y-4">
+        <Field icon={<User size={20} />} label={t('name')} note={isNew ? t('nameNote') : undefined} value={name} onChange={setName} maxLength={24} autoComplete="username" required />
+        <Field icon={<KeyRound size={20} />} label={t('pin')} note={isNew ? t('pinNote') : undefined} value={pin} onChange={setPin} type="password" inputMode="numeric" maxLength={8} autoComplete={isNew ? 'new-password' : 'current-password'} required />
+        {isNew && <Field icon={<Hash size={20} />} label={t('groupCode')} note={t(fresh ? 'codeFresh' : 'codeNote')} value={code} onChange={setCode} maxLength={24} autoCapitalize="none" autoComplete="off" required />}
+        {err && <p role="alert" className="font-semibold text-bad">{err}</p>}
+        <Btn className="min-h-14 w-full text-lg" disabled={busy}>{busy ? t('wait') : t(isNew ? 'join' : 'login')}</Btn>
+      </form></Sheet>}
+      {practice && <PracticeSheet onClose={() => setPractice(false)} />}
+    </div>
   );
 }
