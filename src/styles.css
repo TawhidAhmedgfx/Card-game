@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+@import '@fontsource/hind-siliguri/400.css';
+@import '@fontsource/hind-siliguri/500.css';
+@import '@fontsource/hind-siliguri/600.css';
+@import '@fontsource/baloo-da-2/600.css';
+@import '@fontsource/baloo-da-2/700.css';
+
+@theme {
+  --font-sans: 'Hind Siliguri', system-ui, sans-serif;
+  --font-show: 'Baloo Da 2', 'Hind Siliguri', sans-serif;
+  --color-ink: var(--ink); --color-paper: var(--paper); --color-card: var(--card); --color-line: var(--line);
+  --color-mute: var(--mute); --color-red: var(--red); --color-leaf: var(--leaf); --color-gold: #f5b82e; --color-soft: var(--soft);
+}
+:root { --ink: #14332b; --paper: #f3f9f5; --card: #fff; --line: #d8e7de; --mute: #587369; --red: #cf2139; --leaf: #0b7a53; --soft: #e4f1ea; color-scheme: light; }
+.dark { --ink: #e9f4ee; --paper: #0d211b; --card: #153129; --line: #26483d; --mute: #9ab8ac; --red: #e8455b; --leaf: #3cc390; --soft: #1c3d33; color-scheme: dark; }
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; overscroll-behavior: none; user-select: none; }
+input, textarea, .pick { user-select: text; }
+button { cursor: pointer; } button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+.top { padding-top: calc(max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)) + var(--pt, 0px)); }
+.bottom { padding-bottom: calc(max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)) + var(--pb, 0px)); }
+.noscroll::-webkit-scrollbar { display: none; } .noscroll { scrollbar-width: none; }
+
+/* The gamcha: a woven check cloth. Used for the table and for each game's tile. */
+.gamcha { --c: #0c6b4c; --d: #0a5a40; --s: #e9c04a; background-color: var(--c);
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 26px, color-mix(in srgb, var(--d) 75%, transparent) 26px 52px),
+    repeating-linear-gradient(90deg, transparent 0 26px, color-mix(in srgb, var(--d) 75%, transparent) 26px 52px),
+    repeating-linear-gradient(0deg, transparent 0 51px, color-mix(in srgb, var(--s) 32%, transparent) 51px 52px),
+    repeating-linear-gradient(90deg, transparent 0 51px, color-mix(in srgb, var(--s) 32%, transparent) 51px 52px); }
+.gamcha.lal { --c: #b51f35; --d: #96182b; --s: #ffe2a0; }
+.gamcha.neel { --c: #1f4f8f; --d: #183f75; --s: #ffd97a; }
+/* Selvedge: the striped end of the cloth */
+.par { height: 10px; background: linear-gradient(180deg, #cf2139 0 3px, #fff 3px 5px, #f5b82e 5px 7px, #cf2139 7px 10px); }
+
+/* Playing card */
+.pc { --w: 58px; width: var(--w); height: calc(var(--w) * 1.42); border-radius: calc(var(--w) * .12); background: #fff; color: #17211e; position: relative; flex: none;
+  box-shadow: 0 0 0 1px rgb(10 40 30 / .16), 0 2px 5px rgb(5 30 20 / .22); font-family: var(--font-show); font-weight: 700; line-height: 1; }
+.pc.r { color: #cf2139; }
+.pc .ix { position: absolute; left: 9%; top: 7%; display: grid; justify-items: center; gap: calc(var(--w) * .04); width: calc(var(--w) * .27); font-size: calc(var(--w) * .36); letter-spacing: -.06em; }
+.pc .ix svg { width: calc(var(--w) * .22); }
+.pc .mid { position: absolute; right: 9%; bottom: 8%; width: calc(var(--w) * .5); display: grid; justify-items: end; }
+.pc .mid svg { width: 100%; }
+.pc .face { position: absolute; right: 8%; bottom: 9%; font-size: calc(var(--w) * .25); text-align: right; display: grid; justify-items: end; gap: calc(var(--w) * .06); }
+.pc .face svg { width: calc(var(--w) * .36); }
+.pc.back { background: #cf2139; box-shadow: inset 0 0 0 calc(var(--w) * .06) #fff, 0 0 0 1px rgb(10 40 30 / .2), 0 2px 5px rgb(5 30 20 / .22);
+  background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 226 160 / .55) 4px 5px), repeating-linear-gradient(-45deg, transparent 0 4px, rgb(255 226 160 / .55) 4px 5px); }
+
+.hand .pc { transition: transform .14s, filter .14s; }
+.hand .pc.tight:not(.up) :is(.mid, .face) { visibility: hidden; }
+.hand .pc.no { filter: brightness(.72) saturate(.7); }
+.hand .pc.up { transform: translateY(-22px); }
+.hand .pc.tip { box-shadow: 0 0 0 3px var(--color-gold), 0 4px 14px rgb(245 184 46 / .6); }
+.thrown { animation: thrown .24s ease-out; }
+@keyframes thrown { from { transform: translate(var(--fx), var(--fy)) rotate(-12deg) scale(1.1); opacity: .3; } }
+.taken { animation: taken .5s .85s ease-in forwards; }
+@keyframes taken { to { transform: translate(var(--tx), var(--ty)) scale(.3); opacity: 0; } }
+.pop { animation: pop 2.4s ease-out forwards; }
+@keyframes pop { 0% { transform: scale(.3); opacity: 0; } 12% { transform: scale(1.25); opacity: 1; } 80% { transform: translateY(-14px); opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
+
+@property --p { syntax: '<number>'; inherits: false; initial-value: 100; }
+.clock { --p: 100; background: conic-gradient(var(--color-gold) calc(var(--p) * 1%), rgb(255 255 255 / .25) 0); animation: clock linear forwards; }
+@keyframes clock { from { --p: 100; } to { --p: 0; } }
+.sheet { animation: sheet .2s ease-out; } @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+.ringing { animation: ringing 1.3s ease-out infinite; } @keyframes ringing { from { box-shadow: 0 0 0 0 rgb(245 184 46 / .7); } to { box-shadow: 0 0 0 34px rgb(245 184 46 / 0); } }
+@media (prefers-reduced-motion: reduce) { .thrown, .sheet, .ringing, .pop { animation-duration: .01s; } .pop { animation: none; } }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">তাস আড্ডা</string>
+    <string name="title_activity_main">তাস আড্ডা</string>
+    <string name="package_name">com.tawhidahmed.tashadda</string>
+    <string name="custom_url_scheme">com.tawhidahmed.tashadda</string>
+</resources>

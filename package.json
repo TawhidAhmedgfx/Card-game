@@ -1,0 +1,40 @@
+{
+  "name": "tash-adda",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "server": "wrangler dev -c server/wrangler.jsonc --port 8787",
+    "test": "vitest run",
+    "android": "npm run build && cap sync android",
+    "test:server": "esbuild test/server.e2e.mjs --bundle --platform=node --format=esm --outfile=/tmp/ta-e2e.mjs --log-level=error && node /tmp/ta-e2e.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^9.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.3",
+    "@fontsource/baloo-da-2": "^5.3.1",
+    "@fontsource/hind-siliguri": "^5.3.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
