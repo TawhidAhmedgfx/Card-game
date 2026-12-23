@@ -5,11 +5,17 @@ export const SPADE = 0, HEART = 1, CLUB = 2, DIAMOND = 3;
 export const suitOf = (c: Card) => Math.floor(c / 13);
 export const rankOf = (c: Card) => (c % 13) + 2;
 export const makeCard = (suit: number, rank: number): Card => suit * 13 + rank - 2;
-export const SUIT_BN = ['স্পেড', 'হার্ট', 'ক্লাব', 'ডায়মন্ড'];
-export const rankText = (c: Card) => ['J', 'Q', 'K', 'A'][rankOf(c) - 11] ?? String(rankOf(c));
-const RANK_BN: Record<number, string> = { 11: 'গোলাম', 12: 'রানি', 13: 'রাজা', 14: 'টেক্কা' };
+
+/** Text in both app languages. */
+export interface Lang2 { bn: string; en: string }
+export const L = (bn: string, en: string): Lang2 => ({ bn, en });
 export const bn = (n: number | string) => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[+d]);
-export const cardBn = (c: Card) => `${SUIT_BN[suitOf(c)]}-এর ${RANK_BN[rankOf(c)] ?? bn(rankOf(c))}`;
+export const SUIT = [L('স্পেড', 'Spades'), L('হার্ট', 'Hearts'), L('ক্লাব', 'Clubs'), L('ডায়মন্ড', 'Diamonds')];
+const RANK: Record<number, Lang2> = { 11: L('গোলাম', 'Jack'), 12: L('রানি', 'Queen'), 13: L('রাজা', 'King'), 14: L('টেক্কা', 'Ace') };
+export const cardName = (c: Card): Lang2 => {
+  const r = RANK[rankOf(c)], s = SUIT[suitOf(c)];
+  return L(`${s.bn}-এর ${r?.bn ?? bn(rankOf(c))}`, `${r?.en ?? rankOf(c)} of ${s.en}`);
+};
 
 export function shuffle<T>(a: T[], rng: Rng): T[] {
   for (let i = a.length - 1; i > 0; i--) {

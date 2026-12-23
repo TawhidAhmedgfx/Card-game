@@ -1,9 +1,9 @@
-import { Card, Rng, SPADE, bn, cardBn, deck, rankOf, shuffle, suitOf, SUIT_BN } from './cards';
+import { Card, L, Lang2, Rng, SPADE, SUIT, bn, cardName, deck, rankOf, shuffle, suitOf } from './cards';
 
 export interface CBOpts { rounds: number; mustBeat: boolean }
 export interface CBState {
   kind: 'callbridge'; opts: CBOpts;
-  phase: 'bid' | 'play' | 'trickEnd' | 'roundEnd' | 'over';
+  phase: 'deal' | 'bid' | 'play' | 'trickEnd' | 'roundEnd' | 'over';
   round: number; dealer: number; turn: number;
   hands: Card[][]; bids: (number | null)[]; won: number[];
   trick: { seat: number; card: Card }[]; winner: number;
@@ -20,7 +20,7 @@ export const cbTotals = (scores: number[][]) =>
 
 export function cbInit(opts: CBOpts, rng: Rng): CBState {
   const s: CBState = {
-    kind: 'callbridge', opts, phase: 'bid', round: 0, dealer: Math.floor(rng() * N), turn: 0,
+    kind: 'callbridge', opts, phase: 'deal', round: 0, dealer: Math.floor(rng() * N), turn: 0,
     hands: [], bids: [], won: [], trick: [], winner: -1, played: [], voids: [], scores: [],
   };
   deal(s, rng);
@@ -35,7 +35,7 @@ function deal(s: CBState, rng: Rng) {
   s.bids = [null, null, null, null]; s.won = [0, 0, 0, 0];
   s.trick = []; s.played = []; s.winner = -1;
   s.voids = s.hands.map(() => [false, false, false, false]);
-  s.turn = next(s.dealer); s.phase = 'bid';
+  s.turn = next(s.dealer); s.phase = 'deal';
 }
 
 export function trickWinner(trick: { seat: number; card: Card }[]) {
@@ -81,9 +81,10 @@ export function cbAct(s: CBState, seat: number, a: CBAction): boolean {
   }
   return false;
 }
-/** Moves past trickEnd / roundEnd. */
+/** Moves past the deal, a finished trick or a finished round. */
 export function cbAdvance(s: CBState, rng: Rng) {
-  if (s.phase === 'trickEnd') {
+  if (s.phase === 'deal') s.phase = 'bid';
+  else if (s.phase === 'trickEnd') {
     s.turn = s.winner; s.trick = []; s.winner = -1;
     if (s.hands[0].length) { s.phase = 'play'; return; }
     s.scores.push(s.bids.map((b, i) => cbScore(b!, s.won[i])));
@@ -166,60 +167,84 @@ function guessHands(v: CBView, rng: Rng): Card[][] {
   }
   throw new Error('could not place cards');
 }
-function playout(v: CBView, hands: Card[][], first: Card, rng: Rng): number {
+/** Plays one imagined game to the end, starting with `first`. */
+function playout(v: CBView, hands: Card[][], first: Card, rng: Rng) {
   const h = hands.map(x => [...x]), won = [...v.won];
-  let trick = [...v.trick], turn = v.me, card: Card | null = first;
+  let trick = [...v.trick], turn = v.me, card: Card | null = first, took: boolean | null = null;
   while (true) {
     const c: Card = card ?? quick(h[turn], trick, v.opts.mustBeat, v.bids[turn]! - won[turn], rng);
     card = null;
     h[turn].splice(h[turn].indexOf(c), 1);
     trick.push({ seat: turn, card: c });
-    if (trick.length === N) { turn = trickWinner(trick).seat; won[turn]++; trick = []; if (!h[turn].length) break; }
+    if (trick.length === N) { turn = trickWinner(trick).seat; took ??= turn === v.me; won[turn]++; trick = []; if (!h[turn].length) break; }
     else turn = next(turn);
   }
   const sc = won.map((w, i) => cbScore(v.bids[i]!, w));
-  return sc[v.me] - (sc.reduce((a, b) => a + b, 0) - sc[v.me]) / 6;
+  return { took: took!, made: won[v.me] >= v.bids[v.me]!, value: sc[v.me] - (sc.reduce((a, b) => a + b, 0) - sc[v.me]) / 6 };
 }
-export interface Hint { action: any; title: string; why: string }
-
-export function cbBest(v: CBView, samples: number, rng: Rng): Card {
-  const legal = cbLegal(v.hand, v.trick, v.opts.mustBeat);
-  if (legal.length === 1) return legal[0];
-  const total = legal.map(() => 0);
+export interface Look { card: Card; take: number; make: number; value: number }
+/** For every card you may play: chance to take this trick, chance to make your call, and overall worth. Best first. */
+export function cbLook(v: CBView, samples: number, rng: Rng): Look[] {
+  const looks = cbLegal(v.hand, v.trick, v.opts.mustBeat).map(card => ({ card, take: 0, make: 0, value: 0 }));
   for (let i = 0; i < samples; i++) {
     const hands = guessHands(v, rng);
-    legal.forEach((c, k) => (total[k] += playout(v, hands, c, rng)));
+    for (const l of looks) { const r = playout(v, hands, l.card, rng); l.take += +r.took / samples; l.make += +r.made / samples; l.value += r.value / samples; }
   }
-  let b = 0;
-  for (let k = 1; k < legal.length; k++)
-    if (total[k] > total[b] + 1e-9 || (Math.abs(total[k] - total[b]) < 1e-9 && rankOf(legal[k]) < rankOf(legal[b]))) b = k;
-  return legal[b];
+  return looks.sort((a, b) => (Math.abs(a.value - b.value) > 1e-9 ? b.value - a.value : rankOf(a.card) - rankOf(b.card)));
 }
-export const cbBot = (v: CBView, rng: Rng): CBAction =>
-  v.phase === 'bid' ? { t: 'bid', n: estimateBid(v.hand) } : { t: 'play', card: cbBest(v, 12, rng) };
-
-export function cbTutor(v: CBView, rng: Rng): Hint {
-  if (v.phase === 'bid') {
-    const n = estimateBid(v.hand);
-    const sp = v.hand.filter(c => suitOf(c) === SPADE).length;
-    const top = v.hand.filter(c => rankOf(c) >= 13).length;
-    return { action: { t: 'bid', n }, title: `${bn(n)} কল দাও`, why: `তোমার হাতে স্পেড ${bn(sp)}টা, আর টেক্কা-রাজা মিলে ${bn(top)}টা। এতে ${bn(n)} পিট তোলা নিরাপদ।` };
-  }
+export const cbBot = (v: CBView, rng: Rng): CBAction => {
+  if (v.phase === 'bid') return { t: 'bid', n: estimateBid(v.hand) };
   const legal = cbLegal(v.hand, v.trick, v.opts.mustBeat);
-  const card = cbBest(v, 150, rng);
-  const need = v.bids[v.me]! - v.won[v.me], s = suitOf(card);
-  const wins = trickWinner([...v.trick, { seat: v.me, card }]).seat === v.me;
-  let why: string;
-  if (legal.length === 1) why = 'নিয়ম অনুযায়ী এখন শুধু এই তাসটাই ফেলা যাবে।';
-  else if (!v.trick.length)
-    why = rankOf(card) === 14 ? 'টেক্কা দিয়ে শুরু করো, এই পিট পাওয়ার সুযোগ সবচেয়ে বেশি।'
-      : rankOf(card) >= 12 ? `${SUIT_BN[s]}-এ তোমার জোর আছে, তাই এটা দিয়ে চাপ দাও।`
-      : 'ছোট তাস দিয়ে শুরু করো, বড় তাসগুলো পরে কাজে লাগবে।';
-  else if (wins && v.trick.length === 3) why = 'তুমি শেষে ফেলছ, এই তাসেই পিট তোমার।';
-  else if (wins && s === SPADE && suitOf(v.trick[0].card) !== SPADE) why = 'এই রঙ তোমার হাতে নেই, তাই স্পেড দিয়ে কেটে পিট নাও।';
-  else if (wins) why = 'এখন পর্যন্ত এটাই সবচেয়ে বড়, পিট পাওয়ার ভালো সুযোগ।';
-  else why = 'এই পিট তোমার পাওয়ার কথা না, তাই কম দামের তাস ছেড়ে দাও।';
-  if (need > 0) why += ` কল পূরণে আর ${bn(need)} পিট লাগবে।`;
-  else why += ' তোমার কল পূরণ হয়ে গেছে।';
-  return { action: { t: 'play', card }, title: `${cardBn(card)} ফেলো`, why };
+  return { t: 'play', card: legal.length === 1 ? legal[0] : cbLook(v, 12, rng)[0].card };
+};
+
+// ---------- Tutor ----------
+export interface Lesson { action: any; title: Lang2; lines: Lang2[]; looks?: Look[] }
+const pct = (x: number) => Math.round(x * 100);
+
+/** Training: says what to do, why, and what it leads to. */
+export function cbTeach(v: CBView, rng: Rng): Lesson {
+  if (v.phase === 'bid') {
+    const n = estimateBid(v.hand), sp = v.hand.filter(c => suitOf(c) === SPADE).length, top = v.hand.filter(c => rankOf(c) >= 13).length;
+    return { action: { t: 'bid', n }, title: L(`${bn(n)} কল দাও`, `Call ${n}`), lines: [
+      L(`তোমার স্পেড ${bn(sp)}টা, টেক্কা-রাজা ${bn(top)}টা। টেক্কা প্রায় নিশ্চিত পিট, আর ৪টার বেশি স্পেড থাকলে বাড়তি পিট আসে।`, `You hold ${sp} spades and ${top} aces or kings. An ace is almost a sure trick, and every spade past the fourth adds one.`),
+      L(`ফল: কল পূরণ হলে +${bn(n)}, না হলে -${bn(n)}।`, `Result: make it and score +${n}, miss it and lose ${n}.`)] };
+  }
+  const looks = cbLook(v, 160, rng), best = looks[0].card;
+  return { action: { t: 'play', card: best }, title: L(`${cardName(best).bn} ফেলো`, `Play the ${cardName(best).en}`), lines: cbExplain(v, best, looks), looks };
+}
+/** What happens if you play this card. Works for any card in the hand, not only the best one. */
+export function cbExplain(v: CBView, card: Card, looks: Look[]): Lang2[] {
+  const me = looks.find(l => l.card === card);
+  if (!me) return [L('নিয়মে এই তাস এখন দেওয়া যাবে না। প্রথমে যে রঙ পড়েছে সেটাই দিতে হবে।', 'The rules do not allow this card now. You have to follow the suit that was led.')];
+  const need = v.bids[v.me]! - v.won[v.me], s = suitOf(card), led = v.trick.length ? suitOf(v.trick[0].card) : s, above = 14 - rankOf(card), after = 3 - v.trick.length;
+  const wins = trickWinner([...v.trick, { seat: v.me, card }]).seat === v.me, out: Lang2[] = [];
+  if (looks.length === 1) out.push(L('নিয়ম অনুযায়ী এখন শুধু এই তাসটাই ফেলা যায়।', 'This is the only card the rules allow right now.'));
+  else if (!v.trick.length) out.push(
+    rankOf(card) === 14 && s !== SPADE ? L('এই রঙে টেক্কার চেয়ে বড় কিছু নেই। কেউ তুরুপ না করলে পিট তোমার।', 'Nothing beats the ace in this suit. Unless someone trumps it, the trick is yours.')
+      : s === SPADE ? L('স্পেড দিয়ে শুরু করলে সবার তুরুপ বের হয়ে আসে, পরে তোমার বড় তাস নিরাপদ হয়।', 'Leading spades pulls trumps out of everyone, so your big cards are safer later.')
+      : rankOf(card) >= 11 ? L(`বড় তাস দিয়ে শুরু। এর উপরে আরও ${bn(above)}টা তাস আছে, কারও হাতে থাকলে পিট হারাবে।`, `You are leading high. ${above} bigger card${above > 1 ? 's' : ''} could still beat it.`)
+      : L('ছোট তাসে শুরু করলে অন্যরা বড় তাস খরচ করে, তোমারগুলো পরের জন্য থাকে।', 'Leading low makes others spend big cards and keeps yours for later.'));
+  else if (wins && after === 0) out.push(L('তুমি সবার শেষে ফেলছ, তাই এই তাসেই পিট নিশ্চিত তোমার।', 'You are last to play, so this card takes the trick for certain.'));
+  else if (wins && s === SPADE && led !== SPADE) out.push(L(`${SUIT[led].bn} তোমার হাতে নেই, তাই স্পেড দিয়ে তুরুপ। কেউ বড় স্পেড দিলেই শুধু হারবে।`, `You have no ${SUIT[led].en}, so you trump with a spade. Only a bigger spade can beat you.`));
+  else if (wins) out.push(L(`এখন পর্যন্ত এটাই সবচেয়ে বড়। তবে তোমার পরে আরও ${bn(after)} জন ফেলবে।`, `This is the highest so far, but ${after} more will play after you.`));
+  else out.push(L('এই তাসে পিট হবে না। তাই কাজে কম লাগে এমন তাস ছাড়াই ভালো।', 'This card cannot win the trick, so give away something you do not need.'));
+  out.push(L(`ফল: পিট পাওয়ার সম্ভাবনা ${bn(pct(me.take))}%, কল পূরণ হওয়ার সম্ভাবনা ${bn(pct(me.make))}%।`, `Result: ${pct(me.take)}% to take this trick, ${pct(me.make)}% to make your call.`));
+  if (looks[0].card !== card && looks[0].value - me.value > 0.12) out.push(L(`${cardName(looks[0].card).bn} দিলে কল পূরণের সম্ভাবনা ${bn(pct(looks[0].make))}% হতো।`, `The ${cardName(looks[0].card).en} would make it ${pct(looks[0].make)}%.`));
+  else out.push(need > 0 ? L(`কল পূরণে আর ${bn(need)} পিট লাগবে।`, `You still need ${need} more trick${need > 1 ? 's' : ''}.`) : L('তোমার কল হয়ে গেছে, এখন প্রতি পিটে শুধু ০.১ বাড়ে।', 'Your call is made. Each extra trick only adds 0.1.'));
+  return out;
+}
+/** Real matches: a nudge about how to think, never which card. */
+export function cbIdea(v: CBView): Lang2 {
+  if (v.phase === 'bid') {
+    const n = estimateBid(v.hand), a = Math.max(1, n - 1);
+    return L(`বড় তাস আর স্পেড গুনে দেখো। মোটামুটি ${bn(a)} থেকে ${bn(n + 1)} এর মধ্যে ভাবো।`, `Count your big cards and spades. Think somewhere between ${a} and ${n + 1}.`);
+  }
+  const legal = cbLegal(v.hand, v.trick, v.opts.mustBeat), need = v.bids[v.me]! - v.won[v.me];
+  if (!v.trick.length) return need > 0 ? L('এখনো পিট দরকার। যে রঙে তোমার জোর বেশি, সেটা দিয়ে শুরুর কথা ভাবো।', 'You still need tricks. Think about leading your strongest suit.') : L('কল হয়ে গেছে। এখন ঝুঁকি কম নিলেই চলে।', 'Your call is made. No need to take risks now.');
+  if (legal.length === 1) return L('এখানে ভাবার কিছু নেই, নিয়মে একটাই পথ।', 'Nothing to decide here, the rules leave one way.');
+  const can = legal.some(c => trickWinner([...v.trick, { seat: v.me, card: c }]).seat === v.me), led = suitOf(v.trick[0].card);
+  if (!can) return L('এই পিট ধরা কঠিন। কোন তাসটা পরে কম কাজে লাগবে ভাবো।', 'This trick is hard to win. Which card will you miss the least?');
+  if (!legal.some(c => suitOf(c) === led)) return L('এই রঙ তোমার নেই। তুরুপ করবে নাকি বাঁচিয়ে রাখবে, ভেবে দেখো।', 'You are out of this suit. Trump it, or save your spades?');
+  return need > 0 ? L('পিট ধরার সুযোগ আছে। কত বড় তাস খরচ করা দরকার, সেটা ভাবো।', 'You can win this one. How big a card is it worth?') : L('পিট না নিলেও চলে। বড় তাস ছাড়ার ভালো সময় কিনা দেখো।', 'You do not need this trick. Is it a good time to let go of a big card?');
 }

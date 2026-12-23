@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "server": "wrangler dev -c server/wrangler.jsonc --port 8787",
+    "build": "vite build",
+    "server": "grep -v '\"build\"' wrangler.jsonc > wrangler.dev.jsonc && wrangler dev -c wrangler.dev.jsonc --port 8787",
     "test": "vitest run",
-    "android": "npm run build && cap sync android",
-    "test:server": "esbuild test/server.e2e.mjs --bundle --platform=node --format=esm --outfile=/tmp/ta-e2e.mjs --log-level=error && node /tmp/ta-e2e.mjs"
+    "test:server": "esbuild test/server.e2e.mjs --bundle --platform=node --format=esm --outfile=/tmp/ta-e2e.mjs --log-level=error && node /tmp/ta-e2e.mjs",
+    "deploy": "wrangler deploy",
+    "check": "tsc --noEmit && tsc -p server/tsconfig.json"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^9.0.0",

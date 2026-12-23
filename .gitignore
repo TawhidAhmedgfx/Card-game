@@ -7,3 +7,4 @@ dist
 google-services.json
 service-account.json
 server/site
+wrangler.dev.jsonc
