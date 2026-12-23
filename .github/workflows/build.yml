@@ -36,6 +36,7 @@ jobs:
           for i in $(seq 60); do sleep 1; curl -sf localhost:8787/api/health && break; done
       - name: Emulator
         run: |
+          exec > >(tee out/steps.txt) 2>&1; set -x
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
@@ -44,12 +45,14 @@ jobs:
           echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_5 --force 2>&1 | tail -3
           nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 -cores 4 -camera-front emulated -camera-back none > out/emulator.txt 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
-          adb shell locksettings set-disabled true || true; adb shell input keyevent 82
+          sleep 10
+          adb shell settings put global window_animation_scale 0 || true; adb shell settings put global transition_animation_scale 0 || true
+          adb shell locksettings set-disabled true || true; adb shell input keyevent 82 || true
           adb reverse tcp:8787 tcp:8787
-          cp test/photo.jpg /tmp/photo.jpg; adb push /tmp/photo.jpg /sdcard/Pictures/photo.jpg; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/photo.jpg >/dev/null
+          adb shell mkdir -p /sdcard/Pictures; adb push test/photo.jpg /sdcard/Pictures/photo.jpg
+          adb shell content call --uri content://media --method scan_volume --arg external_primary || true
           adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
-          npm i --no-save playwright@1 >/dev/null 2>&1
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -2
           sleep 8; timeout 600 node test/android.mjs out 2>&1 | tee out/result.txt
           exit ${PIPESTATUS[0]}
       - name: Hand over the result
