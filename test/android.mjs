@@ -1,0 +1,103 @@
+// The real app on an Android emulator, against a server on this machine. Run by .github/workflows/build.yml
+import { _android as android } from 'playwright';
+import { execFileSync, execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+
+const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
+const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }));
+let fails = 0, n = 0;
+async function step(name, f) {
+  try { const v = await f(); console.log('ok  ', name, v ?? ''); } catch (e) { fails++; console.log('FAIL', name, String(e.message ?? e).split('\n')[0]); }
+  try { shot(`${String(++n).padStart(2, '0')}-${name.replace(/[^a-z]+/gi, '-').slice(0, 40)}`); } catch { /* the picture is optional */ }
+}
+const until = async (f, what, ms = 15000) => { const end = Date.now() + ms; for (;;) { try { const v = await f(); if (v) return v; } catch { /* again */ } if (Date.now() > end) throw new Error(`timed out: ${what}`); await sleep(300); } };
+const must = (x, what) => { if (!x) throw new Error(what); };
+/** Finds something on the phone's own screens (picker, notifications) and taps it. */
+const nodes = () => { sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1'); return [...sh('cat /sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(m => m[0]).map(x => ({ x, text: /text="([^"]*)"/.exec(x)?.[1] ?? '', desc: /content-desc="([^"]*)"/.exec(x)?.[1] ?? '', id: /resource-id="([^"]*)"/.exec(x)?.[1] ?? '', b: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x).slice(1).map(Number) })); };
+const tapNode = async (match, what, ms = 12000) => { const k = await until(() => nodes().find(match), what, ms); sh(`input tap ${(k.b[0] + k.b[2]) >> 1} ${(k.b[1] + k.b[3]) >> 1}`); return k; };
+
+// A friend, played by this script
+const post = async (p, b) => { const r = await fetch(SERVER + p, { method: 'POST', body: JSON.stringify(b), headers: { 'content-type': 'application/json' } }); const j = await r.json(); if (!r.ok) throw new Error(JSON.stringify(j)); return j; };
+async function friend(name) {
+  const { token } = await post('/api/signup', { name, pin: '1234', code: 'adda71', lang: 'bn' }), ws = new WebSocket(SERVER.replace('http', 'ws') + '/ws'), got = [];
+  await new Promise(r => (ws.onopen = r)); ws.onmessage = e => { if (typeof e.data === 'string' && e.data !== 'pong') got.push(JSON.parse(e.data)); };
+  ws.send(JSON.stringify({ t: 'auth', token, active: true })); setInterval(() => ws.send('ping'), 15000);
+  const hello = await until(() => got.find(m => m.t === 'hello'), 'friend online');
+  return { me: hello.me, got, users: hello.users, say: m => ws.send(JSON.stringify(m)) };
+}
+
+const [device] = await android.devices(); device.setDefaultTimeout(30000);
+let page; const errors = [];
+const attach = async () => { page = await (await device.webView({ pkg: PKG })).page(); page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text())); };
+const btn = (name, exact = false) => page.getByRole('button', { name, exact });
+const box = async l => { const b = await l.boundingBox(), k = await page.evaluate(() => devicePixelRatio); return { x: Math.round((b.x + b.width / 2) * k), y: Math.round((b.y + b.height / 2) * k), b, k }; };
+const touch = async l => { const p = await box(l); sh(`input tap ${p.x} ${p.y}`); }; // a real finger, not a scripted click
+
+await step('app opens', async () => {
+  for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
+  sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await btn('নতুন অ্যাকাউন্ট').waitFor({ timeout: 30000 });
+  return await page.evaluate(() => navigator.userAgent.match(/Chrome\/\S+/)[0]);
+});
+await step('sign up with touch', async () => {
+  await touch(btn('নতুন অ্যাকাউন্ট')); await page.getByLabel('নাম').fill('Tawhid'); await page.getByLabel('গোপন পিন').fill('1234'); await page.getByLabel('গ্রুপ কোড').fill('adda71');
+  await btn('আড্ডায় ঢোকো').click(); await btn('প্রোফাইল', true).waitFor({ timeout: 20000 }); await sleep(1500);
+});
+const pal = await friend('Ayon');
+let me; await until(() => (me = pal.users.find(u => u.name === 'Tawhid')?.id), 'my id');
+await step('page keeps clear of the status bar', async () => { const v = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))); must(v > 10, `--sat ${v}`); return `${v}px`; });
+
+await step('picture chooser opens', async () => { await btn('প্রোফাইল', true).click(); await sleep(400); await touch(btn('ছবি বদলাও')); await sleep(4500); });
+await step('picture is picked and cropped', async () => {
+  const pick = k => /photo\.jpg|Photo taken/i.test(k.text + k.desc) || /icon_thumb|thumbnail|item_media/i.test(k.id);
+  try { await tapNode(pick, 'the picture', 8000); } catch (e) { writeFileSync(`${OUT}/picker.txt`, nodes().map(k => `${k.id} | ${k.text} | ${k.desc} | ${k.b}`).join('\n')); throw e; }
+  await sleep(1200); const done = nodes().find(k => /^(Done|Add|Select|Open)/i.test(k.text)); if (done && !(await page.getByRole('dialog', { name: 'ছবি ঠিক করো' }).count())) sh(`input tap ${(done.b[0] + done.b[2]) >> 1} ${(done.b[1] + done.b[3]) >> 1}`);
+  await page.getByRole('dialog', { name: 'ছবি ঠিক করো' }).waitFor(); await sleep(1200); shot('crop');
+  await touch(btn('এই ছবি দাও')); await until(() => page.locator('img[src*="/api/avatar/"]').first().evaluate(e => e.complete && e.naturalWidth === 512), 'saved picture');
+});
+
+await step('practice table turns the screen sideways', async () => {
+  await btn('হোম', true).click(); await btn('প্র্যাকটিস').first().click(); await btn('প্র্যাকটিস শুরু').click(); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
+  return await page.evaluate(() => `${innerWidth}x${innerHeight}`);
+});
+await step('shuffle runs smoothly', () => page.evaluate(() => new Promise(r => { let k = 0; const from = performance.now(), f = () => { k++; performance.now() - from < 1500 ? requestAnimationFrame(f) : r(`${Math.round(k / 1.5)} frames a second on an emulator without a graphics card`); }; f(); })));
+await step('a card is dragged to the table with a finger', async () => {
+  const bid = page.locator('.sheet button[aria-label$=" কল"]'), legal = page.locator('.hand button[data-legal]');
+  await until(async () => { if (await bid.count()) await touch(bid.nth(1)); return legal.count(); }, 'my turn', 40000); await sleep(800); shot('turn');
+  const left = await page.locator('.hand button').count(), p = await box(legal.first()), s = await page.evaluate(() => [innerWidth, innerHeight]);
+  sh(`input swipe ${p.x - Math.round(p.b.width * p.k * .35)} ${p.y} ${Math.round(s[0] * p.k / 2)} ${Math.round(s[1] * p.k * .42)} 450`);
+  await until(async () => (await page.locator('.hand button').count()) < left, 'card leaves the hand', 5000);
+});
+await step('back button leaves the table and turns upright', async () => { sh('input keyevent 4'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); await btn('হোম', true).waitFor(); });
+
+await step('background connection runs', async () => { await until(() => sh(`dumpsys activity services ${PKG}`).includes('NotifyService'), 'service'); await until(() => adb('logcat', '-d', '-s', 'TashNotify').includes('ready'), 'server answered', 20000); });
+await step('message notification while the app is closed', async () => {
+  sh('input keyevent 3'); await sleep(2500); pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'khelbi naki dost', cid: 'x1' });
+  await until(() => sh('dumpsys notification --noredact').includes('khelbi naki dost'), 'notification', 15000); sh('cmd statusbar expand-notifications'); await sleep(1800);
+});
+await step('tapping it opens that chat', async () => { await tapNode(k => /khelbi naki dost/.test(k.text), 'notification on screen'); await sleep(2500); await attach(); await page.getByLabel('মেসেজ লেখো').waitFor(); must(await page.getByText('khelbi naki dost').count(), 'message is shown'); });
+await step('keyboard does not cover the message box', async () => {
+  await touch(page.getByLabel('মেসেজ লেখো')); await sleep(2500); const h = await page.evaluate(() => [innerHeight, screen.height, document.querySelector('textarea').getBoundingClientRect().bottom]);
+  must(h[2] <= h[0] + 1, `box at ${h[2]} of ${h[0]}`); sh('input text asteci'); await sleep(500); await touch(btn('পাঠাও')); await until(() => pal.got.some(m => m.t === 'msg' && m.msg.text === 'asteci'), 'friend got the answer'); return h.join(' ');
+});
+await step('still works after swiping the app away', async () => {
+  sh('input keyevent 4'); await sleep(500); sh('input keyevent 187'); await sleep(2500); const s = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number); sh(`input swipe ${s[0] >> 1} ${Math.round(s[1] * .5)} ${s[0] >> 1} 50 180`); await sleep(2500); sh('input keyevent 3'); await sleep(1500);
+  pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'app bondho ekhon', cid: 'x2' }); await until(() => sh('dumpsys notification --noredact').includes('app bondho ekhon'), 'notification', 25000);
+});
+await step('call rings while the app is closed', async () => { pal.say({ t: 'call', to: me, video: false }); await until(() => /channel=calls/.test(sh('dumpsys notification --noredact')), 'call notification', 15000); sh('cmd statusbar expand-notifications'); await sleep(2000); });
+await step('answering the call', async () => {
+  try { await tapNode(k => /কল দিচ্ছে/.test(k.text), 'call on screen', 5000); } catch { sh(`am start -n ${PKG}/.MainActivity`); }
+  sh('cmd statusbar collapse'); await sleep(4000); await attach(); await btn('কল ধরো').waitFor({ timeout: 20000 }); await touch(btn('কল ধরো'));
+  await until(() => pal.got.some(m => m.t === 'call' && m.call?.live), 'call is live'); await until(() => pal.got.some(m => m.t === 'voice' && m.members.length), 'phone joined the voice'); await sleep(1500);
+  must(sh(`dumpsys activity services ${PKG}`).includes('CallService'), 'microphone may stay on in the background');
+});
+await step('voice of the phone reaches a friend', async () => {
+  const v = pal.got.filter(m => m.t === 'voice').at(-1), call = pal.got.filter(m => m.t === 'call').at(-1).call; pal.say({ t: 'voice', ch: `call:${call.id}`, mic: true, cam: false });
+  await until(() => pal.got.some(m => m.t === 'rtc' && m.data.sdp), 'phone starts the voice link', 20000); await btn('কল শেষ করো').click(); return `${v.members.length} member`;
+});
+await step('no errors', async () => {
+  const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }
+  const bad = errors.filter(e => !/raw\.githubusercontent|ERR_|Failed to fetch/.test(e)); must(!bad.length, bad.join(' | '));
+});
+try { writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d').split('\n').filter(l => /Tash|chromium|AndroidRuntime|tashadda/.test(l)).slice(-600).join('\n')); } catch { /* optional */ }
+console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);

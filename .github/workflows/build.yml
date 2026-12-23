@@ -1,0 +1,59 @@
+# Checks everything, builds the Android app, and tries it on an emulator.
+# The result (unsigned app, pictures, log) goes to the branch "ci-out".
+name: Build
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency: { group: build, cancel-in-progress: true }
+permissions: { contents: write }
+env: { WRANGLER_SEND_METRICS: "false", CI: "1" }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: mkdir -p out && npm ci
+      - run: npm run check && npm test
+      - name: App for phones
+        run: |
+          npm run build
+          (cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon --console=plain) 2>&1 | tee out/gradle.txt | tail -40
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/app-unsigned.apk
+      - name: The same app for the emulator, pointed at a server on this machine
+        run: |
+          VITE_SERVER=http://localhost:8787 npm run build
+          (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -15
+          npm run build
+      - name: Start the server and test it
+        run: |
+          npm run server > out/server.txt 2>&1 &
+          for i in $(seq 60); do sleep 1; curl -sf localhost:8787/api/health && break; done
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          yes | sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > out/sdk.txt 2>&1 || true
+          echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_5 --force
+          nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 -cores 4 -camera-front emulated -camera-back none > out/emulator.txt 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
+          adb shell locksettings set-disabled true || true; adb shell input keyevent 82
+          adb reverse tcp:8787 tcp:8787
+          cp test/photo.jpg /tmp/photo.jpg; adb push /tmp/photo.jpg /sdcard/Pictures/photo.jpg; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/photo.jpg >/dev/null
+          adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
+          npm i --no-save playwright@1 >/dev/null 2>&1
+          sleep 8; timeout 600 node test/android.mjs out 2>&1 | tee out/result.txt
+          exit ${PIPESTATUS[0]}
+      - name: Hand over the result
+        if: always()
+        run: |
+          echo "${{ github.sha }} ${{ job.status }}" > out/status.txt
+          cd out && git init -q -b ci-out && git config user.name ci && git config user.email ci@users.noreply.github.com && git add -A && git commit -qm "Result of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-out

@@ -1,7 +1,7 @@
 // The few phone features our Android app offers to the page. Every call is harmless in a normal browser.
 interface Shell {
   table(on: boolean): void; minimize(): void; speak(text: string, lang: string): void; buzz(ms: number): void; bars(color: string, light: boolean): void;
-  signIn(server: string, token: string): void; signOut(): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
+  signIn(server: string, token: string): void; signOut(): void; language(lang: string): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
   callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string;
 }
 const shell = (globalThis as any).Shell as Shell | undefined;
@@ -16,6 +16,7 @@ export const tableMode = (on: boolean) => { safe(() => shell!.table(on), undefin
 export const bars = (color: string, light: boolean) => { safe(() => shell!.bars(color, light), undefined); document.querySelector('meta[name=theme-color]')?.setAttribute('content', color); };
 export const signInShell = (server: string, token: string) => { safe(() => shell!.signIn(server, token), undefined); };
 export const signOutShell = () => { safe(() => shell!.signOut(), undefined); };
+export const shellLang = (l: string) => { safe(() => shell!.language(l), undefined); };
 export const background = (on: boolean) => { safe(() => shell!.background(on), undefined); };
 export const isBackground = () => safe(() => shell!.isBackground(), false);
 export const askBattery = () => { safe(() => shell!.battery(), undefined); };

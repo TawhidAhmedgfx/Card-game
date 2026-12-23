@@ -46,4 +46,4 @@ class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
 }
 const Root = () => <App key={useStore(s => s.prefs.lang)} />;
 applyPrefs(); wakeSound();
-createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>);
+if (CSS.supports('color', 'color-mix(in srgb, red, blue)')) createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>); // otherwise index.html explains

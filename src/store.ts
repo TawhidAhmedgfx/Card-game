@@ -3,7 +3,7 @@ import { secureRng } from '../shared/cards';
 import { applyAction, botSeat, dealMs, dealtCards, newTable, runDue, startGame, viewFor, type GameAction, type GameId, type Opts, type Result, type Said, type Table } from '../shared/table';
 import { ACCOUNT, type Account, type Call, type Match, type Msg, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
 import { errText, getLang, num, setLang, t, type Lang } from './i18n';
-import { background, bars, clearNotices, isApp, onOpen, setVibrate, signInShell, signOutShell, takeOpen } from './native';
+import { background, bars, clearNotices, isApp, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
 import { voice } from './rtc';
 import { ring, sfx, tuneSound, type Track } from './sound';
 
@@ -45,7 +45,7 @@ export async function findServer() {
 }
 
 const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, code: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, call: null, members: [], voiceCh: null, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, chat: null, person: null, settings: false, tableOpen: false, ice: [] };
-let S: State = { ...fresh, token: read('token'), server: fixed || read('server'), latest: null, skew: 0, practice: null, toast: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
+let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, latest: null, skew: 0, practice: null, toast: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
 export const set = (p: Partial<State>) => { S = { ...S, ...p }; subs.forEach(f => f()); };
@@ -56,7 +56,7 @@ export function setPrefs(p: Partial<Prefs>) {
   if (p.lang && S.link === 'on') setAccount({ lang: p.lang });
 }
 export function applyPrefs(p = S.prefs) {
-  setLang(p.lang); document.documentElement.dataset.theme = p.theme; setVibrate(p.vibrate);
+  setLang(p.lang); shellLang(p.lang); document.documentElement.dataset.theme = p.theme; setVibrate(p.vibrate);
   tuneSound({ sfx: p.sfx, sfxVol: p.sfxVol, music: p.music, musicVol: p.musicVol, track: p.track });
   bars(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), p.theme === 'light'); background(p.bg);
 }

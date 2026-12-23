@@ -22,6 +22,7 @@ class Voice {
     try { this.mic = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks()[0]; }
     catch { toast(t('noMic')); set({ mic: false }); }
     if (get().voiceCh !== ch) { this.mic?.stop(); this.mic = null; return; } // left while the permission box was open
+    if (this.mic) callAudio(true, get().speaker); // now that the microphone is allowed, it may also run in the background
     if (video) await this.openCam();
     this.tell(); this.meterTimer = setInterval(() => this.measure(), 200);
   }
