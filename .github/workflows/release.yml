@@ -1,0 +1,14 @@
+# Publishes the signed app as a GitHub Release. This branch holds only the finished app.
+name: Release
+on: { push: { branches: [apk] } }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v=v$(cat VERSION)
+          gh release delete "$v" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$v" Tash-Adda.apk --target main --title "Tash Adda ${v#v}" --notes-file NOTES.md --latest
