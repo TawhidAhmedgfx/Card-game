@@ -14,7 +14,7 @@ async function step(name, f) {
 const until = async (f, what, ms = 15000) => { const end = Date.now() + ms; for (;;) { try { const v = await f(); if (v) return v; } catch { /* again */ } if (Date.now() > end) throw new Error(`timed out: ${what}`); await sleep(300); } };
 const must = (x, what) => { if (!x) throw new Error(what); };
 /** Finds something on the phone's own screens (picker, notifications) and taps it. */
-const nodes = () => { sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1'); return [...sh('cat /sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(m => m[0]).map(x => ({ x, text: /text="([^"]*)"/.exec(x)?.[1] ?? '', desc: /content-desc="([^"]*)"/.exec(x)?.[1] ?? '', id: /resource-id="([^"]*)"/.exec(x)?.[1] ?? '', b: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x).slice(1).map(Number) })); };
+const nodes = () => { try { sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1'); } catch { return []; } return [...sh('cat /sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(m => m[0]).map(x => ({ x, text: /text="([^"]*)"/.exec(x)?.[1] ?? '', desc: /content-desc="([^"]*)"/.exec(x)?.[1] ?? '', id: /resource-id="([^"]*)"/.exec(x)?.[1] ?? '', b: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x).slice(1).map(Number) })); };
 const tapNode = async (match, what, ms = 12000) => { const k = await until(() => nodes().find(match), what, ms); sh(`input tap ${(k.b[0] + k.b[2]) >> 1} ${(k.b[1] + k.b[3]) >> 1}`); return k; };
 
 // A friend, played by this script
@@ -29,7 +29,7 @@ async function friend(name) {
 
 const [device] = await android.devices(); device.setDefaultTimeout(30000);
 let page; const errors = [];
-const attach = async () => { page = await (await device.webView({ pkg: PKG })).page(); page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text())); };
+const attach = async () => { page = await until(async () => { for (const w of device.webViews()) if (w.pkg() === PKG) { const p = await w.page(); if (await p.evaluate(() => document.readyState === 'complete')) return p; } }, 'the app page', 30000); page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text())); };
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
 const box = async l => { const b = await l.boundingBox(), k = await page.evaluate(() => devicePixelRatio); return { x: Math.round((b.x + b.width / 2) * k), y: Math.round((b.y + b.height / 2) * k), b, k }; };
 const touch = async l => { const p = await box(l); sh(`input tap ${p.x} ${p.y}`); }; // a real finger, not a scripted click
@@ -51,7 +51,6 @@ await step('picture chooser opens', async () => { await btn('প্রোফা�
 await step('picture is picked and cropped', async () => {
   const pick = k => /photo\.jpg|Photo taken/i.test(k.text + k.desc) || /icon_thumb|thumbnail|item_media/i.test(k.id);
   try { await tapNode(pick, 'the picture', 8000); } catch (e) { writeFileSync(`${OUT}/picker.txt`, nodes().map(k => `${k.id} | ${k.text} | ${k.desc} | ${k.b}`).join('\n')); throw e; }
-  await sleep(1200); const done = nodes().find(k => /^(Done|Add|Select|Open)/i.test(k.text)); if (done && !(await page.getByRole('dialog', { name: 'ছবি ঠিক করো' }).count())) sh(`input tap ${(done.b[0] + done.b[2]) >> 1} ${(done.b[1] + done.b[3]) >> 1}`);
   await page.getByRole('dialog', { name: 'ছবি ঠিক করো' }).waitFor(); await sleep(1200); shot('crop');
   await touch(btn('এই ছবি দাও')); await until(() => page.locator('img[src*="/api/avatar/"]').first().evaluate(e => e.complete && e.naturalWidth === 512), 'saved picture');
 });
@@ -87,7 +86,7 @@ await step('still works after swiping the app away', async () => {
 await step('call rings while the app is closed', async () => { pal.say({ t: 'call', to: me, video: false }); await until(() => /channel=calls/.test(sh('dumpsys notification --noredact')), 'call notification', 15000); sh('cmd statusbar expand-notifications'); await sleep(2000); });
 await step('answering the call', async () => {
   try { await tapNode(k => /কল দিচ্ছে/.test(k.text), 'call on screen', 5000); } catch { sh(`am start -n ${PKG}/.MainActivity`); }
-  sh('cmd statusbar collapse'); await sleep(4000); await attach(); await btn('কল ধরো').waitFor({ timeout: 20000 }); await touch(btn('কল ধরো'));
+  try { sh('cmd statusbar collapse'); } catch { /* already gone */ } await sleep(4000); await attach(); await btn('কল ধরো').waitFor({ timeout: 20000 }); await touch(btn('কল ধরো'));
   await until(() => pal.got.some(m => m.t === 'call' && m.call?.live), 'call is live'); await until(() => pal.got.some(m => m.t === 'voice' && m.members.length), 'phone joined the voice'); await sleep(1500);
   must(sh(`dumpsys activity services ${PKG}`).includes('CallService'), 'microphone may stay on in the background');
 });
