@@ -5,9 +5,13 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
-export const isApp = Capacitor.isNativePlatform();
-export const pushReady = isApp && import.meta.env.VITE_PUSH === '1';
-export const buzz = () => { if (isApp) Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}); };
+/** Small bridge offered by our own Android activity: screen rotation and full screen for the table. */
+const shell = (globalThis as any).Shell as { table(on: boolean): void; minimize(): void; speak?(text: string): void } | undefined;
+export const isApp = Capacitor.isNativePlatform() || !!shell;
+const plugins = Capacitor.isNativePlatform();
+export const tableMode = (on: boolean) => shell?.table(on);
+export const pushReady = plugins && import.meta.env.VITE_PUSH === '1';
+export const buzz = () => { if (plugins) Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}); else navigator.vibrate?.(12); };
 
 export async function setupPush(onToken: (t: string) => void, onOpen: (target: string) => void) {
   if (!pushReady) return;
@@ -22,11 +26,12 @@ export async function setupPush(onToken: (t: string) => void, onOpen: (target: s
 }
 export const clearNotices = () => { if (pushReady) PushNotifications.removeAllDeliveredNotifications().catch(() => {}); };
 export function onVisible(cb: (on: boolean) => void) {
-  if (isApp) App.addListener('appStateChange', s => cb(s.isActive));
+  if (plugins) App.addListener('appStateChange', s => cb(s.isActive));
   else document.addEventListener('visibilitychange', () => cb(!document.hidden));
 }
-export function onBack(cb: () => boolean) { if (isApp) App.addListener('backButton', () => { if (!cb()) App.minimizeApp(); }); }
+export function onBack(cb: () => boolean) { if (plugins) App.addListener('backButton', () => { if (!cb()) App.minimizeApp(); }); else (globalThis as any).onShellBack = () => { if (!cb()) shell?.minimize(); }; }
 export async function speak(text: string) {
+  if (shell?.speak) return shell.speak(text);
   try { await TextToSpeech.stop(); await TextToSpeech.speak({ text, lang: 'bn-BD', rate: 1 }); } catch { /* no Bangla voice on this device */ }
 }
 
@@ -47,6 +52,6 @@ let ringer: ReturnType<typeof setInterval> | null = null;
 export function ring(on: 'in' | 'out' | null) {
   if (ringer) clearInterval(ringer); ringer = null;
   if (!on) return;
-  const go = () => { on === 'in' ? tone([660, 880, 660, 880], 0.16, 0.16) : tone([440, 440], 0.4, 0.04); if (on === 'in' && isApp) Haptics.vibrate({ duration: 400 }).catch(() => {}); };
+  const go = () => { on === 'in' ? tone([660, 880, 660, 880], 0.16, 0.16) : tone([440, 440], 0.4, 0.04); if (on === 'in' && plugins) Haptics.vibrate({ duration: 400 }).catch(() => {}); };
   go(); ringer = setInterval(go, on === 'in' ? 1800 : 3000);
 }

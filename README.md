@@ -29,3 +29,8 @@ Tests: `npm test`, and with the server running `npm run test:server`.
 Add its rules file in `shared/`, list it in `shared/table.ts`, then its hand and table view in `src/Table.tsx` and its rules text in `src/rules.tsx`.
 
 First-time setup: see `SETUP.md`.
+
+## Test APK without Google's tools
+`android-test/build.sh out.apk` packs the serverless build (practice and demo) into a small WebView app, using only Ubuntu packages. It installs beside the real app as "Tash Adda Test" and is signed with the throwaway `test-key.p12`.
+
+Card faces: English pattern playing cards deck (SVG supplied by Tawhid), exported to `src/cards/`.

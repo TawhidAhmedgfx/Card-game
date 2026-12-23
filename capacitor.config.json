@@ -2,6 +2,6 @@
   "appId": "com.tawhidahmed.tashadda",
   "appName": "তাস আড্ডা",
   "webDir": "dist",
-  "backgroundColor": "#f3f9f5",
+  "backgroundColor": "#0a3220",
   "plugins": { "PushNotifications": { "presentationOptions": [] } }
 }

@@ -12,10 +12,10 @@ export function CallScreen() {
   if (!call) return null;
   const other = users[call.from === me ? call.to : call.from], incoming = call.to === me && !call.live, peer = members.find(m => m.sid !== sid && voiceCh === `call:${call.id}`);
   const time = `${bn(Math.floor(sec / 60))}:${bn(String(sec % 60).padStart(2, '0'))}`;
-  if (small) return <button onClick={() => setSmall(false)} className="top fixed inset-x-0 top-0 z-50 bg-leaf px-4 pb-2 [--pt:8px] text-center font-semibold text-white dark:text-[#08251b]">{other?.name}-এর সাথে কল চলছে {time}</button>;
+  if (small) return <button onClick={() => setSmall(false)} className="top fixed inset-x-0 top-0 z-50 bg-[#259957] px-4 pb-2 [--pt:8px] text-center font-semibold text-white">{other?.name}-এর সাথে কল চলছে {time}</button>;
   const round = 'size-16 text-white';
   return (
-    <div className="gamcha neel fixed inset-0 z-50 flex flex-col text-white">
+    <div className="felt fixed inset-0 z-50 flex flex-col text-white">
       {peer?.cam && <Cam sid={peer.sid} className="absolute inset-0 size-full" />}
       {cam && <Cam sid={sid} className="absolute top-28 right-4 z-10 h-44 w-32 rounded-2xl shadow-xl" />}
       <div className={cx('relative flex flex-1 flex-col items-center gap-3', peer?.cam ? 'top [--pt:24px]' : 'justify-center')}>

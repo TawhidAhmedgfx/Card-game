@@ -9,7 +9,7 @@ export const SERVER = (import.meta.env.VITE_SERVER || (import.meta.env.DEV ? 'ht
 /** The app was built without a server address: only practice games work. */
 export const NO_SERVER = SERVER.startsWith('https://localhost') || SERVER.startsWith('capacitor:');
 
-export interface Prefs { theme: 'light' | 'dark'; cloth: 'shobuj' | 'lal' | 'neel'; sound: boolean; speak: boolean }
+export interface Prefs { cloth: 'shobuj' | 'lal' | 'neel'; sound: boolean; speak: boolean }
 export interface State {
   token: string | null; me: string; sid: string; link: 'off' | 'wait' | 'on'; ready: boolean;
   users: Record<string, User>; msgs: Record<string, Msg[]>; ended: Record<string, boolean>; reads: Record<string, Record<string, number>>;
@@ -17,20 +17,19 @@ export interface State {
   room: RoomView | null; skew: number; practice: Table | null; practiceTutor: boolean; reacts: { k: number; seat: number; e: string }[];
   call: Call | null; members: VoiceMember[]; voiceCh: string | null; mic: boolean; cam: boolean; speaking: Record<string, boolean>; streams: number;
   toast: { k: number; text: string; from?: string; open?: string } | null; prefs: Prefs;
-  tab: 'games' | 'people' | 'inbox' | 'me'; chat: string | null; person: string | null; tableOpen: boolean; ice: any[];
+  tab: 'games' | 'people' | 'inbox' | 'me'; chat: string | null; person: string | null; tableOpen: boolean; ice: any[]; demo: boolean;
 }
 const load = <T,>(k: string, d: T): T => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) ?? '{}') }; } catch { return d; } };
 const keep = (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } };
 const readToken = () => { try { return localStorage.getItem('token'); } catch { return null; } };
-const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], rooms: [], room: null, reacts: [], call: null, members: [], voiceCh: null, mic: true, cam: false, speaking: {}, streams: 0, chat: null, person: null, tableOpen: false, ice: [] };
+const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], rooms: [], room: null, reacts: [], call: null, members: [], voiceCh: null, mic: true, cam: false, speaking: {}, streams: 0, chat: null, person: null, tableOpen: false, ice: [], demo: false };
 
-let S: State = { ...fresh, token: readToken(), skew: 0, practice: null, practiceTutor: false, toast: null, tab: 'games', prefs: load<Prefs>('prefs', { theme: 'light', cloth: 'shobuj', sound: true, speak: false }) };
+let S: State = { ...fresh, token: readToken(), skew: 0, practice: null, practiceTutor: false, toast: null, tab: 'games', prefs: load<Prefs>('prefs', { cloth: 'shobuj', sound: true, speak: false }) };
 const subs = new Set<() => void>();
 export const get = () => S;
 export const set = (p: Partial<State>) => { S = { ...S, ...p }; subs.forEach(f => f()); };
 export const useStore = <T,>(sel: (s: State) => T): T => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => sel(S));
-export const setPrefs = (p: Partial<Prefs>) => { const prefs = { ...S.prefs, ...p }; keep('prefs', JSON.stringify(prefs)); set({ prefs }); applyTheme(); };
-export const applyTheme = () => document.documentElement.classList.toggle('dark', S.prefs.theme === 'dark');
+export const setPrefs = (p: Partial<Prefs>) => { const prefs = { ...S.prefs, ...p }; keep('prefs', JSON.stringify(prefs)); set({ prefs }); };
 let tk = 0, toastTimer: ReturnType<typeof setTimeout>;
 export const toast = (text: string, from?: string, open?: string) => { clearTimeout(toastTimer); set({ toast: { k: ++tk, text, from, open } }); toastTimer = setTimeout(() => set({ toast: null }), 3800); };
 const sfx = (f: number[], l?: number, g?: number) => S.prefs.sound && tone(f, l, g);
@@ -39,6 +38,7 @@ const sfx = (f: number[], l?: number, g?: number) => S.prefs.sound && tone(f, l,
 let ws: WebSocket | null = null, retry = 0, timer: ReturnType<typeof setTimeout> | undefined, visible = !document.hidden, heard = 0;
 /** Returns false when offline, so the caller can keep what the person typed. */
 export function say(m: ToServer): boolean {
+  if (S.demo) return demoSay(m);
   if (ws?.readyState === WebSocket.OPEN && (m.t === 'auth' || S.link === 'on')) { ws.send(JSON.stringify(m)); return true; }
   toast('ইন্টারনেট নেই, আবার যুক্ত হওয়ার চেষ্টা চলছে'); return false;
 }
@@ -76,10 +76,11 @@ export async function enter(kind: 'signup' | 'login', name: string, pin: string,
   keep('token', token); set({ token }); retry = 0; connect();
 }
 export async function signOut(remove = false) {
+  if (S.demo) return forget();
   if (remove) await api('/api/delete', '{}'); else await api('/api/logout', JSON.stringify({ device })).catch(() => {});
   forget();
 }
-function forget() { voice.leave(); ring(null); keep('token', null); const w = ws; ws = null; w?.close(); set({ ...fresh, token: null, tab: 'games' }); }
+function forget() { if (S.demo) { endPractice(); return set({ ...fresh, tab: 'games' }); } voice.leave(); ring(null); keep('token', null); const w = ws; ws = null; w?.close(); set({ ...fresh, token: null, tab: 'games' }); }
 let device: string | undefined;
 
 function receive(m: ToClient) {
@@ -156,7 +157,7 @@ function gotRoom(room: RoomView | null, skew: number) {
   set({ room, skew, tableOpen: room ? (S.room?.code === room.code ? S.tableOpen : true) : false, ...(!room && !S.voiceCh && { members: [] }) });
 }
 export const joinRoom = (code: string) => { endPractice(); if (S.room?.code === code) return set({ tableOpen: true, chat: null, person: null }); if (say({ t: 'join', code })) set({ chat: null, person: null }); };
-export const createRoom = (game: GameId, opts: Opts) => { endPractice(); say({ t: 'create', game, opts }); };
+export const createRoom = (game: GameId, opts: Opts) => { endPractice(); if (S.demo) return startPractice(game, opts, game === 'callbridge' ? 3 : 5); say({ t: 'create', game, opts }); };
 let rk = 0;
 function showReact(seat: number, e: string) { const k = ++rk; set({ reacts: [...S.reacts, { k, seat, e }] }); setTimeout(() => set({ reacts: S.reacts.filter(r => r.k !== k) }), 2400); }
 
@@ -193,3 +194,22 @@ let accepted = '';
 export const startCall = (to: string, video: boolean) => { if (!S.call) say({ t: 'call', to, video }); };
 export const acceptCall = () => { if (S.call) { accepted = S.call.id; say({ t: 'accept', id: S.call.id }); } };
 export const hangUp = () => { if (S.call) { ring(null); if (!say({ t: 'hangup', id: S.call.id })) { voice.leave(); set({ call: null }); } } };
+
+// ---------- Demo: look around the whole app without a server ----------
+export function startDemo() {
+  const now = Date.now(), min = 60_000;
+  const u = (id: string, name: string, color: number, ago: number, bio = ''): User => ({ id, name, color, bio, avatar: 0, online: !ago, lastSeen: now - ago * min, playing: null, admin: false });
+  const users = [u('me', 'তুমি', 3, 0), u('d1', 'ডেমো রাকিব', 0, 0, 'এটা ডেমো বন্ধু'), u('d2', 'ডেমো সুমন', 1, 0), u('d3', 'ডেমো নাহিদ', 2, 12), u('d4', 'ডেমো তানভীর', 4, 190)];
+  const msg = (id: number, conv: string, from: string, text: string, ago: number, kind: Msg['kind'] = 'text'): Msg => ({ id, conv, from, text, kind, at: now - ago * min });
+  const st = (uid: string, game: GameId, played: number, won: number, points: number): Stat => ({ uid, game, played, won, points });
+  set({ ...fresh, demo: true, me: 'me', sid: 'demo', link: 'on', ready: true, tab: 'games', skew: 0, users: Object.fromEntries(users.map(x => [x.id, x])),
+    msgs: { adda: [msg(1, 'adda', 'd1', 'আজ রাতে কে কে খেলবে?', 42), msg(2, 'adda', 'd2', 'আমি আছি', 40)], 'd1:me': [msg(3, 'd1:me', 'd1', 'এক রাউন্ড কল ব্রিজ হবে?', 9)], 'd3:me': [msg(4, 'd3:me', 'd3', '', 30, 'missed')] },
+    reads: { adda: { me: 2 }, 'd3:me': { me: 4 } }, stats: [st('d1', 'callbridge', 9, 4, 61.3), st('me', 'callbridge', 8, 3, 52.1), st('d2', 'callbridge', 9, 2, 40.6), st('d2', 'teenpatti', 5, 3, 840), st('me', 'teenpatti', 5, 1, -120)] });
+}
+function demoSay(m: ToServer): boolean {
+  if (m.t === 'read') { set({ reads: { ...S.reads, [m.conv]: { ...S.reads[m.conv], me: m.id } } }); return true; }
+  if (m.t === 'msg') { setTimeout(() => S.demo && receive({ t: 'msg', msg: { id: Date.now(), conv: m.conv, from: 'me', text: m.text, kind: 'text', at: Date.now(), cid: m.cid } }), 150); return true; }
+  if (m.t === 'profile') { set({ users: { ...S.users, me: { ...S.users.me, name: m.name.trim() || 'তুমি', bio: m.bio, color: m.color } } }); return true; }
+  if (m.t === 'typing') return true;
+  toast('ডেমোতে এটা চলবে না। সার্ভার চালু হলে আসল বন্ধুদের সাথে কাজ করবে'); return false;
+}
