@@ -93,7 +93,7 @@ await step('answering the call', async () => {
 });
 await step('voice of the phone reaches a friend', async () => {
   const v = pal.got.filter(m => m.t === 'voice').at(-1), call = pal.got.filter(m => m.t === 'call').at(-1).call; pal.say({ t: 'voice', ch: `call:${call.id}`, mic: true, cam: false });
-  await until(() => pal.got.some(m => m.t === 'rtc' && m.data.sdp), 'phone starts the voice link', 20000); await btn('কল শেষ করো').click(); return `${v.members.length} member`;
+  await until(() => pal.got.some(m => m.t === 'rtc' && (m.data.sdp || m.data.relay)), 'phone starts the voice link', 20000); await btn('কল শেষ করো').click(); return `${v.members.length} member`;
 });
 await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }

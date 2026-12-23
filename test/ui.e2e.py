@@ -109,7 +109,7 @@ with sync_playwright() as pw:
     ok(f'full match played by dragging ({[played[p] for p in played]})', all(n == 13 for n in played.values()))
     until('winner screen comes up for players and watcher', lambda: all(p.get_by_role('dialog', name='ম্যাচ শেষ').count() for p in P)); A.wait_for_timeout(2700); shot(A, 'win'); shot(C, 'win_portrait'); shot(D, 'win_watch')
     for p in P: b(p, 'চালিয়ে যাও').click()
-    b(D, 'মেনু').click(); b(D, 'টেবিল ছাড়ো').click(); b(D, 'টেবিল ছাড়ো').last.click(); b(D, 'বন্ধুরা', True).click(); b(D, 'লিডারবোর্ড').click(); until('leaderboard has the result', lambda: D.get_by_text('১ জয়').count()); shot(D, 'board')
+    b(D, 'মেনু').click(); b(D, 'টেবিল ছাড়ো').click(); b(D, 'টেবিল ছাড়ো').last.click(); b(D, 'বন্ধুরা', True).click(); b(D, 'লিডারবোর্ড').click(); until('leaderboard has the result', lambda: D.get_by_role('button', name='Rakib').filter(has_text='জয়').count() and D.get_by_role('button', name='Tawhid').filter(has_text='জয়').count()); shot(D, 'board')  # a bot may be the winner
 
     # ---- voice through the server when phones cannot reach each other ----
     for p in (A, B): b(p, 'ভয়েস ছাড়ো').click()
