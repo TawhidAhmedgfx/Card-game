@@ -38,9 +38,10 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           yes | sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > out/sdk.txt 2>&1 || true
-          echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_5 --force
+          echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_5 --force 2>&1 | tail -3
           nohup emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -memory 4096 -cores 4 -camera-front emulated -camera-back none > out/emulator.txt 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
