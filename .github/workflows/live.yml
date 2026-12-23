@@ -1,0 +1,18 @@
+# Checks the live server and the download link. Result: branch "live-check".
+name: Live check
+on:
+  push: { branches: [main], paths: [app.json, test/live.mjs] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          sleep 120 # Cloudflare needs a moment to put the same push online
+          mkdir out; node test/live.mjs 2>&1 | tee out/live.txt; echo "${{ github.sha }}" >> out/live.txt
+          cd out && git init -q -b live-check && git config user.name ci && git config user.email ci@users.noreply.github.com && git add -A && git commit -qm "Live check"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live-check
