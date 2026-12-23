@@ -57,6 +57,7 @@ await step('picture is picked and cropped', async () => {
 
 await step('practice table turns the screen sideways', async () => {
   await btn('হোম', true).click(); await btn('প্র্যাকটিস').first().click(); await btn('প্র্যাকটিস শুরু').click(); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
+  const tip = nodes().find(k => k.text === 'Got it'); if (tip) sh(`input tap ${(tip.b[0] + tip.b[2]) >> 1} ${(tip.b[1] + tip.b[3]) >> 1}`); // Android's own one-time hint
   return await page.evaluate(() => `${innerWidth}x${innerHeight}`);
 });
 await step('shuffle runs smoothly', () => page.evaluate(() => new Promise(r => { let k = 0; const from = performance.now(), f = () => { k++; performance.now() - from < 1500 ? requestAnimationFrame(f) : r(`${Math.round(k / 1.5)} frames a second on an emulator without a graphics card`); }; f(); })));

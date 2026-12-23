@@ -3,9 +3,9 @@ import { secureRng } from '../shared/cards';
 import { applyAction, botSeat, dealMs, dealtCards, newTable, runDue, startGame, viewFor, type GameAction, type GameId, type Opts, type Result, type Said, type Table } from '../shared/table';
 import { ACCOUNT, type Account, type Call, type Match, type Msg, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
 import { errText, getLang, num, setLang, t, type Lang } from './i18n';
-import { background, bars, clearNotices, isApp, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
+import { background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
 import { voice } from './rtc';
-import { ring, sfx, tuneSound, type Track } from './sound';
+import { ring, sfx, soundHidden, tuneSound, type Track } from './sound';
 
 // ---------- Settings that live on this phone ----------
 export type Theme = 'midnight' | 'emerald' | 'ruby' | 'ocean' | 'gold' | 'light';
@@ -86,12 +86,15 @@ setInterval(() => {
   ws.send('ping');
 }, 20_000);
 function reconnect() { const old = ws; ws = null; try { old?.close(); } catch { /* gone */ } retry = 0; connect(); }
-document.addEventListener('visibilitychange', () => {
-  visible = !document.hidden;
-  if (visible) { clearNotices(); void findServer(); if (!ws) { retry = 0; connect(); } else if (Date.now() - heard > 25_000) reconnect(); }
-  if (ws?.readyState === WebSocket.OPEN && S.link === 'on') ws.send(JSON.stringify({ t: 'active', on: visible } satisfies ToServer));
-  if (visible && S.chat) markRead(S.chat);
-});
+function seen(on: boolean) {
+  if (on === visible) return;
+  visible = on; soundHidden(!on);
+  if (on) { clearNotices(); void findServer(); if (!ws) { retry = 0; connect(); } else if (Date.now() - heard > 25_000) reconnect(); }
+  if (ws?.readyState === WebSocket.OPEN && S.link === 'on') ws.send(JSON.stringify({ t: 'active', on } satisfies ToServer));
+  if (on && S.chat) markRead(S.chat);
+}
+document.addEventListener('visibilitychange', () => seen(!document.hidden));
+onActive(seen); // the Android app says it itself, a WebView does not always notice
 addEventListener('online', () => { retry = 0; void findServer(); connect(); });
 
 export class ApiError extends Error {}

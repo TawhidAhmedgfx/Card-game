@@ -263,6 +263,8 @@ public class MainActivity extends Activity {
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         if (table) c.hide(WindowInsetsCompat.Type.systemBars()); else c.show(WindowInsetsCompat.Type.systemBars());
     }
+    @Override protected void onStart() { super.onStart(); web.evaluateJavascript("window.onShellActive && onShellActive(true)", null); }
+    @Override protected void onStop() { web.evaluateJavascript("window.onShellActive && onShellActive(false)", null); super.onStop(); }
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has && table) fullScreen(); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.onShellBack ? (onShellBack(), 1) : 0", r -> { if (!"1".equals(r)) moveTaskToBack(true); }); }
     @Override protected void onDestroy() {

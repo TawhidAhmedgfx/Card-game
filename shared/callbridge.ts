@@ -207,7 +207,7 @@ export function cbTeach(v: CBView, rng: Rng): Lesson {
   if (v.phase === 'bid') {
     const n = estimateBid(v.hand), sp = v.hand.filter(c => suitOf(c) === SPADE).length, top = v.hand.filter(c => rankOf(c) >= 13).length;
     return { action: { t: 'bid', n }, title: L(`${bn(n)} কল দাও`, `Call ${n}`), lines: [
-      L(`তোমার স্পেড ${bn(sp)}টা, টেক্কা-রাজা ${bn(top)}টা। টেক্কা প্রায় নিশ্চিত পিট, আর ৪টার বেশি স্পেড থাকলে বাড়তি পিট আসে।`, `You hold ${sp} spades and ${top} aces or kings. An ace is almost a sure trick, and every spade past the fourth adds one.`),
+      L(`তোমার স্পেড ${bn(sp)}টা, টেক্কা-রাজা ${bn(top)}টা। টেক্কা প্রায় নিশ্চিত পিট, আর ৪টার বেশি স্পেড থাকলে বাড়তি পিট আসে।`, `You hold ${sp} spade${sp === 1 ? '' : 's'} and ${top} high card${top === 1 ? '' : 's'} (ace or king). An ace is almost a sure trick, and every spade past the fourth adds one.`),
       L(`ফল: কল পূরণ হলে +${bn(n)}, না হলে -${bn(n)}।`, `Result: make it and score +${n}, miss it and lose ${n}.`)] };
   }
   const looks = cbLook(v, 160, rng), best = looks[0].card;

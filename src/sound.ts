@@ -45,7 +45,7 @@ function stopMusic() { if (!playing || !ac) return; const p = playing; playing =
 export function tuneSound(p: { sfx: boolean; sfxVol: number; music: boolean; musicVol: number; track: Track }) { sfxOn = p.sfx; sfxVol = p.sfxVol; musicOn = p.music; musicVol = p.musicVol; track = p.track; void playMusic(); }
 /** Music steps aside while people are talking. */
 export function hush(on: boolean) { quiet = on; void playMusic(); }
-document.addEventListener('visibilitychange', () => { hidden = document.hidden; void playMusic(); });
+export const soundHidden = (on: boolean) => { hidden = on; void playMusic(); };
 export const musicState = () => (playing ? playing.track : null);
 
 let ringer: { src: AudioBufferSourceNode } | null = null, ringId = 0;

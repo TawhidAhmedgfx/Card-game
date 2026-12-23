@@ -26,6 +26,7 @@ export const takeOpen = () => safe(() => shell!.takeOpen(), '');
 export const clearNotices = () => { safe(() => shell!.clearNotices(), undefined); };
 export const appVersion = () => safe(() => shell!.version(), __VERSION__);
 export function onBack(cb: () => boolean) { (globalThis as any).onShellBack = () => { if (!cb()) safe(() => shell!.minimize(), undefined); }; }
+export function onActive(cb: (on: boolean) => void) { (globalThis as any).onShellActive = cb; }
 export function onOpen(cb: (target: string) => void) { (globalThis as any).onShellOpen = () => { const o = takeOpen(); if (o) cb(o); }; }
 export function speak(text: string, lang: 'bn' | 'en') {
   if (shell) return void safe(() => shell.speak(text, lang), undefined);
