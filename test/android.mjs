@@ -27,9 +27,18 @@ async function friend(name) {
   return { me: hello.me, got, users: hello.users, say: m => ws.send(JSON.stringify(m)) };
 }
 
-const [device] = await android.devices(); device.setDefaultTimeout(30000);
+let device; const connect = async () => { [device] = await android.devices(); device.setDefaultTimeout(30000); }; await connect();
 let page; const errors = [];
-const attach = async () => { page = await until(async () => { for (const w of device.webViews()) if (w.pkg() === PKG) { const p = await w.page(); if (await p.evaluate(() => document.readyState === 'complete')) return p; } }, 'the app page', 30000); page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text())); };
+// A page that was closed stays in the tool's memory while the app's process lives on, so a dead one means: connect afresh.
+const ready = async w => { const p = await w.page(); return (await p.evaluate(() => document.readyState === 'complete')) && p; };
+const attach = async () => {
+  page = await until(async () => {
+    const w = device.webViews().find(x => x.pkg() === PKG); if (!w) return;
+    try { return await Promise.race([ready(w), sleep(8000).then(() => { throw new Error('no answer'); })]); }
+    catch (e) { console.log('     (connecting to the app page again)', String(e.message).split('\n')[0]); await device.close().catch(() => {}); await connect(); }
+  }, 'the app page', 60000);
+  page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+};
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
 const box = async l => { const b = await l.boundingBox(), k = await page.evaluate(() => devicePixelRatio); return { x: Math.round((b.x + b.width / 2) * k), y: Math.round((b.y + b.height / 2) * k), b, k }; };
 const touch = async l => { const p = await box(l); sh(`input tap ${p.x} ${p.y}`); }; // a real finger, not a scripted click
@@ -114,5 +123,5 @@ await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }
   const bad = errors.filter(e => !/raw\.githubusercontent|ERR_|Failed to fetch/.test(e)); must(!bad.length, bad.join(' | '));
 });
-try { writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d').split('\n').filter(l => /Tash|chromium|AndroidRuntime|tashadda/.test(l)).slice(-600).join('\n')); } catch { /* optional */ }
+try { writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d').split('\n').filter(l => /Tash|chromium|AndroidRuntime|tashadda/.test(l) && !/AppsFilter|artd/.test(l)).slice(-600).join('\n')); } catch { /* optional */ }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
