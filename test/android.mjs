@@ -49,7 +49,7 @@ const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch
 const startUpdate = async () => { const was = await shown(); return touchFor(btn('আপডেট করো'), async () => { try { return (await page.getByRole('alertdialog').count()) || (await shown()) !== was; } catch { return true; } }); }; // the page is gone: Android is installing already
 
 /** Films the opening of the app, as nobody can judge an animation from single pictures. */
-const film = async name => { const r = spawn('adb', ['shell', 'screenrecord', '--time-limit', '7', '--size', '540x1168', '/sdcard/o.mp4'], { stdio: 'ignore' }); await sleep(1200); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await new Promise(ok => r.on('exit', ok)); await sleep(500); try { adb('pull', '/sdcard/o.mp4', `${OUT}/${name}.mp4`); } catch { /* optional */ } };
+const film = async name => { const r = spawn('adb', ['shell', 'screenrecord', '--time-limit', '14', '--size', '540x1168', '/sdcard/o.mp4'], { stdio: 'ignore' }); await sleep(1200); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await new Promise(ok => r.on('exit', ok)); await sleep(500); try { adb('pull', '/sdcard/o.mp4', `${OUT}/${name}.mp4`); } catch { /* optional */ } };
 await step('app opens', async () => {
   for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
   await film('opening-first'); await attach(); await btn('নতুন অ্যাকাউন্ট').waitFor({ timeout: 30000 });
