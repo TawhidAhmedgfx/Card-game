@@ -23,7 +23,9 @@ export const TABLES = `
   CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, uid TEXT, type TEXT, at INT, data BLOB);
   CREATE INDEX IF NOT EXISTS files_uid ON files(uid);
   CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, kind TEXT, sender TEXT, ref TEXT, text TEXT, at INT, seen INT DEFAULT 0);
-  CREATE INDEX IF NOT EXISTS notes_uid ON notes(uid, id);`;
+  CREATE INDEX IF NOT EXISTS notes_uid ON notes(uid, id);
+  CREATE TABLE IF NOT EXISTS dms(uid TEXT, conv TEXT, PRIMARY KEY(uid, conv));
+  CREATE TABLE IF NOT EXISTS played(uid TEXT, mid INT, PRIMARY KEY(uid, mid));`; // the last two save reading every message or match to find one person's
 
 export class Social {
   counts = new Map<string, number[]>();
@@ -75,7 +77,7 @@ export class Social {
     for (const n of this.notes(uid)) if (n.from) s.add(n.from);
     return [...s].map(u => this.hub.getUser(u)).filter(u => !!u) as User[];
   }
-  convs(uid: string): string[] { return [...new Set([...this.rows<{ gid: string }>("SELECT gid FROM members WHERE uid=? AND state<>'ban'", uid).map(r => r.gid), ...this.rows<{ conv: string }>('SELECT DISTINCT conv FROM msgs WHERE conv LIKE ? OR conv LIKE ?', `${uid}:%`, `%:${uid}`).map(r => r.conv).filter(c => !isGroup(c))])]; }
+  convs(uid: string): string[] { return [...new Set([...this.rows<{ gid: string }>("SELECT gid FROM members WHERE uid=? AND state<>'ban'", uid).map(r => r.gid), ...this.rows<{ conv: string }>('SELECT conv FROM dms WHERE uid=?', uid).map(r => r.conv)])]; }
 
   // ---------- Notifications inside the app ----------
   notes(uid: string): Note[] { return this.rows('SELECT id, kind, sender AS "from", ref, text, at, seen FROM notes WHERE uid=? ORDER BY id DESC LIMIT 40', uid).map(n => ({ ...n, seen: !!n.seen })); }
@@ -249,7 +251,8 @@ export class Social {
   }
   forget(uid: string) {
     for (const g of this.groups(uid)) { if (g.members.length < 2) { this.dropConv(g.id); this.sql.exec('DELETE FROM groups WHERE id=?', g.id); } else if (g.owner === uid) { const heir = g.members.find(m => m.uid !== uid)!.uid; this.sql.exec('UPDATE groups SET owner=? WHERE id=?', heir, g.id); this.sql.exec("UPDATE members SET state='admin' WHERE gid=? AND uid=?", g.id, heir); } }
+    for (const { conv } of this.rows<{ conv: string }>('SELECT conv FROM dms WHERE uid=?', uid)) { this.dropConv(conv); this.sql.exec('DELETE FROM dms WHERE conv=?', conv); }
     for (const p of this.rows<{ id: number }>('SELECT id FROM posts WHERE uid=?', uid)) this.removePost(p.id);
-    for (const q of ['friends WHERE a', 'friends WHERE b', 'likes WHERE uid', 'comments WHERE uid', 'reports WHERE uid', 'members WHERE uid', 'nicks WHERE uid', 'files WHERE uid', 'notes WHERE uid', 'notes WHERE sender']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
+    for (const q of ['friends WHERE a', 'friends WHERE b', 'likes WHERE uid', 'comments WHERE uid', 'reports WHERE uid', 'members WHERE uid', 'nicks WHERE uid', 'files WHERE uid', 'notes WHERE uid', 'notes WHERE sender', 'played WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
   }
 }

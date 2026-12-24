@@ -102,7 +102,7 @@ await step('voice of the phone reaches a friend', async () => {
   await until(() => pal.got.some(m => m.t === 'rtc' && (m.data.sdp || m.data.relay)), 'phone starts the voice link', 20000); await btn('কল শেষ করো').click(); return `${v.members.length} member`;
 });
 await step('new version is announced on Home and in a notification', async () => {
-  sh('input keyevent 4'); await sleep(600); sh('input keyevent 4'); await sleep(600); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
+  sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(5000); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
 });
 await step('update installs over the app and nobody is signed out', async () => {
   sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`); await touch(btn('আপডেট করো')); const v = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];

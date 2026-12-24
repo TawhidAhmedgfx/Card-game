@@ -107,6 +107,8 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('UPDATE users SET admin=(id=?)', owner.id); this.sql.exec("INSERT OR IGNORE INTO groups VALUES('adda','সবার আড্ডা',?,0)", owner.id);
       all.forEach((u, i) => this.sql.exec("INSERT OR IGNORE INTO members VALUES('adda',?,?,?)", u.id, u.id === owner.id ? 'admin' : 'in', now + i));
     }
+    for (const { conv } of this.sql.exec<{ conv: string }>("SELECT DISTINCT conv FROM msgs WHERE conv<>'adda'").toArray()) for (const u of conv.split(':')) this.sql.exec('INSERT OR IGNORE INTO dms VALUES(?,?)', u, conv);
+    for (const m of this.sql.exec<{ id: number; rows: string }>('SELECT id, rows FROM matches').toArray()) for (const x of JSON.parse(m.rows) as Match['rows']) if (x.uid) this.sql.exec('INSERT OR IGNORE INTO played VALUES(?,?)', x.uid, m.id);
     for (const [code, r] of this.rooms) if (!('open' in r.opts)) { this.rooms.delete(code); this.keep(`r:${code}`, null); } // tables from the old version
     this.keep('v2', true);
   }
@@ -197,7 +199,7 @@ export class Hub extends DurableObject<Env> {
   async removeUser(uid: string) {
     this.leaveRoom(uid);
     await this.endCalls(uid); this.social.forget(uid);
-    this.sql.exec('DELETE FROM msgs WHERE sender=? OR conv LIKE ? OR conv LIKE ?', uid, `${uid}:%`, `%:${uid}`);
+    this.sql.exec('DELETE FROM msgs WHERE sender=?', uid);
     for (const q of ['users WHERE id', 'avatars WHERE uid', 'sessions WHERE uid', 'reads WHERE uid', 'stats WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
     this.kickOut(uid);
     this.all({ t: 'gone', uid });
@@ -280,7 +282,7 @@ export class Hub extends DurableObject<Env> {
     return this.sql.exec<any>('SELECT id, conv, sender AS "from", text, kind, at FROM msgs WHERE conv=? AND id<? ORDER BY id DESC LIMIT 40', conv, before).toArray().reverse();
   }
   stats(uid: string) { return this.sql.exec<any>('SELECT uid, game, played, won, points, best FROM stats WHERE uid=?', uid).toArray() as Stat[]; }
-  matches(uid: string, n: number): Match[] { return this.sql.exec<any>('SELECT * FROM matches WHERE rows LIKE ? ORDER BY id DESC LIMIT ?', `%"${uid}"%`, n).toArray().map(r => ({ ...r, rows: JSON.parse(r.rows) })); }
+  matches(uid: string, n: number): Match[] { return this.sql.exec<any>('SELECT m.* FROM played p JOIN matches m ON m.id=p.mid WHERE p.uid=? ORDER BY p.mid DESC LIMIT ?', uid, n).toArray().map(r => ({ ...r, rows: JSON.parse(r.rows) })); }
   async iceServers() {
     const stun = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
     if (!this.env.TURN_KEY_ID || !this.env.TURN_KEY_TOKEN) return stun;
@@ -445,6 +447,7 @@ export class Hub extends DurableObject<Env> {
     const at = Date.now();
     const mid = this.sql.exec<{ id: number }>('INSERT INTO msgs(conv, sender, text, kind, at) VALUES(?,?,?,?,?) RETURNING id', conv, from, text, kind, at).one().id;
     this.sql.exec('INSERT INTO reads VALUES(?,?,?) ON CONFLICT(conv, uid) DO UPDATE SET id=excluded.id', conv, from, mid);
+    if (!isGroup(conv)) for (const u of conv.split(':')) this.sql.exec('INSERT OR IGNORE INTO dms VALUES(?,?)', u, conv);
     const msg: Msg = { id: mid, conv, from, text, kind, at, cid };
     this.conv(conv, { t: 'msg', msg });
     if (kind !== 'info') for (const u of this.people(conv)) if (u !== from && !this.online(u)) this.notifyMsg(u, msg);
@@ -474,8 +477,8 @@ export class Hub extends DurableObject<Env> {
     if (older(v, this.latest) && told !== this.latest) { this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid); this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }); }
     if (this.online(uid)) return;
     const noticed = this.sql.exec<{ noticed: number }>('SELECT noticed FROM users WHERE id=?', uid).one().noticed;
-    const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE (m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban') OR m.conv LIKE ? OR m.conv LIKE ?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,
-      uid, uid, `${uid}:%`, `%:${uid}`, uid, noticed, Date.now() - 3 * 86400_000).toArray().reverse() as Msg[];
+    const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban' UNION SELECT conv FROM dms WHERE uid=?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,
+      uid, uid, uid, uid, noticed, Date.now() - 3 * 86400_000).toArray().reverse() as Msg[];
     for (const m of missed) this.notifyMsg(uid, m);
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
     if (call) this.notify(uid, 'calls', 'call', 'call', this.getUser(call.from)?.name ?? '', { bn: 'কল দিচ্ছে, ধরতে চাপো', en: 'Calling you. Tap to answer' });
@@ -557,6 +560,7 @@ export class Hub extends DurableObject<Env> {
     if (humans.length < 2) return; // practice against bots does not count
     for (const x of humans) this.sql.exec('INSERT INTO stats VALUES(?,?,1,?,?,?) ON CONFLICT(uid, game) DO UPDATE SET played=played+1, won=won+excluded.won, points=points+excluded.points, best=MAX(best, excluded.best)', x.uid!, r.game, x.score === rows[0].score ? 1 : 0, x.score, x.score);
     const at = r.result!.id, mid = this.sql.exec<{ id: number }>('INSERT INTO matches(game, at, winners, rows) VALUES(?,?,?,?) RETURNING id', r.game, at, winners, JSON.stringify(rows)).one().id;
+    for (const u of new Set(humans.map(x => x.uid!))) this.sql.exec('INSERT OR IGNORE INTO played VALUES(?,?)', u, mid);
     for (const u of new Set(humans.map(x => x.uid!))) this.to(u, { t: 'match', match: { id: mid, game: r.game, at, winners, rows }, stats: this.stats(u) });
   }
 

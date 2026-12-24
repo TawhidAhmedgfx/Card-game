@@ -71,9 +71,9 @@ a.say({ t: 'hangup', id: r3.call.id }); await wait(200);
 console.log('ok calls');
 
 // the phone's background connection
-const phone = { log: [] }; phone.open = () => new Promise(ok => { phone.ws = new WebSocket(BASE.replace('http', 'ws') + '/ws'); phone.ws.onopen = () => phone.ws.send(JSON.stringify({ t: 'auth', token: b.token, bg: true })); phone.ws.onmessage = e => { if (e.data === 'pong') return; const m = JSON.parse(e.data); phone.log.push(m); if (m.t === 'ready') ok(); }; });
+const phone = { log: [] }; phone.open = () => new Promise(ok => { phone.ws = new WebSocket(BASE.replace('http', 'ws') + '/ws'); phone.ws.onopen = () => phone.ws.send(JSON.stringify({ t: 'auth', token: b.token, bg: true, v: '9.9.9' })); phone.ws.onmessage = e => { if (e.data === 'pong') return; const m = JSON.parse(e.data); phone.log.push(m); if (m.t === 'ready') ok(); }; });
 await phone.open(); b.say({ t: 'account', account: { lang: 'en', msgs: true, calls: true, games: false, showOnline: true } }); await wait(100);
-a.say({ t: 'msg', conv: dm, text: 'while open', cid: 'p0' }); await wait(200); assert.equal(phone.log.length, 1, 'no notice while the app is open');
+a.say({ t: 'msg', conv: dm, text: 'while open', cid: 'p0' }); await wait(200); assert.equal(phone.log.length, 1, 'no notice while the app is open: ' + JSON.stringify(phone.log));
 b.say({ t: 'active', on: false }); await wait(150); assert(!(await (async () => { const m = a.log.findLast(m => m.t === 'user' && m.user.id === b.uid); return m.user.online; })()), 'background connection is not online');
 a.say({ t: 'msg', conv: dm, text: 'ping!', cid: 'p1' }); a.say({ t: 'call', to: b.uid, video: false }); await wait(300);
 assert(phone.log.some(m => m.t === 'notice' && m.body === 'ping!' && m.open === 'chat:' + dm)); assert(phone.log.some(m => m.channel === 'calls' && m.body.startsWith('Calling you')));
