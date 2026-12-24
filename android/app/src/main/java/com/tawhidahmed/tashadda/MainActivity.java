@@ -100,7 +100,8 @@ public class MainActivity extends Activity {
         take(getIntent());
         page();
     }
-    private void page() { Web.start(this); web.loadUrl("https://" + HOST + "/index.html"); }
+    private final Runnable watch = () -> { if (Web.giveUp(this)) page(); };
+    private void page() { Web.start(this); web.loadUrl("https://" + HOST + "/index.html"); root.removeCallbacks(watch); root.postDelayed(watch, 15_000); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); web.evaluateJavascript("window.onShellOpen && onShellOpen()", null); }
     /** Remembers where a tapped notification leads, until the page asks for it. */
     private void take(Intent i) {
@@ -280,6 +281,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { web.evaluateJavascript("window.onShellBack ? (onShellBack(), 1) : 0", r -> { if (!"1".equals(r)) moveTaskToBack(true); }); }
     @Override protected void onDestroy() {
         if (tts != null) tts.shutdown();
+        root.removeCallbacks(watch);
         route(false, false);
         root.removeView(web); web.destroy();
         super.onDestroy();

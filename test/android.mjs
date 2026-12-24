@@ -1,7 +1,7 @@
 // The real app on an Android emulator, against a server on this machine. Run by .github/workflows/build.yml
 import { _android as android } from 'playwright';
-import { execFileSync, execSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { execFileSync, execSync, spawn } from 'node:child_process';
+import { cpSync, writeFileSync } from 'node:fs';
 
 const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -37,7 +37,7 @@ const attach = async () => {
     try { return await Promise.race([ready(w), sleep(8000).then(() => { throw new Error('no answer'); })]); }
     catch (e) { console.log('     (connecting to the app page again)', String(e.message).split('\n')[0]); await device.close().catch(() => {}); await connect(); }
   }, 'the app page', 60000);
-  page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  page.setDefaultTimeout(12000); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 };
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
 const box = async l => { const b = await l.boundingBox(), k = await page.evaluate(() => devicePixelRatio); return { x: Math.round((b.x + b.width / 2) * k), y: Math.round((b.y + b.height / 2) * k), b, k }; };
@@ -47,7 +47,7 @@ const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch
 
 await step('app opens', async () => {
   for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
-  sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await btn('নতুন অ্যাকাউন্ট').waitFor({ timeout: 30000 });
+  sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); for (let i = 1; i < 6; i++) { shot(`opening-${i}`); await sleep(150); } await attach(); await btn('নতুন অ্যাকাউন্ট').waitFor({ timeout: 30000 });
   return await page.evaluate(() => navigator.userAgent.match(/Chrome\/\S+/)[0]);
 });
 await step('sign up with touch', async () => {
@@ -112,6 +112,13 @@ await step('voice of the phone reaches a friend', async () => {
   const v = pal.got.filter(m => m.t === 'voice').at(-1), call = pal.got.filter(m => m.t === 'call').at(-1).call; pal.say({ t: 'voice', ch: `call:${call.id}`, mic: true, cam: false });
   await until(() => pal.got.some(m => m.t === 'rtc' && (m.data.sdp || m.data.relay)), 'phone starts the voice link', 20000); await btn('কল শেষ করো').click(); return `${v.members.length} member`;
 });
+await step('the app can be shared to other apps', async () => {
+  await tab('হোম').catch(() => {}); while (await page.locator('.page').count()) { await btn('ফিরে যাও').last().click(); await sleep(400); } await tab('হোম'); await btn('সেটিংস').click(); await sleep(500); await touch(top().getByRole('button', { name: 'অ্যাপ শেয়ার করো' })); await until(() => nodes().some(k => /\/get/.test(k.text)) || sh('dumpsys activity activities').includes('ChooserActivity'), 'share window', 12000); await sleep(800); shot('share'); sh('input keyevent 4'); await sleep(900);
+});
+await step('news still arrives when Android has closed the connection', async () => {
+  sh('input keyevent 3'); await sleep(800); sh(`su 0 am stopservice ${PKG}/.NotifyService`); await sleep(800); pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'ghum theke otho', cid: 'x9' }); await sleep(500); sh(`cmd jobscheduler run -f ${PKG} 11`);
+  await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); return /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0] ?? 'the connection came back first';
+});
 await step('new version is announced on Home and in a notification', async () => {
   sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(5000); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
 });
@@ -120,6 +127,22 @@ await step('update installs over the app and nobody is signed out', async () => 
   await sleep(6000); shot('updating'); const asked = nodes().find(k => /^(Update|Install)$/i.test(k.text)); if (asked) sh(`input tap ${(asked.b[0] + asked.b[2]) >> 1} ${(asked.b[1] + asked.b[3]) >> 1}`);
   await until(() => v() === '9.0.0', 'the new version', 60000); await until(() => /আপডেট হয়ে গেছে/.test(sh('dumpsys notification --noredact')), 'ready again notice', 15000); sh('cmd statusbar expand-notifications'); await sleep(1500); shot('updated-notice'); sh('cmd statusbar collapse');
   sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); return `${asked ? 'Android asked once' : 'no question asked'}, now ${v()}`;
+});
+/** Puts other web files and another newest version online, like a push to GitHub does. */
+const serve = async (dist, version) => {
+  execSync('pkill -f "wrangler dev" || true; pkill workerd || true'); await sleep(1500); cpSync(dist, 'dist', { recursive: true, force: true });
+  spawn('npm', ['run', 'server', '--', '--var', `LATEST:${version}`, '--var', 'APP_URL:http://localhost:8788/next.apk'], { detached: true, stdio: 'ignore' }).unref();
+  await until(async () => (await (await fetch(`${SERVER}/api/health`)).json()).version === version, 'server with the new version', 60000);
+};
+const shown = () => page.evaluate(() => document.documentElement.dataset.v), native = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
+await step('the next update opens inside the app, without installing', async () => {
+  await serve('dist-91', '9.1.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); shot('update-card'); const t0 = Date.now(); await touch(btn('আপডেট করো')); await sleep(350); shot('updating-inside');
+  await until(async () => { try { return (await shown()) === '9.1.0'; } catch { await attach(); return false; } }, 'version 9.1.0 on the screen', 60000); const took = Date.now() - t0; await page.locator('nav').waitFor({ timeout: 20000 }); must(native() === '9.0.0', 'nothing was installed'); await sleep(2600); shot('updated-inside');
+  sh(`am force-stop ${PKG}`); await sleep(600); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(3500); await attach(); must((await shown()) === '9.1.0', 'and it stays'); await page.locator('nav').waitFor({ timeout: 20000 }); await sleep(1500); must(!(await btn('আপডেট করো').count()), 'no more update on Home');
+  return `${took} ms, ${/TashWeb.*?: (\d+ files, \d+ bytes)/.exec(adb('logcat', '-d', '-s', 'TashWeb'))?.[1]}`;
+});
+await step('a broken update heals itself', async () => {
+  await serve('dist-92', '9.2.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); await touch(btn('আপডেট করো')); await until(() => /the new version did not open, going back/.test(adb('logcat', '-d', '-s', 'TashWeb')), 'giving up', 60000); await sleep(3500); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); must((await shown()) === '9.0.0', 'back on the packed version'); return 'still signed in';
 });
 await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }

@@ -30,10 +30,16 @@ jobs:
           VITE_SERVER=http://localhost:8787 npm run build
           (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -15
           cp android/app/build/outputs/apk/debug/app-debug.apk app-now.apk
-          # The same again as a much newer version, to try the update inside the app
-          sed -i 's/"version": "[0-9.]*"/"version": "9.0.0"/' package.json && VITE_SERVER=http://localhost:8787 npm run build
-          (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -5
-          mkdir -p next && cp android/app/build/outputs/apk/debug/app-debug.apk next/next.apk; git checkout package.json; npm run build
+          # The same again as a much newer version. First one that Android has to install, then two that only bring new web files: a good one and a broken one
+          as() { sed -i "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" package.json && VITE_SERVER=http://localhost:8787 npm run build; }
+          as 9.0.0; (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -5
+          mkdir -p next && cp android/app/build/outputs/apk/debug/app-debug.apk next/next.apk
+          as 9.1.0; cp -r dist dist-91; as 9.2.0; cp -r dist dist-92; git checkout package.json; npm run build
+          node -e '
+            const fs = require("fs"), sha = d => require("crypto").createHash("sha256").update(d).digest("hex");
+            const edit = (dir, f) => { const p = dir + "/files.json", j = JSON.parse(fs.readFileSync(p)); f(j); fs.writeFileSync(p, JSON.stringify(j)); };
+            edit("dist", j => { j.version = j.shell = "9.0.0"; });
+            const bad = Buffer.from("<!doctype html><title>x</title>"); fs.writeFileSync("dist-92/index.html", bad); edit("dist-92", j => { j.files["/index.html"] = [sha(bad), bad.length]; });'
       - name: Start the server and test it
         run: |
           npm run server -- --var LATEST:9.0.0 --var APP_URL:http://localhost:8788/next.apk > out/server.txt 2>&1 &
@@ -59,7 +65,7 @@ jobs:
           adb shell content call --uri content://media --method scan_volume --arg external_primary || true
           adb install -r -g app-now.apk
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -2
-          sleep 8; timeout 800 node test/android.mjs out 2>&1 | tee out/result.txt
+          sleep 8; timeout 1100 node test/android.mjs out 2>&1 | tee out/result.txt
           exit ${PIPESTATUS[0]}
       - name: Hand over the result
         if: always()

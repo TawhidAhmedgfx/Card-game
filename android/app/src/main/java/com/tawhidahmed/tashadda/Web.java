@@ -33,7 +33,7 @@ final class Web {
     private static final String TAG = "TashWeb";
     private static JSONObject packed;
     private static volatile JSONObject active; // null while the packed files are in use
-    private static volatile boolean busy;
+    private static volatile boolean busy, trial; // trial = a fetched version that has not yet said that it runs
     private Web() { }
 
     private static File dir(Context c) { File d = new File(c.getFilesDir(), "web"); d.mkdirs(); return d; }
@@ -59,7 +59,7 @@ final class Web {
     }
     /** Chooses the files each time the page opens. */
     static void start(Context c) {
-        active = null;
+        active = null; trial = false;
         if (!list(c).exists()) return;
         SharedPreferences s = Store.of(c);
         try {
@@ -74,7 +74,7 @@ final class Web {
                 if (!inApk(c, path, f.getString(0)) && new File(dir(c), f.getString(0)).length() != f.getLong(1)) throw new IOException("incomplete: " + path);
             }
             if (!works) s.edit().putInt("webTries", tries + 1).commit();
-            active = m;
+            active = m; trial = !works;
             Log.i(TAG, "showing " + v);
         } catch (Exception e) { Log.w(TAG, "using the packed files: " + e.getMessage()); list(c).delete(); }
     }
@@ -85,8 +85,14 @@ final class Web {
         if (f == null) throw new FileNotFoundException(path);
         return inApk(c, path, f.getString(0)) ? c.getAssets().open("www" + path) : new FileInputStream(new File(dir(c), f.getString(0)));
     }
+    /** A new version that stays silent is broken: back to the packed files. True when the page has to open again. */
+    static boolean giveUp(Context c) {
+        if (!trial) return false;
+        Log.w(TAG, "the new version did not open, going back"); list(c).delete(); active = null; trial = false; return true;
+    }
     /** The page runs. Keep this version and drop what it does not need. */
     static void ready(Context c) {
+        trial = false;
         try {
             JSONObject m = active; Set<String> keep = new HashSet<>();
             if (m != null) {

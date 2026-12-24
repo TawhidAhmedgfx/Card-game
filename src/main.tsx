@@ -67,5 +67,5 @@ class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
   render() { return this.state.broken ? <div className="grid h-full place-items-center p-8 text-center"><div className="space-y-4"><p className="font-medium">{t('crashed')}</p><Btn onClick={() => location.reload()}>{t('reopen')}</Btn></div></div> : this.props.children; }
 }
 const Root = () => <App key={useStore(s => s.prefs.lang)} />;
-applyPrefs(); wakeSound();
+document.documentElement.dataset.v = __VERSION__; applyPrefs(); wakeSound();
 if (CSS.supports('color', 'color-mix(in srgb, red, blue)')) createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>); // otherwise index.html explains
