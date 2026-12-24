@@ -6,8 +6,8 @@ export type Weather = 'day' | 'evening' | 'rain';
 type W = { dir: Vector3; sun: [number, number, number]; zen: [number, number, number]; hor: [number, number, number]; glow: [number, number, number]; fog: [number, number, number]; dens: number; lamp: number; wet: number; sw: [number, number]; env: number; cloud: [number, number]; bounce: [number, number, number]; exp: number };
 export const WEATHER: Record<Weather, W> = {
   day: { dir: new Vector3(0.55, 0.78, 0.42).normalize(), sun: [4.6, 4.15, 3.45], zen: [0.13, 0.29, 0.62], hor: [0.62, 0.74, 0.86], glow: [1, 0.86, 0.62], fog: [0.63, 0.71, 0.78], dens: 0.0021, lamp: 0.25, wet: 0, sw: [1, 0], env: 1, cloud: [0.52, 1], bounce: [1, 0.92, 0.8], exp: 0.92 },
-  evening: { dir: new Vector3(-0.86, 0.30, 0.34).normalize(), sun: [4.9, 2.55, 1.05], zen: [0.12, 0.17, 0.36], hor: [0.62, 0.44, 0.38], glow: [1.5, 0.62, 0.2], fog: [0.62, 0.46, 0.38], dens: 0.0031, lamp: 1.5, wet: 0, sw: [0, 1], env: 1.35, cloud: [0.5, 0.9], bounce: [0.7, 0.42, 0.25], exp: 1.12 },
-  rain: { dir: new Vector3(0.3, 0.9, 0.2).normalize(), sun: [0.001, 0.001, 0.001], zen: [0.26, 0.3, 0.34], hor: [0.44, 0.48, 0.51], glow: [0, 0, 0], fog: [0.41, 0.45, 0.48], dens: 0.0052, lamp: 1.1, wet: 1, sw: [0, 0], env: 1.25, cloud: [0.2, 0.25], bounce: [0.12, 0.13, 0.14], exp: 1.12 },
+  evening: { dir: new Vector3(-0.86, 0.30, 0.34).normalize(), sun: [4.9, 2.55, 1.05], zen: [0.12, 0.17, 0.36], hor: [0.62, 0.44, 0.38], glow: [1.5, 0.62, 0.2], fog: [0.62, 0.46, 0.38], dens: 0.0031, lamp: 1.5, wet: 0, sw: [0, 1], env: 1.7, cloud: [0.5, 0.9], bounce: [0.7, 0.42, 0.25], exp: 1.18 },
+  rain: { dir: new Vector3(0.3, 0.9, 0.2).normalize(), sun: [0.001, 0.001, 0.001], zen: [0.26, 0.3, 0.34], hor: [0.44, 0.48, 0.51], glow: [0, 0, 0], fog: [0.41, 0.45, 0.48], dens: 0.0052, lamp: 1.1, wet: 1, sw: [0, 0], env: 1.75, cloud: [0.2, 0.25], bounce: [0.12, 0.13, 0.14], exp: 1.2 },
 };
 /** shared by all our materials */
 export const U = { uTime: { value: 0 }, uSunW: { value: new Vector2(1, 0) }, uLamp: { value: 0.25 }, uWet: { value: 0 }, uBounce: { value: new Color() }, uWind: { value: 1 }, uZone: { value: [0, 0, 1e6, 0] as number[] } };
