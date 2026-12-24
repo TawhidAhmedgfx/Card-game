@@ -1,8 +1,10 @@
 // A card is a number 0..51. suit = floor(c/13), rank = c%13+2 (11=J 12=Q 13=K 14=A)
+// Games with more than one deck add 52 for each further deck, so every card stays unique
 export type Card = number;
 export type Rng = () => number;
 export const SPADE = 0, HEART = 1, CLUB = 2, DIAMOND = 3;
-export const suitOf = (c: Card) => Math.floor(c / 13);
+export const face = (c: Card): Card => c % 52;
+export const suitOf = (c: Card) => Math.floor(face(c) / 13);
 export const rankOf = (c: Card) => (c % 13) + 2;
 export const makeCard = (suit: number, rank: number): Card => suit * 13 + rank - 2;
 
@@ -28,6 +30,6 @@ export const deck = () => Array.from({ length: 52 }, (_, i) => i);
 // Alternating colours, high to low, so a fanned hand is easy to read
 const SUIT_ORDER = [SPADE, HEART, CLUB, DIAMOND];
 export const sortHand = (h: Card[]) =>
-  [...h].sort((a, b) => SUIT_ORDER.indexOf(suitOf(a)) - SUIT_ORDER.indexOf(suitOf(b)) || rankOf(b) - rankOf(a));
+  [...h].sort((a, b) => SUIT_ORDER.indexOf(suitOf(a)) - SUIT_ORDER.indexOf(suitOf(b)) || rankOf(b) - rankOf(a) || a - b);
 /** Cryptographic random, so nobody can predict a deal. */
 export const secureRng: Rng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;

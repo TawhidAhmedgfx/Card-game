@@ -1,4 +1,6 @@
 import { Card, L, Lang2, Rng, SPADE, SUIT, bn, cardName, deck, rankOf, shuffle, suitOf } from './cards';
+import { pct, type Lesson, type Look } from './trick';
+export type { Lesson, Look };
 
 export interface CBOpts { rounds: number; mustBeat: boolean }
 export interface CBState {
@@ -182,7 +184,6 @@ function playout(v: CBView, hands: Card[][], first: Card, rng: Rng) {
   const sc = won.map((w, i) => cbScore(v.bids[i]!, w));
   return { took: took!, made: won[v.me] >= v.bids[v.me]!, value: sc[v.me] - (sc.reduce((a, b) => a + b, 0) - sc[v.me]) / 6 };
 }
-export interface Look { card: Card; take: number; make: number; value: number }
 /** For every card you may play: chance to take this trick, chance to make your call, and overall worth. Best first. */
 export function cbLook(v: CBView, samples: number, rng: Rng): Look[] {
   const looks = cbLegal(v.hand, v.trick, v.opts.mustBeat).map(card => ({ card, take: 0, make: 0, value: 0 }));
@@ -199,8 +200,6 @@ export const cbBot = (v: CBView, rng: Rng): CBAction => {
 };
 
 // ---------- Tutor ----------
-export interface Lesson { action: any; title: Lang2; lines: Lang2[]; looks?: Look[] }
-const pct = (x: number) => Math.round(x * 100);
 
 /** Training: says what to do, why, and what it leads to. */
 export function cbTeach(v: CBView, rng: Rng): Lesson {
