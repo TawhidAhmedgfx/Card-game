@@ -1,10 +1,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import { bn, secureRng, type Lang2 } from '../../shared/cards';
-import { GAMES, applyAction, botSeat, cleanOpts, newTable, openHands, runDue, startGame, viewFor, type GameId, type Said, type Table } from '../../shared/table';
-import { ACCOUNT, GROUP, REACTIONS, dmId, type Account, type Call, type Match, type Msg, type RoomInfo, type RoomView, type Stat, type ToClient, type ToPhone, type ToServer, type User, type VoiceMember } from '../../shared/protocol';
+import { GAMES, applyAction, botSeat, cleanOpts, isDeal, newTable, openHands, runDue, schedule, startGame, viewFor, type GameId, type Opts, type Said, type Table } from '../../shared/table';
+import { ACCOUNT, REACTIONS, dmId, isGroup, type Account, type Call, type Channel, type Match, type Msg, type RoomInfo, type RoomView, type Stat, type ToClient, type ToPhone, type ToServer, type User, type VoiceMember } from '../../shared/protocol';
+import app from '../../app.json';
+import { Social, TABLES } from './social';
 
 interface Env { HUB: DurableObjectNamespace<Hub>; ASSETS: Fetcher; GROUP_CODE?: string; TURN_KEY_ID?: string; TURN_KEY_TOKEN?: string }
-const APP_URL = 'https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Tash-Adda.apk';
+const APP_URL = 'https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Plaxo.apk';
+/** The account that owns the app. It got its rights when version 2 first started; a later account with this name gets nothing. */
+const OWNER = 'tawhid ahmed';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' };
 const json = (d: unknown, status = 200) => Response.json(d, { status, headers: CORS });
 const no = (error: string, status = 400) => json({ error }, status);
@@ -20,24 +24,40 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /** bg = the phone's background connection: it only receives notifications and never counts as being online. */
-interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number }
+interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number }
 type Room = Table & { emptySince?: number };
+/** Phones that still run version 1 know two games and plain messages. Anything newer would crash them, so it is left out or put into words. */
+const V1 = ['callbridge', 'teenpatti'], HINT = 'Plaxo 2 দিয়ে দেখা যাবে, অ্যাপ আপডেট করো';
+const msgV1 = (m: Msg): Msg => (m.kind === 'image' || m.kind === 'voice' ? { ...m, kind: 'text', text: HINT } : m);
+function forV1(m: ToClient): ToClient | null {
+  switch (m.t) {
+    case 'hello': return { ...m, msgs: m.msgs.filter(x => x.kind !== 'info' && !x.conv.startsWith('g:')).map(msgV1), rooms: m.rooms.filter(r => V1.includes(r.game)), stats: m.stats.filter(x => V1.includes(x.game)), matches: m.matches.filter(x => V1.includes(x.game)), users: m.users.map(u => ({ ...u, playing: u.playing && V1.includes(u.playing) ? u.playing : null })) };
+    case 'user': return { ...m, user: { ...m.user, playing: m.user.playing && V1.includes(m.user.playing) ? m.user.playing : null } };
+    case 'rooms': return { ...m, rooms: m.rooms.filter(r => V1.includes(r.game)) };
+    case 'room': return m.room && !V1.includes(m.room.game) ? null : m;
+    case 'match': return V1.includes(m.match.game) ? { ...m, stats: m.stats.filter(x => V1.includes(x.game)) } : null;
+    case 'msg': return m.msg.kind === 'info' || m.msg.conv.startsWith('g:') ? null : { ...m, msg: msgV1(m.msg) };
+    case 'history': return { ...m, msgs: m.msgs.filter(x => x.kind !== 'info').map(msgV1) };
+    default: return m;
+  }
+}
+const older = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
 const MAX_MSG = 1000, RING_MS = 45_000, STALE_MS = 80_000, STALE_BG_MS = 40 * 60_000, IDLE_ROOM_MS = 15 * 60_000;
-const id = (n: number) => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => a[b % 32]).join(''); };
+export const id = (n: number) => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => a[b % 32]).join(''); };
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 const sha = async (s: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 async function hashPin(pin: string, salt: string) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100_000 }, k, 256));
 }
-const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u200b\u200e\u200f\u202a-\u202e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const cleanCode = (s: unknown) => clean(s, 40).toLowerCase();
+export const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u200b\u200e\u200f\u202a-\u202e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+export const cleanCode = (s: unknown) => clean(s, 40).toLowerCase();
 const account = (raw: unknown): Account => {
   let o: any = {}; try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { /* defaults */ }
-  return { lang: o?.lang === 'en' ? 'en' : 'bn', msgs: o?.msgs !== false, calls: o?.calls !== false, games: o?.games !== false, showOnline: o?.showOnline !== false };
+  return { lang: o?.lang === 'en' ? 'en' : 'bn', msgs: o?.msgs !== false, calls: o?.calls !== false, games: o?.games !== false, social: o?.social !== false, showOnline: o?.showOnline !== false };
 };
 
-/** One object holds the whole group: people, chats, tables, calls. Plenty for a circle of friends. */
+/** One object holds everything: people, chats, tables, calls. social.ts holds the feed, friends and groups. */
 export class Hub extends DurableObject<Env> {
   sql = this.ctx.storage.sql;
   rooms = new Map<string, Room>();
@@ -45,6 +65,8 @@ export class Hub extends DurableObject<Env> {
   budget = new Map<string, { n: number; at: number }>();
   ice: { list: unknown[]; until: number } = { list: [], until: 0 };
   code: string | null = null;
+  openSignup = true;
+  social = new Social(this);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -59,13 +81,32 @@ export class Hub extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS stats(uid TEXT, game TEXT, played INT, won INT, points REAL, best REAL, PRIMARY KEY(uid, game));
       CREATE TABLE IF NOT EXISTS matches(id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT, at INT, winners INT, rows TEXT);
       CREATE TABLE IF NOT EXISTS live(k TEXT PRIMARY KEY, v TEXT);
-      CREATE TABLE IF NOT EXISTS fails(k TEXT PRIMARY KEY, n INT, until INT);`);
+      CREATE TABLE IF NOT EXISTS fails(k TEXT PRIMARY KEY, n INT, until INT);` + TABLES);
+    const cols = this.sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map(c => c.name);
+    if (!cols.includes('banned')) this.sql.exec('ALTER TABLE users ADD COLUMN banned INT DEFAULT 0');
+    if (!cols.includes('told')) this.sql.exec("ALTER TABLE users ADD COLUMN told TEXT DEFAULT ''");
+    let v2 = false;
     for (const r of this.sql.exec<{ k: string; v: string }>('SELECT k, v FROM live')) {
       if (r.k === 'code') this.code = JSON.parse(r.v);
+      else if (r.k === 'closed') this.openSignup = false;
+      else if (r.k === 'v2') v2 = true;
       else if (r.k.startsWith('r:')) this.rooms.set(r.k.slice(2), JSON.parse(r.v));
       else this.calls.set(r.k.slice(2), JSON.parse(r.v));
     }
     this.code ??= env.GROUP_CODE ? cleanCode(env.GROUP_CODE) : null;
+    if (!v2) this.upgrade();
+  }
+  /** Once, when version 2 starts: everybody who was here already is friends, and the old shared chat becomes their group. */
+  private upgrade() {
+    const now = Date.now(), all = this.sql.exec<{ id: string; nkey: string; admin: number }>('SELECT id, nkey, admin FROM users ORDER BY joined').toArray();
+    for (const x of all) for (const y of all) if (x.id !== y.id) this.sql.exec("INSERT OR IGNORE INTO friends VALUES(?,?,'friend',?)", x.id, y.id, now);
+    const owner = all.find(u => u.nkey === OWNER) ?? all.find(u => u.admin);
+    if (owner) {
+      this.sql.exec('UPDATE users SET admin=(id=?)', owner.id); this.sql.exec("INSERT OR IGNORE INTO groups VALUES('adda','সবার আড্ডা',?,0)", owner.id);
+      all.forEach((u, i) => this.sql.exec("INSERT OR IGNORE INTO members VALUES('adda',?,?,?)", u.id, u.id === owner.id ? 'admin' : 'in', now + i));
+    }
+    for (const [code, r] of this.rooms) if (!('open' in r.opts)) { this.rooms.delete(code); this.keep(`r:${code}`, null); } // tables from the old version
+    this.keep('v2', true);
   }
 
   // ---------- HTTP: sign up, sign in, pictures ----------
@@ -75,15 +116,19 @@ export class Hub extends DurableObject<Env> {
       if (req.headers.get('upgrade') !== 'websocket') return no('websocket_only', 426);
       const [a, b] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(b);
-      b.serializeAttachment({ sid: id(8), uid: null, active: false, bg: false, voice: null, since: Date.now() } satisfies Conn);
+      b.serializeAttachment({ sid: id(8), uid: null, active: false, bg: false, v: '', voice: null, since: Date.now() } satisfies Conn);
       await this.wake();
       return new Response(null, { status: 101, webSocket: a });
     }
-    // fresh = nobody has joined yet, so the first person chooses the group code
-    if (p === '/api/health') return json({ ok: true, app: 'tash-adda', fresh: this.code === null, relay: !!this.env.TURN_KEY_ID });
+    // open = anybody may make an account without a code
+    if (p === '/api/health') return json({ ok: true, app: 'plaxo', version: app.version, open: this.openSignup, fresh: this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length === 0, relay: !!this.env.TURN_KEY_ID });
     if (p.startsWith('/api/avatar/')) {
       const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM avatars WHERE uid=?', p.slice(12)).toArray()[0];
       return row ? new Response(row.data, { headers: { ...CORS, 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=31536000, immutable' } }) : no('none', 404);
+    }
+    if (p.startsWith('/api/file/')) {
+      const row = this.sql.exec<{ data: ArrayBuffer; type: string }>('SELECT data, type FROM files WHERE id=?', p.slice(10)).toArray()[0];
+      return row ? new Response(row.data, { headers: { ...CORS, 'content-type': row.type, 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox', 'cache-control': 'private, max-age=31536000, immutable' } }) : no('none', 404);
     }
     if (req.method !== 'POST') return no('not_found', 404);
     if (p === '/api/signup' || p === '/api/login') return this.enter(req, p === '/api/signup');
@@ -98,6 +143,12 @@ export class Hub extends DurableObject<Env> {
       return json({ ok: true });
     }
     if (p === '/api/avatar/remove') { this.sql.exec('DELETE FROM avatars WHERE uid=?', uid); this.sql.exec('UPDATE users SET avatar=0 WHERE id=?', uid); this.pushUser(uid); return json({ ok: true }); }
+    if (p === '/api/file') { const f = this.social.save(uid, await req.arrayBuffer()); return f ? json({ id: f }) : no('bad_file'); }
+    if (p === '/api/group-photo') {
+      const gid = url.searchParams.get('id') ?? '', g = this.social.group(gid), d = await req.arrayBuffer();
+      if (!g?.members.some(m => m.uid === uid && m.admin)) return no('failed', 403); if (d.byteLength > 400_000 || this.social.sniff(new Uint8Array(d)) !== 'image/jpeg') return no('bad_picture');
+      this.sql.exec('INSERT OR REPLACE INTO avatars VALUES(?,?)', gid, d); this.sql.exec('UPDATE groups SET photo=? WHERE id=?', Date.now(), gid); this.social.showGroup(gid); await this.social.info(gid, uid, { k: 'photo' }); return json({ ok: true });
+    }
     if (p === '/api/logout') { this.sql.exec('DELETE FROM sessions WHERE hash=?', await sha(token)); return json({ ok: true }); }
     if (p === '/api/delete') { await this.removeUser(uid); return json({ ok: true }); }
     return no('not_found', 404);
@@ -121,18 +172,20 @@ export class Hub extends DurableObject<Env> {
     if (this.blocked(ip, 20) || this.blocked(`n:${key}`, 6)) return no('too_many', 429);
     let uid: string;
     if (isNew) {
-      if (this.code === null ? code.length < 4 : (await sha(code)) !== (await sha(this.code))) { if (this.code !== null) this.fail(ip); return no(this.code === null ? 'code_short' : 'code_wrong', 403); }
+      if (!this.openSignup && (await sha(code)) !== (await sha(this.code ?? id(20)))) { this.fail(ip); return no('code_wrong', 403); }
+      if (this.blocked(`new:${ip}`, 25)) return no('too_many', 429);
       const salt = id(16), h = await hashPin(pin, salt);
       if (this.sql.exec('SELECT 1 FROM users WHERE nkey=?', key).toArray().length) return no('name_taken', 409);
       uid = id(12);
       const first = this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length === 0;
-      if (this.code === null) { this.code = code; this.keep('code', code); }
+      this.fail(`new:${ip}`);
       this.sql.exec('INSERT INTO users(id,name,nkey,pin,salt,color,last,admin,joined,account) VALUES(?,?,?,?,?,?,?,?,?,?)', uid, name, key, h, salt, Math.floor(Math.random() * 8), Date.now(), first ? 1 : 0, Date.now(), JSON.stringify(account({ ...ACCOUNT, lang: b.lang })));
       this.pushUser(uid);
     } else {
-      const u = this.sql.exec<{ id: string; pin: string; salt: string }>('SELECT id, pin, salt FROM users WHERE nkey=?', key).toArray()[0];
+      const u = this.sql.exec<{ id: string; pin: string; salt: string; banned: number }>('SELECT id, pin, salt, banned FROM users WHERE nkey=?', key).toArray()[0];
       if (!u || (await hashPin(pin, u.salt)) !== u.pin) { this.fail(ip); this.fail(`n:${key}`); return no('login_wrong', 403); }
       this.sql.exec('DELETE FROM fails WHERE k=?', `n:${key}`);
+      if (u.banned) return no('banned', 403);
       uid = u.id;
     }
     const token = id(40);
@@ -141,19 +194,27 @@ export class Hub extends DurableObject<Env> {
   }
   async removeUser(uid: string) {
     this.leaveRoom(uid);
-    for (const c of [...this.calls.values()]) if (c.from === uid || c.to === uid) await this.endCall(c);
+    await this.endCalls(uid); this.social.forget(uid);
     this.sql.exec('DELETE FROM msgs WHERE sender=? OR conv LIKE ? OR conv LIKE ?', uid, `${uid}:%`, `%:${uid}`);
     for (const q of ['users WHERE id', 'avatars WHERE uid', 'sessions WHERE uid', 'reads WHERE uid', 'stats WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
-    for (const [ws, c] of this.conns()) if (c.uid === uid) { this.send(ws, { t: 'logout' }); this.save(ws, { ...c, uid: null, voice: null }); ws.close(4001, 'removed'); }
+    this.kickOut(uid);
     this.all({ t: 'gone', uid });
   }
+  async endCalls(uid: string) { for (const c of [...this.calls.values()]) if (c.from === uid || c.to === uid) await this.endCall(c); }
+  kickOut(uid: string, why?: 'banned') { for (const [ws, c] of this.conns()) if (c.uid === uid) { this.send(ws, { t: 'logout', ...(why && { why }) }); this.save(ws, { ...c, uid: null, voice: null }); ws.close(4001, 'signed out'); } }
 
   // ---------- Connections ----------
   conns(): [WebSocket, Conn][] { return this.ctx.getWebSockets().filter(w => w.readyState === WebSocket.OPEN).map(w => [w, w.deserializeAttachment() as Conn]); }
   save(ws: WebSocket, c: Conn) { ws.serializeAttachment(c); }
-  send(ws: WebSocket, m: ToClient | ToPhone) { try { ws.send(JSON.stringify(m)); } catch { /* closing */ } }
+  send(ws: WebSocket, m: ToClient | ToPhone) {
+    const c = ws.deserializeAttachment() as Conn | null, x = c?.uid && !c.bg && !c.v ? forV1(m as ToClient) : m;
+    if (x) try { ws.send(JSON.stringify(x)); } catch { /* closing */ }
+  }
   to(uid: string, m: ToClient) { for (const [ws, c] of this.conns()) if (c.uid === uid && !c.bg) this.send(ws, m); }
   all(m: ToClient) { for (const [ws, c] of this.conns()) if (c.uid && !c.bg) this.send(ws, m); }
+  /** Everybody with the app open. */
+  awake(): string[] { return [...new Set(this.conns().filter(([, c]) => c.uid && !c.bg).map(([, c]) => c.uid!))]; }
+  isAdmin(uid: string) { return !!this.sql.exec<{ admin: number }>('SELECT admin FROM users WHERE id=?', uid).toArray()[0]?.admin; }
   online(uid: string) { return this.conns().some(([, c]) => c.uid === uid && c.active); }
   here(uid: string) { return this.conns().some(([, c]) => c.uid === uid && !c.bg); }
 
@@ -161,10 +222,9 @@ export class Hub extends DurableObject<Env> {
     const room = this.roomOf(r.id), show = account(r.account).showOnline;
     return { id: r.id, name: r.name, bio: r.bio, color: r.color, avatar: r.avatar, joined: r.joined, admin: !!r.admin, online: show && this.online(r.id), lastSeen: show ? r.last : 0, playing: show && room?.status === 'playing' ? room.game : null };
   }
-  users() { return this.sql.exec('SELECT * FROM users').toArray().map(r => this.user(r)); }
   getUser(uid: string) { const r = this.sql.exec('SELECT * FROM users WHERE id=?', String(uid)).toArray()[0]; return r ? this.user(r) : null; }
   accountOf(uid: string) { return account(this.sql.exec<{ account: string }>('SELECT account FROM users WHERE id=?', uid).toArray()[0]?.account); }
-  pushUser(uid: string) { const user = this.getUser(uid); if (user) this.all({ t: 'user', user }); }
+  pushUser(uid: string) { const user = this.getUser(uid); if (user) for (const u of this.social.circle(uid)) this.to(u, { t: 'user', user }); }
   touch(uid: string) { this.sql.exec('UPDATE users SET last=? WHERE id=?', Date.now(), uid); this.pushUser(uid); }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
@@ -180,7 +240,7 @@ export class Hub extends DurableObject<Env> {
     if (m.t === 'auth') {
       const uid = await this.session(String(m.token));
       if (!uid) { this.send(ws, { t: 'logout' }); return ws.close(4001, 'signed out'); }
-      this.save(ws, { ...c, uid, active: !!m.active && !m.bg, bg: !!m.bg });
+      this.save(ws, { ...c, uid, active: !!m.active && !m.bg, bg: !!m.bg, v: String(m.v ?? '').slice(0, 12) });
       return m.bg ? this.catchUp(ws, uid) : this.hello(ws, uid, c.sid);
     }
     if (!c.uid) return ws.close(4001, 'sign in first');
@@ -201,24 +261,24 @@ export class Hub extends DurableObject<Env> {
   }
 
   async hello(ws: WebSocket, uid: string, sid: string) {
-    const mine = this.sql.exec<{ conv: string }>('SELECT DISTINCT conv FROM msgs WHERE conv=? OR conv LIKE ? OR conv LIKE ?', GROUP, `${uid}:%`, `%:${uid}`).toArray();
-    const reads = this.sql.exec<any>('SELECT conv, uid, id FROM reads WHERE conv=? OR conv LIKE ? OR conv LIKE ?', GROUP, `${uid}:%`, `%:${uid}`).toArray(), me = this.getUser(uid)!;
+    const so = this.social, convs = so.convs(uid), rels = Object.fromEntries(this.sql.exec<any>('SELECT b, state FROM friends WHERE a=?', uid).toArray().map(r => [r.b, r.state])), rooms = this.roomList(uid);
+    const users = new Map([...so.known(uid), ...so.users(rooms.flatMap(r => [r.host, ...r.uids]).filter(u => !!u) as string[])].map(u => [u.id, u]));
     this.send(ws, {
-      t: 'hello', me: uid, sid, now: Date.now(), users: this.users(), msgs: mine.flatMap(({ conv }) => this.history(conv, Number.MAX_SAFE_INTEGER)), reads,
-      stats: this.stats(), matches: this.matches(), rooms: this.roomList(), calls: [...this.calls.values()].filter(x => x.from === uid || x.to === uid).map(x => x.id),
-      ice: await this.iceServers(), account: this.accountOf(uid), code: me.admin ? this.code : null,
+      t: 'hello', me: uid, sid, now: Date.now(), users: [...users.values()], rels, groups: so.groups(uid), nicks: so.nicks(convs), notes: so.notes(uid), msgs: convs.flatMap(c => this.history(c, Number.MAX_SAFE_INTEGER)),
+      reads: convs.flatMap(c => this.sql.exec<any>('SELECT conv, uid, id FROM reads WHERE conv=?', c).toArray()), stats: this.stats(uid), matches: this.matches(uid, 80), rooms, calls: [...this.calls.values()].filter(x => x.from === uid || x.to === uid).map(x => x.id),
+      ice: await this.iceServers(), account: this.accountOf(uid), latest: app.version,
     });
     const room = this.roomOf(uid) ?? this.watching(uid);
-    if (room) { delete room.emptySince; this.send(ws, { t: 'room', room: this.roomView(room, uid), now: Date.now() }); }
+    if (room) { delete room.emptySince; this.send(ws, { t: 'room', room: this.roomView(room, uid), now: Date.now(), users: so.users(this.inside(room)) }); }
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
-    if (call) this.send(ws, { t: 'call', call });
+    if (call) this.send(ws, { t: 'call', call, user: this.getUser(call.from)! });
     this.touch(uid);
   }
   history(conv: string, before: number): Msg[] {
     return this.sql.exec<any>('SELECT id, conv, sender AS "from", text, kind, at FROM msgs WHERE conv=? AND id<? ORDER BY id DESC LIMIT 40', conv, before).toArray().reverse();
   }
-  stats() { return this.sql.exec<any>('SELECT uid, game, played, won, points, best FROM stats').toArray() as Stat[]; }
-  matches(): Match[] { return this.sql.exec<any>('SELECT * FROM matches ORDER BY id DESC LIMIT 120').toArray().map(r => ({ ...r, rows: JSON.parse(r.rows) })); }
+  stats(uid: string) { return this.sql.exec<any>('SELECT uid, game, played, won, points, best FROM stats WHERE uid=?', uid).toArray() as Stat[]; }
+  matches(uid: string, n: number): Match[] { return this.sql.exec<any>('SELECT * FROM matches WHERE rows LIKE ? ORDER BY id DESC LIMIT ?', `%"${uid}"%`, n).toArray().map(r => ({ ...r, rows: JSON.parse(r.rows) })); }
   async iceServers() {
     const stun = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
     if (!this.env.TURN_KEY_ID || !this.env.TURN_KEY_TOKEN) return stun;
@@ -237,27 +297,34 @@ export class Hub extends DurableObject<Env> {
   async handle(ws: WebSocket, c: Conn, uid: string, m: ToServer) {
     const room = this.roomOf(uid), now = Date.now(), err = (code: string, name?: string) => this.send(ws, { t: 'err', code, name });
     const seat = room ? room.seats.findIndex(s => s.uid === uid) : -1, at = room ?? this.watching(uid);
+    if (await this.social.handle(uid, m, x => this.send(ws, x))) return;
     switch (m.t) {
       case 'active':
         if (c.active !== !!m.on) { this.save(ws, { ...c, active: !!m.on }); this.touch(uid); }
         return;
       case 'msg': {
-        const text = String(m.text ?? '').trim().slice(0, MAX_MSG);
-        if (text && this.canUse(uid, m.conv)) await this.post(m.conv, uid, text, 'text', String(m.cid).slice(0, 40));
-        return;
+        const kind = m.kind === 'image' || m.kind === 'voice' ? m.kind : 'text', text = kind === 'text' ? String(m.text ?? '').trim().slice(0, MAX_MSG) : this.social.ownFile(uid, m.text, kind);
+        if (!text) return;
+        if (!this.canSend(uid, m.conv)) return err('no_send');
+        return this.post(m.conv, uid, text, kind, String(m.cid).slice(0, 40));
+      }
+      case 'unsend': {
+        const x = this.sql.exec<any>('SELECT * FROM msgs WHERE id=? AND sender=?', Number(m.id) || 0, uid).toArray()[0]; if (!x || !['text', 'image', 'voice'].includes(x.kind)) return;
+        this.sql.exec('DELETE FROM msgs WHERE id=?', x.id); if (x.kind !== 'text') this.sql.exec('DELETE FROM files WHERE id=?', x.text.split('|')[0]);
+        return this.conv(x.conv, { t: 'unsent', conv: x.conv, id: x.id });
       }
       case 'history': {
-        if (!this.canUse(uid, m.conv)) return;
+        if (!this.canRead(uid, m.conv)) return;
         const msgs = this.history(m.conv, Number(m.before) || 0);
         return this.send(ws, { t: 'history', conv: m.conv, msgs, end: msgs.length < 40 });
       }
       case 'read': {
-        if (!this.canUse(uid, m.conv) || !Number.isInteger(m.id)) return;
+        if (!this.canRead(uid, m.conv) || !Number.isInteger(m.id)) return;
         this.sql.exec('INSERT INTO reads VALUES(?,?,?) ON CONFLICT(conv, uid) DO UPDATE SET id=MAX(id, excluded.id)', m.conv, uid, m.id);
         this.phone(uid, { t: 'unnotice', tag: `chat:${m.conv}` });
         return this.conv(m.conv, { t: 'read', conv: m.conv, uid, id: m.id });
       }
-      case 'typing': if (this.canUse(uid, m.conv)) this.conv(m.conv, { t: 'typing', conv: m.conv, uid }, uid); return;
+      case 'typing': if (this.canRead(uid, m.conv)) this.conv(m.conv, { t: 'typing', conv: m.conv, uid }, uid); return;
       case 'profile': {
         const name = clean(m.name, 24), key = name.toLowerCase();
         if (name.length < 2) return err('name_short');
@@ -267,45 +334,18 @@ export class Hub extends DurableObject<Env> {
         return this.pushUser(uid);
       }
       case 'account': this.sql.exec('UPDATE users SET account=? WHERE id=?', JSON.stringify(account(m.account)), uid); return this.pushUser(uid);
-      case 'removeUser': if (this.getUser(uid)?.admin && m.uid !== uid && this.getUser(m.uid)) await this.removeUser(m.uid); return;
-      case 'groupCode': {
-        const code = cleanCode(m.code);
-        if (!this.getUser(uid)?.admin) return;
-        if (code.length < 4) return err('code_short');
-        this.code = code; this.keep('code', code);
-        return this.to(uid, { t: 'code', code });
-      }
 
       // ----- tables -----
-      case 'create': {
-        if (!Object.hasOwn(GAMES, String(m.game))) return;
-        this.leaveRoom(uid);
-        let code: string;
-        do code = String(1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 9000)); while (this.rooms.has(code));
-        const t = newTable(code, m.game, m.opts, uid, this.getUser(uid)!.name);
-        this.rooms.set(code, t);
-        return this.changed(t);
-      }
+      case 'create': return this.open(uid, m.game, m.opts);
       case 'opts': {
         if (room?.host !== uid) return;
         const o = cleanOpts(room.game, { ...room.opts, ...m.opts });
         // During a match only "who may watch" can change, or a host could peek through a friend
-        room.opts = room.status === 'lobby' ? o : { ...room.opts, watch: o.watch };
+        room.opts = room.status === 'lobby' ? o : { ...room.opts, watch: o.watch, open: o.open };
         if (!room.opts.watch) for (const w of [...room.watchers]) this.unwatch(room, w);
         return this.changed(room);
       }
-      case 'join': {
-        const t = this.rooms.get(String(m.code)), g = t && GAMES[t.game];
-        if (!t || !g) return err('no_table');
-        if (t === room) return this.showRoom(t);
-        const free = t.seats.findIndex(s => s.uid === null), full = t.status === 'playing' || t.seats.length >= g.max;
-        if (full && free < 0) return err(t.status === 'playing' ? 'no_seat' : 'table_full');
-        this.leaveRoom(uid);
-        const me = { uid, name: this.getUser(uid)!.name, tutor: false, away: false };
-        if (full) t.seats[free] = me; else t.seats.push(me); // take over a bot's hand, or a new chair
-        delete t.emptySince;
-        this.changed(t); return this.pushUser(uid);
-      }
+      case 'join': return this.join(uid, String(m.code), err);
       case 'watch': {
         const t = this.rooms.get(String(m.code));
         if (!t) return err('no_table');
@@ -317,19 +357,21 @@ export class Hub extends DurableObject<Env> {
       }
       case 'leave': return this.leaveRoom(uid);
       case 'bot': if (room?.host === uid && room.status === 'lobby' && room.seats.length < GAMES[room.game].max) { room.seats.push(botSeat(room)); this.changed(room); } return;
-      case 'kick': {
-        const s = room?.seats[m.seat];
-        if (!room || !s || room.host !== uid || room.status !== 'lobby' || s.uid === uid) return;
-        if (s.uid) this.leaveRoom(s.uid); else { room.seats.splice(m.seat, 1); this.changed(room); }
+      case 'kick': { // the host of the table, or the owner of the app who sits or watches there
+        const s = at?.seats[m.seat], boss = !!at && (at.host === uid || this.isAdmin(uid));
+        if (!at || !s || !boss || s.uid === uid || (at.status !== 'lobby' && !s.uid)) return;
+        if (s.uid) { this.leaveRoom(s.uid); this.to(s.uid, { t: 'err', code: 'kicked' }); } else { at.seats.splice(m.seat, 1); this.changed(at); }
         return;
       }
+      case 'resume': if (room?.hold) { room.hold = null; schedule(room, now); this.changed(room); } return; // let the bot play on
+      case 'closeTable': { const t = this.rooms.get(String(m.code)); if (t && (this.isAdmin(uid) || t.host === uid)) { for (const u of this.inside(t)) if (u !== uid) this.to(u, { t: 'err', code: 'closed' }); this.closeRoom(t); } return; }
       case 'start':
         if (room?.host !== uid || room.status !== 'lobby') return;
         startGame(room, secureRng, now); this.changed(room);
         for (const s of room.seats) if (s.uid) this.pushUser(s.uid);
         return;
       case 'act':
-        if (!room || seat < 0 || !applyAction(room, seat, m.a, now)) return;
+        if (!room || seat < 0 || !applyAction(room, seat, m.a, now, secureRng)) return;
         room.seats[seat].away = false;
         return this.changed(room, false);
       case 'tutor': if (room) { room.seats[seat].tutor = !!m.on; this.changed(room, false); } return;
@@ -349,19 +391,21 @@ export class Hub extends DurableObject<Env> {
         return this.changed(room, false);
       }
       case 'invite':
-        if (at && this.getUser(m.uid) && m.uid !== uid) await this.post(dmId(uid, m.uid), uid, at.code, 'invite');
+        if (!at || !this.getUser(m.uid) || m.uid === uid) return;
+        if (this.canSend(uid, dmId(uid, m.uid))) return this.post(dmId(uid, m.uid), uid, at.code, 'invite');
+        if (this.isAdmin(uid)) this.social.note(m.uid, 'invite', uid, at.code, at.game, { bn: `খেলতে ডাকছে, টেবিল ${bn(at.code)}`, en: `Invites you to table ${at.code}` });
         return;
 
       // ----- calls -----
       case 'call': {
         const other = this.getUser(m.to);
-        if (!other || m.to === uid) return;
+        if (!other || m.to === uid || !this.canSend(uid, dmId(uid, m.to))) return;
         const busy = (u: string) => [...this.calls.values()].some(x => x.from === u || x.to === u);
         if (busy(uid)) return;
         if (busy(m.to)) return err('busy', other.name);
         const call: Call = { id: id(10), from: uid, to: m.to, video: !!m.video, live: false, at: now };
         this.calls.set(call.id, call); this.keep(`c:${call.id}`, call);
-        this.to(uid, { t: 'call', call }); this.to(m.to, { t: 'call', call });
+        this.to(uid, { t: 'call', call }); this.to(m.to, { t: 'call', call, user: this.getUser(uid)! });
         if (!this.online(m.to)) this.notify(m.to, 'calls', 'call', 'call', this.getUser(uid)!.name, { bn: call.video ? 'ভিডিও কল দিচ্ছে, ধরতে চাপো' : 'কল দিচ্ছে, ধরতে চাপো', en: call.video ? 'Video calling you. Tap to answer' : 'Calling you. Tap to answer' });
         return this.wake();
       }
@@ -390,39 +434,46 @@ export class Hub extends DurableObject<Env> {
   }
 
   // ---------- Messages ----------
-  canUse(uid: string, conv: string) { return conv === GROUP || (typeof conv === 'string' && conv.split(':').length === 2 && conv.split(':').includes(uid) && conv.split(':').every(x => !!this.getUser(x))); }
-  conv(conv: string, m: ToClient, except?: string) { if (conv === GROUP) { for (const [ws, c] of this.conns()) if (c.uid && !c.bg && c.uid !== except) this.send(ws, m); } else for (const u of conv.split(':')) if (u !== except) this.to(u, m); }
+  canRead(uid: string, conv: string) { return typeof conv === 'string' && (isGroup(conv) ? this.social.inGroup(conv, uid) : conv.split(':').length === 2 && conv.split(':').includes(uid) && conv.split(':').every(x => !!this.getUser(x))); }
+  /** Private messages and calls are for friends. */
+  canSend(uid: string, conv: string) { return this.canRead(uid, conv) && (isGroup(conv) || this.social.isFriend(uid, conv.split(':').find(x => x !== uid)!)); }
+  people(conv: string) { return isGroup(conv) ? this.social.group(conv)?.members.map(m => m.uid) ?? [] : conv.split(':'); }
+  conv(conv: string, m: ToClient, except?: string) { const who = new Set(this.people(conv)); for (const [ws, c] of this.conns()) if (c.uid && !c.bg && who.has(c.uid) && c.uid !== except) this.send(ws, m); }
   async post(conv: string, from: string, text: string, kind: Msg['kind'], cid?: string) {
     const at = Date.now();
     const mid = this.sql.exec<{ id: number }>('INSERT INTO msgs(conv, sender, text, kind, at) VALUES(?,?,?,?,?) RETURNING id', conv, from, text, kind, at).one().id;
     this.sql.exec('INSERT INTO reads VALUES(?,?,?) ON CONFLICT(conv, uid) DO UPDATE SET id=excluded.id', conv, from, mid);
     const msg: Msg = { id: mid, conv, from, text, kind, at, cid };
     this.conv(conv, { t: 'msg', msg });
-    const people = conv === GROUP ? this.sql.exec<{ id: string }>('SELECT id FROM users').toArray().map(u => u.id) : conv.split(':');
-    for (const u of people) if (u !== from && !this.online(u)) this.notifyMsg(u, msg);
+    if (kind !== 'info') for (const u of this.people(conv)) if (u !== from && !this.online(u)) this.notifyMsg(u, msg);
   }
 
   // ---------- Notifications: to the phone's background connection ----------
   phone(uid: string, m: ToPhone) { let sent = false; for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, m); sent = true; } return sent; }
-  notify(uid: string, channel: 'messages' | 'calls' | 'games', tag: string, open: string, title: string, body: Lang2) {
-    const a = this.accountOf(uid);
-    if (channel === 'messages' ? !a.msgs : channel === 'calls' ? !a.calls : !a.games) return true; // switched off on purpose
-    return this.phone(uid, { t: 'notice', channel, tag, open, title, body: body[a.lang] });
+  notify(uid: string, channel: Channel, tag: string, open: string, title: string, body: Lang2) {
+    const a = this.accountOf(uid); let sent = false;
+    if ((channel === 'messages' && !a.msgs) || (channel === 'calls' && !a.calls) || (channel === 'games' && !a.games) || (channel === 'social' && !a.social)) return true; // switched off on purpose
+    // Version 1 of the app only knows the first three channels
+    for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, { t: 'notice', channel: c.v || !['social', 'updates'].includes(channel) ? channel : 'games', tag, open, title, body: body[a.lang] }); sent = true; }
+    return sent;
   }
   notifyMsg(uid: string, m: Msg) {
-    if (m.kind === 'call') return;
-    const name = this.getUser(m.from)?.name ?? '', group = m.conv === GROUP, lang = this.accountOf(uid).lang;
-    const body: Lang2 = m.kind === 'invite' ? { bn: `খেলতে ডাকছে, টেবিল ${bn(m.text)}`, en: `Invites you to table ${m.text}` } : m.kind === 'missed' ? { bn: 'তোমাকে কল দিয়েছিল', en: 'Missed call' } : { bn: m.text.slice(0, 180), en: m.text.slice(0, 180) };
-    const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${lang === 'bn' ? 'সবার আড্ডা' : 'Everyone'})` : name, body);
+    if (m.kind === 'call' || m.kind === 'info') return;
+    const nick = this.sql.exec<{ name: string }>('SELECT name FROM nicks WHERE conv=? AND uid=?', m.conv, m.from).toArray()[0]?.name, name = nick || this.getUser(m.from)?.name || '', group = isGroup(m.conv) ? this.social.group(m.conv)?.name : null, x = m.text.slice(0, 180);
+    const body: Lang2 = m.kind === 'invite' ? { bn: `খেলতে ডাকছে, টেবিল ${bn(m.text)}`, en: `Invites you to table ${m.text}` } : m.kind === 'missed' ? { bn: 'তোমাকে কল দিয়েছিল', en: 'Missed call' } : m.kind === 'image' ? { bn: 'একটা ছবি পাঠিয়েছে', en: 'Sent a picture' } : m.kind === 'voice' ? { bn: 'ভয়েস মেসেজ পাঠিয়েছে', en: 'Sent a voice message' } : { bn: x, en: x };
+    const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${group})` : name, body);
     if (ok) this.sql.exec('UPDATE users SET noticed=MAX(noticed, ?) WHERE id=?', m.id, uid);
   }
   /** The phone was unreachable for a while: tell it what it missed. */
   catchUp(ws: WebSocket, uid: string) {
     this.send(ws, { t: 'ready' });
+    // One notice per new version. Version 1 does not say its number, and is always older.
+    const v = (ws.deserializeAttachment() as Conn).v || '1.0.0', told = this.sql.exec<{ told: string }>('SELECT told FROM users WHERE id=?', uid).one().told;
+    if (older(v, app.version) && told !== app.version) { this.sql.exec('UPDATE users SET told=? WHERE id=?', app.version, uid); this.notify(uid, 'updates', 'update', 'update', `Plaxo ${app.version}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }); }
     if (this.online(uid)) return;
     const noticed = this.sql.exec<{ noticed: number }>('SELECT noticed FROM users WHERE id=?', uid).one().noticed;
-    const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE (m.conv=? OR m.conv LIKE ? OR m.conv LIKE ?) AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,
-      uid, GROUP, `${uid}:%`, `%:${uid}`, uid, noticed, Date.now() - 3 * 86400_000).toArray().reverse() as Msg[];
+    const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE (m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban') OR m.conv LIKE ? OR m.conv LIKE ?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,
+      uid, uid, `${uid}:%`, `%:${uid}`, uid, noticed, Date.now() - 3 * 86400_000).toArray().reverse() as Msg[];
     for (const m of missed) this.notifyMsg(uid, m);
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
     if (call) this.notify(uid, 'calls', 'call', 'call', this.getUser(call.from)?.name ?? '', { bn: 'কল দিচ্ছে, ধরতে চাপো', en: 'Calling you. Tap to answer' });
@@ -431,8 +482,32 @@ export class Hub extends DurableObject<Env> {
   // ---------- Tables ----------
   roomOf(uid: string) { return [...this.rooms.values()].find(r => r.seats.some(s => s.uid === uid)) ?? null; }
   watching(uid: string) { return [...this.rooms.values()].find(r => r.watchers.includes(uid)) ?? null; }
-  roomList(): RoomInfo[] {
-    return [...this.rooms.values()].map(r => ({ code: r.code, game: r.game, status: r.status, host: r.host, uids: r.seats.map(s => s.uid), max: GAMES[r.game].max, watchers: r.watchers.length, round: (r.state?.round ?? 0) + 1, rounds: r.opts.rounds, canWatch: r.opts.watch }));
+  /** Tables this person may see: open ones, those with a friend at them, and everything for the owner of the app. */
+  roomList(uid: string): RoomInfo[] {
+    const pals = new Set(this.social.friends(uid)), boss = this.isAdmin(uid);
+    return [...this.rooms.values()].filter(r => boss || r.opts.open || this.inside(r).some(u => u === uid || pals.has(u))).map(r => ({ code: r.code, game: r.game, status: r.status, host: r.host, uids: r.seats.map(s => s.uid), max: GAMES[r.game].max, watchers: r.watchers.length, round: (r.state?.round ?? 0) + 1, rounds: r.opts.rounds, canWatch: r.opts.watch, open: r.opts.open }));
+  }
+  showRooms() { for (const u of this.awake()) { const rooms = this.roomList(u); this.to(u, { t: 'rooms', rooms, users: this.social.users(rooms.flatMap(r => [r.host, ...r.uids]).filter(x => !!x) as string[]) }); } }
+  open(uid: string, game: GameId, opts: Partial<Opts>) {
+    if (!Object.hasOwn(GAMES, String(game))) return;
+    this.leaveRoom(uid);
+    let code: string;
+    do code = String(1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 9000)); while (this.rooms.has(code));
+    const t = newTable(code, game, opts, uid, this.getUser(uid)!.name);
+    this.rooms.set(code, t); this.changed(t);
+  }
+  join(uid: string, code: string, err: (code: string) => void) {
+    const t = this.rooms.get(code), g = t && GAMES[t.game], room = this.roomOf(uid);
+    if (!t || !g) return err('no_table');
+    if (t === room) return this.showRoom(t);
+    const free = t.hold ? t.hold.seat : t.seats.findIndex(s => s.uid === null), full = t.status === 'playing' || t.seats.length >= g.max;
+    if (full && free < 0) return err(t.status === 'playing' ? 'no_seat' : 'table_full');
+    this.leaveRoom(uid);
+    const me = { uid, name: this.getUser(uid)!.name, tutor: false, away: false };
+    if (full) t.seats[free] = me; else t.seats.push(me); // take over the cards and the score of that seat, or a new chair
+    if (t.hold) { t.hold = null; schedule(t, Date.now()); }
+    delete t.emptySince;
+    this.changed(t); this.pushUser(uid);
   }
   roomView(r: Room, uid: string): RoomView {
     const { state: _hidden, emptySince: _e, ...rest } = r, mySeat = r.seats.findIndex(s => s.uid === uid);
@@ -440,10 +515,10 @@ export class Hub extends DurableObject<Env> {
   }
   inside(r: Room) { return [...r.seats.flatMap(s => s.uid ?? []), ...r.watchers]; }
   inRoom(r: Room, m: ToClient) { for (const u of this.inside(r)) this.to(u, m); }
-  showRoom(r: Room) { for (const u of this.inside(r)) this.to(u, { t: 'room', room: this.roomView(r, u), now: Date.now() }); }
+  showRoom(r: Room) { const users = this.social.users(this.inside(r)); for (const u of this.inside(r)) this.to(u, { t: 'room', room: this.roomView(r, u), now: Date.now(), users }); }
   changed(r: Room, list = true) {
     this.keep(`r:${r.code}`, r); this.showRoom(r);
-    if (list) this.all({ t: 'rooms', rooms: this.roomList() });
+    if (list) this.showRooms();
     this.ctx.waitUntil(this.wake());
   }
   /** Takes somebody out of the table's voice chat. */
@@ -462,7 +537,8 @@ export class Hub extends DurableObject<Env> {
     const r = this.roomOf(uid);
     if (!r) return;
     const i = r.seats.findIndex(s => s.uid === uid);
-    if (r.status === 'playing') { r.seats[i] = botSeat(r); r.due = Math.min(r.due, r.state!.phase === 'deal' ? r.due : Date.now() + 1500); } else r.seats.splice(i, 1);
+    // The match waits a while for somebody new. The bot only takes the cards if nobody comes.
+    if (r.status === 'playing') { const name = r.seats[i].name; r.seats[i] = botSeat(r); if (r.seats.some(s => s.uid)) { r.hold = { seat: i, name }; schedule(r, Date.now()); } } else r.seats.splice(i, 1);
     this.mute(uid, r);
     this.to(uid, { t: 'room', room: null, now: Date.now() });
     const heir = r.seats.find(s => s.uid);
@@ -472,14 +548,14 @@ export class Hub extends DurableObject<Env> {
   closeRoom(r: Room) {
     this.rooms.delete(r.code); this.keep(`r:${r.code}`, null);
     for (const u of this.inside(r)) { this.mute(u, r); this.to(u, { t: 'room', room: null, now: Date.now() }); this.pushUser(u); }
-    this.all({ t: 'rooms', rooms: this.roomList() });
+    this.showRooms();
   }
   record(r: Room) {
     const { rows, winners } = r.result!, humans = rows.filter(x => x.uid);
     if (humans.length < 2) return; // practice against bots does not count
     for (const x of humans) this.sql.exec('INSERT INTO stats VALUES(?,?,1,?,?,?) ON CONFLICT(uid, game) DO UPDATE SET played=played+1, won=won+excluded.won, points=points+excluded.points, best=MAX(best, excluded.best)', x.uid!, r.game, x.score === rows[0].score ? 1 : 0, x.score, x.score);
     const at = Date.now(), mid = this.sql.exec<{ id: number }>('INSERT INTO matches(game, at, winners, rows) VALUES(?,?,?,?) RETURNING id', r.game, at, winners, JSON.stringify(rows)).one().id;
-    this.all({ t: 'match', match: { id: mid, game: r.game, at, winners, rows }, stats: this.stats() });
+    for (const u of new Set(humans.map(x => x.uid!))) this.to(u, { t: 'match', match: { id: mid, game: r.game, at, winners, rows }, stats: this.stats(u) });
   }
 
   // ---------- Calls and voice ----------
@@ -543,7 +619,7 @@ export class Hub extends DurableObject<Env> {
         try {
           const { over } = runDue(r, secureRng, now);
           if (over) { this.record(r); for (const s of r.seats) if (s.uid) this.pushUser(s.uid); }
-          this.changed(r, over || r.state?.phase === 'deal');
+          this.changed(r, over || (!!r.state && isDeal(r.state)));
         } catch (e) { console.error('table broke', r.code, e); this.closeRoom(r); }
       }
     }
