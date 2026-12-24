@@ -1,7 +1,7 @@
 // The real app on an Android emulator, against a server on this machine. Run by .github/workflows/build.yml
 import { _android as android } from 'playwright';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { cpSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 
 const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -111,6 +111,7 @@ await step('Dead Zone: fetches its files, opens a match, falls and closes', asyn
   await until(() => page.evaluate(() => innerWidth > innerHeight), 'sideways'); await sleep(4000); shot('dz-square'); await btn('একা খেলো').click(); await btn('শুরু করো').last().click(); const t1 = Date.now(); const phase = (...l) => page.waitForFunction(l => l.includes(globalThis.__dz?.hud.phase), l, { timeout: 240000, polling: 500 });
   await phase('ship', 'sky', 'play'); const took = Date.now() - t1; await sleep(1500); shot('dz-ship'); if (await btn('বাদ দাও').count()) await btn('বাদ দাও').dispatchEvent('pointerdown'); await phase('play'); await sleep(3000); shot('dz-fall'); const y = () => page.evaluate(() => __dz.me.y), y0 = await y(); await until(async () => (await y()) < y0 - 5, 'falling', 40000);
   await page.evaluate(() => { const g = __dz, m = g.link.match.at(0), y = g.w.land(62, 31); Object.assign(g.me.b, { x: 62, z: 31, y, vy: 0, ground: true }); Object.assign(m, { x: 62, z: 31, y, f: 0, at: 0, past: [] }); g.hud.fall = g.hud.chute = false; }); await sleep(7000); shot('dz-town');
+  if (ONLY) { await page.evaluate(() => { __dz.input.pitch = -.7; }); await sleep(4000); shot('dz-down'); console.log(await page.evaluate(readFileSync('test/_diag.js', 'utf8'))); } // DIAG
   const seen = await page.evaluate(PAINTED), kinds = await page.evaluate(() => { const c = __dz.gl.getContext(); return `${c.getSupportedExtensions().filter(x => /compressed/.test(x)).join(' ')}, error ${c.getError()}`; }); console.log('     ', notes.join(' | '), seen, kinds); must(seen[0] < 30 && seen[1] > 600, `the town is not painted: ${seen}`);
   const s = await page.evaluate(() => { const g = __dz.gl, c = g.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'), n = performance.memory?.usedJSHeapSize; return `${__dz.hud.fps} frames a second, ${innerWidth}x${innerHeight}, ${Math.round((n ?? 0) / 1e6)} MB of memory, ${e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''}`; });
   sh('input keyevent 4'); const out = page.locator('[data-dz]').getByRole('button', { name: 'বের হও' }).last(); await out.waitFor({ timeout: 40000 }); await out.evaluate(e => e.click()); await btn('একা খেলো').waitFor({ timeout: 60000 }); await sleep(1000); sh('input keyevent 4'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'upright again', 30000); await sleep(600); return `files after ${files} ms, match after ${took} ms, ${s}`;
