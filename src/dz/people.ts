@@ -26,6 +26,8 @@ function geometry(p: Part, lod: number, from = 0, to = 9) {
 }
 const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`people/${n}.ktx2`, Q.texSkip).catch(e => { console.error(e); return null; }); pics.set(n, t); } return t; };
 
+/** fetches the pictures of these people before they are shown */
+export const preload = (l: Look[]) => { const t = new Set<string>(); for (const k of l) for (const n of [`body:${k.top}`, `body:${k.bottom}`, `head:${k.face}`, `hair:${k.face}`, ...(k.gear ?? []).map(g => `gear:${g}`)]) { const p = parts!.get(n); if (p) { t.add(`${p.t}.c`); if (Q.normals && p.k !== 'hair') t.add(`${p.t}.n`); } } return Promise.all([...t].map(picture)); };
 export const SKINS = [0xe0ac86, 0xc98f66, 0xb07850, 0x96603d, 0x7a4a2e, 0x5a3521], HAIRS = [0x0f0c0a, 0x2a1a12, 0x4a2c1a, 0x6b6660, 0x7a2b18];
 const SEG: [number, number, number, number, number][] = [ // body places that can be hurt and bandaged: bone, bone below, from, to, how thick
   [B.head, B.head, 0, 0, 0.13], [B.spine1, B.spine2, -0.6, 1.2, 0.2], [B.armL, B.foreL, 0.38, 0.78, 0.1], [B.armR, B.foreR, 0.38, 0.78, 0.1], [B.foreL, B.handL, 0.2, 0.72, 0.09], [B.foreR, B.handR, 0.2, 0.72, 0.09], [B.thighL, B.calfL, 0.3, 0.66, 0.14], [B.thighR, B.calfR, 0.3, 0.66, 0.14], [B.calfL, B.footL, 0.2, 0.62, 0.12], [B.calfR, B.footR, 0.2, 0.62, 0.12]];
@@ -36,7 +38,7 @@ function segments(sex: 0 | 1) {
   for (const [i, j, f, t, d] of SEG) { const a = P(i), b = i === j ? a.clone().add(new Vector3(0, 0.2, 0)) : P(j), x = i === j ? a.clone().add(new Vector3(0, 0.125, 0.0)) : a.clone().lerp(b, f), y = i === j ? a.clone().add(new Vector3(0, 0.165, 0)) : a.clone().lerp(b, t); s.a.push(new Vector4(x.x, x.y, x.z, d)); s.b.push(new Vector4(y.x, y.y, y.z, 0)); }
   return s;
 }
-type Uni = { uSkin: IUniform<Color>; uTone: IUniform<Color>; uTop: IUniform<Color>; uLow: IUniform<Color>; uHair: IUniform<Color>; uZed: IUniform<number>; uWet: IUniform<number>; uHurt: IUniform<number[]>; uA: IUniform<Vector4[]>; uB: IUniform<Vector4[]>; uFade: IUniform<number> };
+type Uni = { uSkin: IUniform<Color>; uTone: IUniform<Color>; uTop: IUniform<Color>; uLow: IUniform<Color>; uHair: IUniform<Color>; uZed: IUniform<number>; uWet: IUniform<number>; uHurt: IUniform<number[]>; uA: IUniform<Vector4[]>; uB: IUniform<Vector4[]>; uFade: IUniform<number>; uLit: IUniform<Vector4> };
 /** Clothes and skin take any colour; wounds, bandages, dirt and the dead skin of zombies are painted in the shader, so no extra pictures are needed. */
 function dress(m: MeshStandardMaterial | MeshLambertMaterial, kind: Part['k'], u: Uni, hurt: boolean) {
   m.onBeforeCompile = s => {
@@ -44,7 +46,7 @@ function dress(m: MeshStandardMaterial | MeshLambertMaterial, kind: Part['k'], u
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRest;').replace('#include <begin_vertex>', `vec3 transformed = position; vRest = vec4(position * 2.2, 0.);\n#ifdef PIECE\nvRest.w = floor(piece * 32767. / 8000. + .5);\n#endif`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(normal);').replace('#include <common>', '#include <common>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec4 vRest; uniform vec3 uSkin, uTone, uTop, uLow, uHair; uniform float uZed, uWet, uFade; uniform float uHurt[${SEG.length}]; uniform vec4 uA[${SEG.length}], uB[${SEG.length}];
+varying vec4 vRest; uniform vec3 uSkin, uTone, uTop, uLow, uHair; uniform float uZed, uWet, uFade; uniform vec4 uLit; uniform float uHurt[${SEG.length}]; uniform vec4 uA[${SEG.length}], uB[${SEG.length}];
 float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float gRough = .9;`)
@@ -64,7 +66,7 @@ for (int i = 0; i < ${SEG.length}; i++) if (uHurt[i] > .5) { vec3 a = uA[i].xyz,
 C *= 1. - uWet * .35; gRough = mix(gRough, .35, uWet * .6); if (uFade < .99) { vec2 q = mod(gl_FragCoord.xy, 4.); if (fract(dot(floor(gl_FragCoord.xy), vec2(.7548776, .5698402))) > uFade) discard; }
 diffuseColor.rgb *= C;`)
       .replace('float roughnessFactor = roughness;', 'float roughnessFactor = gRough;');
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0', 'dzn(texture2D(normalMap, vNormalMapUv))')).replace('void main() {', 'vec3 dzn(vec4 t){ vec2 p = t.ra * 2. - 1.; return vec3(p, sqrt(max(.05, 1. - dot(p, p)))); }\nvoid main() {');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'dzSky = uLit.x; dzSpec = uLit.x; dzSunB = uLit.y; dzAdd = vec3(1., .9, .78) * uLit.z + vec3(1., .66, .34) * uLit.w;\n#include <lights_fragment_begin>').replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0', 'dzn(texture2D(normalMap, vNormalMapUv))')).replace('void main() {', 'vec3 dzn(vec4 t){ vec2 p = t.ra * 2. - 1.; return vec3(p, sqrt(max(.05, 1. - dot(p, p)))); }\nvoid main() {');
     if (kind === 'body') s.vertexShader = s.vertexShader.replace('varying vec4 vRest;', '#define PIECE\nattribute float piece;\nvarying vec4 vRest;');
   };
   m.defines = { ...(m.defines ?? {}), ...(u.uZed.value ? { ZED: 1 } : {}), ...(hurt ? { HURT: 1 } : {}) }; m.customProgramCacheKey = () => `p${kind}${u.uZed.value ? 'z' : ''}${hurt ? 'h' : ''}`;
@@ -79,7 +81,7 @@ export class Person extends Group {
   body: Body; pose = new Pose(); rig: Rig; look: Look; lod = 0; u: Uni; private meshes: { m: SkinnedMesh; p: Part; from: number; to: number }[] = []; private hurtOn = false; dead = false;
   constructor(look: Look) {
     super(); this.look = look; this.body = new Body(look.sex); this.rig = new Rig(this.body); const c = (n: number) => new Color(n), s = segments(look.sex);
-    this.u = { uSkin: { value: c(SKINS[look.skin] ?? SKINS[2]!) }, uTone: { value: c(0xffffff) }, uTop: { value: c(look.topColor) }, uLow: { value: c(look.bottomColor) }, uHair: { value: c(HAIRS[look.hair] ?? HAIRS[0]!) }, uZed: { value: look.zombie ? 1 : 0 }, uWet: { value: 0 }, uHurt: { value: Array<number>(SEG.length).fill(0) }, uA: { value: s.a }, uB: { value: s.b }, uFade: { value: 1 } };
+    this.u = { uSkin: { value: c(SKINS[look.skin] ?? SKINS[2]!) }, uTone: { value: c(0xffffff) }, uTop: { value: c(look.topColor) }, uLow: { value: c(look.bottomColor) }, uHair: { value: c(HAIRS[look.hair] ?? HAIRS[0]!) }, uZed: { value: look.zombie ? 1 : 0 }, uWet: { value: 0 }, uHurt: { value: Array<number>(SEG.length).fill(0) }, uA: { value: s.a }, uB: { value: s.b }, uFade: { value: 1 }, uLit: { value: new Vector4(1, 1, 0.05, 0) } };
     const add = (key: string, from = 0, to = 9) => this.add1(key, from, to); if (look.top === look.bottom) add(`body:${look.top}`); else { add(`body:${look.top}`, 0, 1); add(`body:${look.bottom}`, 2, 3); }
     add(`head:${look.face}`); if (parts!.has(`hair:${look.face}`)) add(`hair:${look.face}`); for (const g of look.gear ?? []) add(`gear:${g}`);
   }
