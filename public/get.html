@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#100c16" />
+<title>Plaxo নামাও</title>
+<meta name="description" content="বন্ধুদের সাথে তাস খেলো, আড্ডা দাও, কল করো" />
+<meta property="og:title" content="Plaxo: খেলা আর আড্ডা, এক জায়গায়" />
+<meta property="og:description" content="বন্ধুদের সাথে তাস খেলো, আড্ডা দাও, কল করো। চাপো, নামাও, অ্যাকাউন্ট খোলো।" />
+<meta property="og:image" content="__SERVER__/icon-512.png" />
+<meta property="og:url" content="__SERVER__/get" />
+<link rel="icon" href="/favicon.png" />
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100dvh; display: grid; place-items: center; padding: 32px 22px; background: radial-gradient(90% 55% at 50% 0, #4a1238, #100c16 75%) #100c16; color: #fbf6fc; font: 17px/1.45 "Noto Sans Bengali", "Anek Bangla", system-ui, sans-serif; }
+main { width: 100%; max-width: 380px; text-align: center; }
+img { width: 116px; height: 116px; border-radius: 28px; box-shadow: 0 18px 50px -12px #f5336b; }
+h1 { margin-top: 18px; font-size: 42px; line-height: 1.1; letter-spacing: -.02em; }
+.sub { margin-top: 4px; color: #c9bfd4; }
+.code { margin-top: 20px; padding: 12px 16px 14px; border-radius: 20px; background: #292134; } .code b { display: block; font-size: 40px; line-height: 1.15; letter-spacing: .16em; }
+a { display: block; margin-top: 12px; padding: 15px 18px; border-radius: 999px; font-weight: 700; text-decoration: none; background: #292134; color: #fff; } a.main { margin-top: 26px; background: #f5336b; }
+ol { margin-top: 26px; padding: 0; list-style: none; text-align: left; counter-reset: n; } li { counter-increment: n; display: flex; gap: 12px; padding: 9px 0; } li::before { content: counter(n, bengali); flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #f5336b2e; color: #ff8fb0; font-weight: 700; }
+footer { margin-top: 26px; font-size: 14px; color: #ab9fb9; }
+[hidden] { display: none; }
+</style>
+</head>
+<body><main>
+<img src="/icon-192.png" alt="" />
+<h1>Plaxo</h1>
+<p class="sub">বন্ধুদের সাথে তাস খেলো, আড্ডা দাও, কল করো</p>
+<p class="code" id="code" hidden>টেবিল কোড<b></b></p>
+<a class="main" id="android" href="/app">Android অ্যাপ নামাও</a>
+<a id="web" href="/">ব্রাউজারে খোলো</a>
+<ol id="steps"><li>"Android অ্যাপ নামাও" চাপো, ফাইলটা নামবে।</li><li>ফাইলটা খোলো, "Install" চাপো। ফোন জিজ্ঞেস করলে "Allow from this source" চালু করো।</li><li>Plaxo খুলে "নতুন অ্যাকাউন্ট" চাপো, নাম আর পিন দাও। ব্যস!</li></ol>
+<footer>Made by Tawhid Ahmed</footer>
+</main>
+<script>
+  var code = (/[?&]t=(\d{4})\b/.exec(location.search) || [])[1], byId = function (x) { return document.getElementById(x); };
+  if (code) { byId('code').hidden = false; byId('code').lastChild.textContent = code.replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); byId('web').href = '/?t=' + code; }
+  // An iPhone cannot open the Android file, so there the browser version comes first
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { byId('android').hidden = true; byId('steps').hidden = true; byId('web').className = 'main'; byId('web').textContent = 'Plaxo খোলো'; }
+</script>
+</body>
+</html>

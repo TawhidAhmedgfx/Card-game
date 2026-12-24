@@ -27,9 +27,11 @@ final class Updater {
     private static boolean busy;
     private Updater() { }
 
+    /** The page that hears how it goes. */
+    static void show(MainActivity a) { page = new WeakReference<>(a); }
     static void tell(String state) { MainActivity a = page.get(); if (a != null) a.runOnUiThread(() -> a.js("window.onShellUpdate && onShellUpdate('" + state + "')")); }
     static void run(MainActivity a, String url) {
-        page = new WeakReference<>(a); wanted = url;
+        show(a); wanted = url;
         if (busy) return;
         // Android asks once whether this app may install updates
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {

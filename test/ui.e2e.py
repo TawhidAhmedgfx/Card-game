@@ -32,6 +32,16 @@ def signup(p, name):
     b(p, 'নতুন অ্যাকাউন্ট').click(); p.get_by_label('নাম').fill(name); p.get_by_label('গোপন পিন').fill('১২৩৪'); b(p, 'অ্যাকাউন্ট খোলো').click()
     p.locator('nav').wait_for(timeout=9000)
 
+def code_of(p): p.locator('[data-code]').wait_for(); return p.locator('[data-code]').inner_text()
+def new_table(p, game, rounds=None):
+    p.locator('nav').get_by_role('button', name='তাসঘর').click(); b(top(p), game, True).click(); b(top(p), 'টেবিল কোড বানাও').click(); d = p.get_by_role('dialog')
+    if rounds: b(d, rounds, True).first.click()
+    b(d, 'টেবিল কোড বানাও').click(); return code_of(p)
+def send_code(p, *names):
+    d = p.get_by_role('dialog', name='কোড পাঠাও'); d.wait_for()
+    for n in names: d.get_by_role('checkbox', name=n).click()
+    b(d, 'জনকে পাঠাও').click(); d.wait_for(state='detached')
+
 def photo():
     im = Image.new('RGB', (900, 1400), '#2b7fe0'); d = ImageDraw.Draw(im); d.rectangle((0, 0, 900, 200), fill='#ff0000'); d.ellipse((250, 450, 650, 850), fill='#ffd23f')
     f = io.BytesIO(); im.save(f, 'JPEG'); return f.getvalue()
@@ -74,8 +84,13 @@ with sync_playwright() as pw:
     for p in (B, C, D): tab(p, 'হোম')
     until('post with its picture reaches the others', lambda: all(p.locator('article img[src*="/api/file/"]').first.evaluate('e=>e.complete&&e.naturalWidth>300') for p in (B, C, D))); shot(C, 'feed')
     b(B.locator('article').first, 'লাইক').click(); until('a reaction is counted at once', lambda: A.locator('article').first.get_by_text('❤️').count())
-    b(C.locator('article').first, 'কমেন্ট').click(); C.get_by_label('কমেন্ট লেখো').fill('আমি আছি!'); b(top(C), 'পাঠাও', True).click(); until('comment shows under the post', lambda: top(C).get_by_text('আমি আছি!').count()); ok('the keyboard stays open after a comment', C.evaluate("document.activeElement.id") == 'cm'); shot(C, 'post'); back(C)
-    until('the writer hears about it', lambda: b(A, 'নোটিফিকেশন').get_by_text('২').count()); b(A, 'নোটিফিকেশন').click(); A.wait_for_timeout(300); shot(A, 'notes'); b(top(A), 'কমেন্ট করেছে').click(); until('a notification opens the post', lambda: top(A).get_by_text('আমি আছি!').count()); back(A); back(A)
+    b(C.locator('article').first, 'কমেন্ট').click(); C.get_by_label('কমেন্ট লেখো').fill('আমি আছি!'); b(top(C), 'পাঠাও', True).click(); until('comment shows under the post', lambda: top(C).get_by_text('আমি আছি!').count()); ok('the keyboard stays open after a comment', C.evaluate("document.activeElement.id") == 'cm'); back(C)
+    b(A.locator('article').first, 'কমেন্ট').last.click(); row = lambda p, x: top(p).get_by_role('listitem').filter(has_text=x).last
+    b(row(A, 'আমি আছি!'), 'লাইক').first.click(); until('a like on a comment is counted', lambda: b(row(A, 'আমি আছি!'), 'লাইক').first.get_attribute('aria-pressed') == 'true' and top(A).get_by_label('১ লাইক').count())
+    b(row(A, 'আমি আছি!'), 'রিপ্লাই').first.click(); until('answering says to whom', lambda: top(A).get_by_text('Rakib-কে রিপ্লাই').count() == 1 and A.evaluate("document.activeElement.id") == 'cm'); A.get_by_label('কমেন্ট লেখো').fill('রাত ১০টায় আসিস'); b(top(A), 'পাঠাও', True).click()
+    until('the answer stands under its comment', lambda: top(A).locator('ul ul').get_by_text('রাত ১০টায় আসিস').count()); shot(A, 'post'); back(A)
+    b(C, 'নোটিফিকেশন').click(); until('the writer hears about like and answer', lambda: top(C).get_by_text('তোমার কমেন্টের রিপ্লাই দিয়েছে').count() and top(C).get_by_text('তোমার কমেন্টে লাইক দিয়েছে').count()); b(top(C), 'রিপ্লাই দিয়েছে').click(); until('and the notice leads there', lambda: top(C).locator('ul ul').get_by_text('রাত ১০টায় আসিস').count()); b(row(C, 'রাত ১০টায়'), 'রিপ্লাই').click(); C.get_by_label('কমেন্ট লেখো').fill('ওকে বস'); b(top(C), 'পাঠাও', True).click(); until('answers to answers stay in the same place', lambda: top(C).locator('ul ul li').count() == 2); shot(C, 'post_portrait'); back(C); back(C)
+    until('the writer hears about it', lambda: b(A, 'নোটিফিকেশন').get_by_text('৩').count()); b(A, 'নোটিফিকেশন').click(); A.wait_for_timeout(300); shot(A, 'notes'); b(top(A), 'কমেন্ট করেছে').click(); until('a notification opens the post', lambda: top(A).get_by_text('আমি আছি!').count()); back(A); back(A)
     b(D, 'চ্যালেঞ্জ').click(); b(top(D), 'রামি').click(); shot(D, 'challenge'); b(top(D), 'পোস্ট করো').click(); until('challenge arrives', lambda: b(B, 'চ্যালেঞ্জ নাও').count()); b(B, 'চ্যালেঞ্জ নাও').click(); B.get_by_text('টেবিল কোড', exact=True).wait_for()
     until('the challenger is called to the table', lambda: D.get_by_role('status').filter(has_text='টেবিল').count()); D.get_by_role('status').get_by_role('button').click(); until('both sit at one table', lambda: B.get_by_label('Sadia', exact=True).count())
     for p in (B, D): b(p, 'মেনু').click(); b(p, 'টেবিল ছাড়ো').click(); b(p, 'টেবিল ছাড়ো').last.click()
@@ -105,10 +120,10 @@ with sync_playwright() as pw:
     b(B, 'কল শেষ করো').click(); until('call ends for both', lambda: not A.locator('video').count() and not b(A, 'কল শেষ করো').count())
 
     # ---- table: three friends and a bot, a fourth friend watches ----
-    A.locator('nav').get_by_role('button', name='তাসঘর').click(); b(top(A), 'কল ব্রিজ', True).click(); b(top(A), 'বন্ধুদের সাথে খেলো').click(); b(A, '১', True).first.click(); b(A, 'টেবিল খোলো').click(); A.get_by_text('টেবিল কোড', exact=True).wait_for()
-    b(A, 'বন্ধু ডাকো').first.click(); A.get_by_role('dialog').get_by_role('listitem').filter(has_text='Ayon').get_by_role('button').click(); b(A, 'বন্ধ করো').click(); shot(A, 'lobby')
+    code = new_table(A, 'কল ব্রিজ', '১'); ok('a table has a four-digit code', len(code) == 4); shot(A, 'lobby')
+    b(A, 'কোড পাঠাও').first.click(); b(A.get_by_role('dialog'), 'সবাইকে বাছো').click(); shot(A, 'share'); ok('everybody can be chosen at once', b(A.get_by_role('dialog'), '৪ জনকে পাঠাও').count() == 1); b(A.get_by_role('dialog'), 'বাছাই মুছো').click(); send_code(A, 'Ayon')
     until('invite arrives', lambda: B.get_by_role('status').get_by_text('খেলতে ডাকছে').count()); B.get_by_role('status').get_by_role('button').click()
-    C.locator('nav').get_by_role('button', name='তাসঘর').click(); until('table is listed in the card room', lambda: b(C, 'বসো', True).count()); shot(C, 'cards'); b(C, 'বসো', True).click()
+    C.locator('nav').get_by_role('button', name='তাসঘর').click(); until('table is listed in the card room', lambda: b(C, 'দেখো', True).count()); shot(C, 'cards'); ok('but nobody sits down without the code', b(C, 'বসো', True).count() == 0); b(C, 'টেবিল কোড', True).click(); C.get_by_role('textbox', name='টেবিল কোড').fill('1111' if code != '১১১১' else '2222'); b(C, 'ঢোকো', True).click(); until('a wrong code is refused', lambda: C.get_by_text('এই কোডের কোনো টেবিল নেই').count()); b(C, 'টেবিল কোড', True).click(); C.get_by_role('textbox', name='টেবিল কোড').fill(code); shot(C, 'code'); b(C, 'ঢোকো', True).click()
     until('three are seated', lambda: A.get_by_label('Rakib', exact=True).count() and A.get_by_label('Ayon', exact=True).count())
     b(A, 'খেলা শুরু').click(); until('everybody sees the shuffle', lambda: all(p.get_by_text('তাস ফেটানো হচ্ছে').count() for p in (A, B, C))); A.wait_for_timeout(900); shot(A, 'shuffle')
     tab(D, 'হোম'); until('live match is marked on Home', lambda: D.get_by_text('লাইভ ১').count()); shot(D, 'home'); b(D, 'তাসঘর').first.click(); b(D, 'দেখো', True).click()
@@ -165,19 +180,32 @@ with sync_playwright() as pw:
     # ---- 29: somebody leaves in the middle, the match waits, a new player goes on from there ----
     for p in (A, B, C): b(p, 'মেনু').click(); b(p, 'টেবিল ছাড়ো').click(); b(p, 'টেবিল ছাড়ো').last.click(); p.wait_for_timeout(200)
     while A.locator('.page').count(): back(A)
-    A.locator('nav').get_by_role('button', name='তাসঘর').click(); b(top(A), '২৯', True).click(); b(top(A), 'বন্ধুদের সাথে খেলো').click(); b(A, 'টেবিল খোলো').click(); A.get_by_text('টেবিল কোড', exact=True).wait_for()
-    code = A.locator('p.title.text-5xl').inner_text(); b(A, 'বন্ধু ডাকো').first.click(); A.get_by_role('dialog').get_by_role('listitem').filter(has_text='Ayon').get_by_role('button').click(); b(A, 'বন্ধ করো').click(); B.get_by_role('status').get_by_role('button').click(); until('Ayon sits down again', lambda: A.get_by_label('Ayon', exact=True).count())
+    code = new_table(A, '২৯'); b(A, 'বন্ধু ডাকো').first.click(); send_code(A, 'Ayon'); B.get_by_role('status').get_by_role('button').click(); until('Ayon sits down again', lambda: A.get_by_label('Ayon', exact=True).count())
     b(A, 'খেলা শুরু').click(); until('29 is dealt', lambda: B.locator('.hand button').count() == 4, 20); shot(B, '29'); hand = B.locator('.hand button').evaluate_all('l=>l.map(e=>e.ariaLabel).sort()')
     b(B, 'মেনু').click(); b(B, 'টেবিল ছাড়ো').click(); b(B, 'টেবিল ছাড়ো').last.click()
-    until('match waits and says who left', lambda: A.get_by_role('dialog', name='Ayon চলে গেছে').count()); A.wait_for_timeout(400); shot(A, 'hold'); b(A.get_by_role('dialog', name='Ayon চলে গেছে'), 'বন্ধু ডাকো').click(); A.get_by_role('listitem').filter(has_text='Rakib').get_by_role('button').click(); b(A, 'বন্ধ করো').click(); shot(C, 'called'); C.get_by_role('status').get_by_role('button').click()
+    until('match waits and says who left', lambda: A.get_by_role('dialog', name='Ayon চলে গেছে').count()); A.wait_for_timeout(400); shot(A, 'hold'); b(A.get_by_role('dialog', name='Ayon চলে গেছে'), 'বন্ধু ডাকো').click(); send_code(A, 'Rakib'); shot(C, 'called'); C.get_by_role('status').get_by_role('button').click()
     until('the new player holds the very same cards', lambda: C.locator('.hand button').evaluate_all('l=>l.map(e=>e.ariaLabel).sort()') == hand); until('and the match goes on', lambda: A.get_by_role('dialog', name='চলে গেছে').count() == 0); shot(C, '29_portrait')
-    b(A, 'মেনু').click(); A.get_by_role('listitem').filter(has_text='Rakib').get_by_role('button').click(); shot(A, 'menu'); A.get_by_role('listitem').filter(has_text='Rakib').get_by_role('button').click(); until('the host can remove a player', lambda: C.get_by_text('তোমাকে টেবিল থেকে সরানো হয়েছে').count()); b(A, 'বট খেলুক').click(); until('or let the bot go on', lambda: A.get_by_role('dialog', name='চলে গেছে').count() == 0)
+    # somebody who watches asks to play, the host says yes: same cards, the other one watches
+    while D.locator('.page').count(): back(D)
+    D.locator('nav').get_by_role('button', name='তাসঘর').click(); b(D, 'দেখো', True).click(); until('watching again', lambda: D.get_by_text('তুমি দেখছ').count()); mine = C.locator('.hand button').evaluate_all('l=>l.map(e=>e.ariaLabel).sort()')
+    b(D, 'খেলতে চাই').click(); shot(D, 'want'); b(D.get_by_role('dialog'), 'Rakib').click(); until('the request is on its way', lambda: b(D, 'রিকোয়েস্ট গেছে').count()); ask = A.get_by_role('alertdialog', name='Sadia খেলতে চায়'); until('the host is asked', lambda: ask.get_by_text('Rakib-এর জায়গায়').count()); shot(A, 'asked'); shot(D, 'waiting'); b(ask, 'নাও').click()
+    until('the watcher plays now', lambda: D.locator('.hand button').count() == len(mine)); until('and the other one watches', lambda: C.get_by_text('তুমি দেখছ').count() and C.locator('.hand').count() == 0); shot(C, 'swapped')
+    b(A, 'মেনু').click(); A.get_by_role('listitem').filter(has_text='Sadia').get_by_role('button').click(); shot(A, 'menu'); A.get_by_role('listitem').filter(has_text='Sadia').get_by_role('button').click(); until('the host can remove a player', lambda: D.get_by_text('তোমাকে টেবিল থেকে সরানো হয়েছে').count()); b(A, 'বট খেলুক').click(); until('or let the bot go on', lambda: A.get_by_role('dialog', name='চলে গেছে').count() == 0)
     # the owner of the app may switch a table off
     b(A, 'মেনু').click(); b(A, 'টেবিল ছাড়ো').click(); b(A, 'টেবিল ছাড়ো').last.click()
     while D.locator('.page').count(): back(D)
-    D.locator('nav').get_by_role('button', name='তাসঘর').click(); b(top(D), 'রামি', True).click(); b(top(D), 'বন্ধুদের সাথে খেলো').click(); b(D, 'টেবিল খোলো').click(); D.get_by_text('টেবিল কোড', exact=True).wait_for()
+    new_table(D, 'রামি')
     while A.locator('.page').count(): back(A)
-    tab(A, 'হোম'); b(A, 'সেটিংস').click(); b(A, 'অ্যাডমিন প্যানেল').click(); until('owner sees running tables', lambda: b(top(A), 'বন্ধ করো', True).count()); A.wait_for_timeout(400); shot(A, 'admin'); b(top(A), 'বন্ধ করো', True).click(); until('owner closes the table', lambda: D.get_by_text('টেবিলটা বন্ধ করা হয়েছে').count()); back(A)
+    tab(A, 'হোম'); b(A, 'সেটিংস').click(); b(A, 'অ্যাডমিন প্যানেল').click(); until('owner sees running tables', lambda: b(top(A), 'বন্ধ করো', True).count()); A.wait_for_timeout(400); shot(A, 'admin'); b(top(A), 'বন্ধ করো', True).click(); until('owner closes the table', lambda: D.get_by_text('টেবিলটা বন্ধ করা হয়েছে').count())
+    # what the owner closes for everybody
+    while B.locator('.page').count(): back(B)
+    sw = lambda p, n: p.get_by_role('switch', name=n).first; sw(A, 'ভিডিও কল').click(); tab(B, 'বন্ধুরা'); B.get_by_role('listitem').filter(has_text='Tawhid').get_by_role('button').first.click()
+    until('video calls say that they are closed', lambda: b(B, 'ভিডিও কল').get_by_text('সাময়িকভাবে বন্ধ').count() and not b(B, 'ভয়েস কল').get_by_text('সাময়িকভাবে বন্ধ').count()); shot(B, 'closed'); b(B, 'ভিডিও কল').click(); until('and do not start', lambda: B.get_by_role('status').get_by_text('ভিডিও কল সাময়িকভাবে বন্ধ আছে').count()); b(B, 'মেসেজ', True).last.click()
+    sw(A, 'চ্যাট আর মেসেজ').click(); until('chat closes at once', lambda: B.get_by_text('চ্যাট সাময়িকভাবে বন্ধ আছে').count() and B.get_by_label('মেসেজ লেখো').count() == 0); shot(B, 'chatoff'); shot(A, 'switches'); sw(A, 'চ্যাট আর মেসেজ').click(); sw(A, 'ভিডিও কল').click(); until('and opens again', lambda: B.get_by_label('মেসেজ লেখো').count()); back(A)
+    # what people close for themselves, and sharing the app
+    while B.locator('.page').count(): back(B)
+    tab(B, 'হোম'); b(B, 'সেটিংস').click(); B.evaluate("navigator.share=async x=>{window.shared=x.text}"); b(B, 'অ্যাপ শেয়ার করো').click(); until('the app can be shared', lambda: '/get' in B.evaluate('window.shared||""')); sw(B, 'ভয়েস কল নেব').click(); shot(B, 'settings'); tab_back = [back(A) for _ in range(A.locator('.page').count())]; tab(A, 'বন্ধুরা')
+    until('friends see that calls are off', lambda: A.get_by_role('listitem').filter(has_text='Ayon').get_by_label('Ayon কল বন্ধ রেখেছে').count()); sw(B, 'ভয়েস কল নেব').click(); until('and on again', lambda: A.get_by_role('listitem').filter(has_text='Ayon').get_by_label('ভয়েস কল').count())
     while B.locator('.page').count(): back(B)
     tab(B, 'হোম'); b(B, 'সেটিংস').click(); ok('nobody else has the admin panel', b(B, 'অ্যাডমিন প্যানেল').count() == 0); back(B)
 
@@ -188,7 +216,7 @@ with sync_playwright() as pw:
     for size in ((320, 568), (360, 740), (393, 852), (412, 915), (480, 1040), (800, 1200), (640, 320), (740, 360), (915, 412)):
         C.set_viewport_size({'width': size[0], 'height': size[1]}); tab(C, 'হোম'); look('home'); shot(C, f'home_{size[0]}') if size[0] in (320, 740) else None
         for label, name in (('সেটিংস', 'settings'), ('নোটিফিকেশন', 'notes'), ('মানুষ খোঁজো', 'find'), ('চ্যালেঞ্জ', 'challenge'), ('জয়', 'win')): b(C, label, True).click(); C.wait_for_timeout(200); look(name); back(C)
-        C.locator('nav').get_by_role('button', name='তাসঘর').click(); C.wait_for_timeout(150); look('cards'); shot(C, f'cards_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'ম্যারেজ', True).click(); look('game'); b(top(C), 'বন্ধুদের সাথে খেলো').click(); look('new table'); b(C, 'বন্ধ করো').click(); b(top(C), 'বটের সাথে প্র্যাকটিস').click(); look('practice'); b(C, 'বন্ধ করো').click(); back(C); b(top(C), 'তাস খেলার সেটিংস').click(); look('card settings'); back(C); back(C)
+        C.locator('nav').get_by_role('button', name='তাসঘর').click(); C.wait_for_timeout(150); look('cards'); shot(C, f'cards_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'টেবিল কোড বানাও').click(); C.wait_for_timeout(260); look('pick'); b(C, 'বন্ধ করো').click(); b(top(C), 'ম্যারেজ', True).click(); look('game'); b(top(C), 'টেবিল কোড বানাও').click(); look('new table'); b(C, 'বন্ধ করো').click(); b(top(C), 'বটের সাথে প্র্যাকটিস').click(); look('practice'); b(C, 'বন্ধ করো').click(); back(C); b(top(C), 'তাস খেলার সেটিংস').click(); look('card settings'); back(C); back(C)
         tab(C, 'বন্ধুরা'); look('friends'); b(C, 'লিডারবোর্ড').click(); C.wait_for_timeout(200); look('board'); C.get_by_role('button', name='বন্ধুরা', exact=True).first.click(); C.get_by_role('listitem').first.get_by_role('button').first.click(); C.wait_for_timeout(200); look('person'); b(C, 'বন্ধ করো').click()
         tab(C, 'ইনবক্স'); look('inbox'); C.locator('.body').get_by_role('button', name='তাসের আড্ডা').click(); look('chat'); shot(C, f'chat_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'গ্রুপ', True).click(); look('group'); back(C); back(C); tab(C, 'প্রোফাইল'); look('me')
     for x in bad: print('BAD', x)

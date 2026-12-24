@@ -1,13 +1,14 @@
 import { useState, type CSSProperties } from 'react';
-import { Bot, Eye, Hash, Play, Plus, Settings as Gear, Timer, User, Users } from 'lucide-react';
+import { Bot, Eye, Hash, KeyRound, Play, Settings as Gear, Timer, User, Users } from 'lucide-react';
 import { L } from '../shared/cards';
 import { GAMES, TURNS, cleanOpts, type GameId, type Opts } from '../shared/table';
 import type { PlayId, RoomInfo } from '../shared/protocol';
-import { createRoom, go, joinRoom, set, startPractice, useStore, watchRoom } from './store';
+import { createRoom, go, joinRoom, set, startPractice, toast, useStore, watchRoom } from './store';
 import { num, pick, t } from './i18n';
 import { sfx } from './sound';
 import { Btn, Chip, Head, Icon, PageView, Pick, Sheet, Stack, Switch, backSrc, cardSrc, cx } from './ui';
 import { Rules } from './rules';
+import { CodeSheet } from './Share';
 
 export const PLAYS: PlayId[] = ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge', 'solitaire'];
 export const gameName = (id: PlayId) => pick(id === 'solitaire' ? L('সলিটেয়ার', 'Solitaire') : GAMES[id].name);
@@ -39,12 +40,12 @@ const shade = { background: 'linear-gradient(transparent, rgb(8 5 14 / .86) 78%)
 
 /** Every card game in one place, each as a box with its picture and name. */
 export function CardRoom() {
-  const rooms = useStore(s => s.rooms), token = useStore(s => s.token), [all, setAll] = useState(false), [code, setCode] = useState(false), list = all ? rooms : rooms.slice(0, 2);
+  const rooms = useStore(s => s.rooms), token = useStore(s => s.token), [all, setAll] = useState(false), [code, setCode] = useState(false), [make, setMake] = useState<GameId | 'pick' | null>(null), list = all ? rooms : rooms.slice(0, 2);
   return (
     <PageView title={t('cards')} right={<Icon label={t('cardSettings')} onClick={() => go({ k: 'cardSettings' })} className="bg-s2"><Gear size={21} /></Icon>}>
       <div className="space-y-6">
-        {token && <button onClick={() => { sfx('tap'); setCode(true); }} className="tapp r flex min-h-15 w-full items-center gap-3.5 bg-s1 px-4 text-left ring-1 ring-line ring-inset"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-acc text-on"><Hash size={20} /></span><span className="min-w-0 flex-1 leading-tight font-semibold">{t('haveCode')}</span><span className="rk grid min-h-9 shrink-0 place-items-center bg-s2 px-4 text-sm font-semibold">{t('enter')}</span></button>}
-        {token && rooms.length > 0 && <section><Head more={rooms.length > 2 && !all ? t('seeAll') : undefined} onMore={() => setAll(true)}>{t('liveNow')}</Head><div className="space-y-3">{list.map(r => <LiveCard key={r.code} r={r} />)}</div></section>}
+        {token && <div className="grid grid-cols-2 gap-3">{([[KeyRound, 'makeCode', () => setMake('pick')], [Hash, 'haveCode', () => setCode(true)]] as const).map(([I, k, run]) => <button key={k} onClick={() => { sfx('tap'); run(); }} className="tapp r flex min-h-17 min-w-0 items-center gap-3 bg-s1 px-3.5 text-left ring-1 ring-line ring-inset"><span className={cx('grid size-10 shrink-0 place-items-center rounded-full', k === 'makeCode' ? 'bg-acc text-on' : 'bg-s2')}><I size={20} /></span><span className="min-w-0 flex-1 leading-tight font-semibold">{t(k)}</span></button>)}</div>}
+        {token && rooms.length > 0 && <section><Head more={rooms.length > 2 && !all ? t('seeAll') : undefined} onMore={() => setAll(true)}>{t('liveNow')}</Head><div className="space-y-3">{list.map(r => <LiveCard key={r.id} r={r} />)}</div></section>}
         <section><h2 className="title mb-3 text-lg">{t('pickGame')}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{PLAYS.map(g => (
             <button key={g} aria-label={gameName(g)} onClick={() => { sfx('fan', 0.35, 1.3); go({ k: 'game', id: g }); }} className={cx('tapp r relative overflow-hidden text-left text-white', g === 'solitaire' && 'max-sm:col-span-2')}>
@@ -53,6 +54,8 @@ export function CardRoom() {
             </button>))}</div></section>
       </div>
       {code && <CodeSheet onClose={() => setCode(false)} />}
+      {make === 'pick' && <Sheet title={t('makeCode')} onClose={() => setMake(null)}><p className="mb-3 text-mute">{t('chooseGame')}</p><div className="grid grid-cols-3 gap-2.5">{PLAYS.filter(x => x !== 'solitaire').map(x => <button key={x} onClick={() => { sfx('tap'); setMake(x as GameId); }} className="tapp overflow-hidden rounded-2xl bg-s2"><GameArt id={x} className="h-22 w-full" /><span className="block truncate px-1.5 py-2 text-[15px] leading-tight font-semibold">{gameName(x)}</span></button>)}</div></Sheet>}
+      {make && make !== 'pick' && <NewTableSheet game={make} onClose={() => setMake(null)} />}
     </PageView>
   );
 }
@@ -64,15 +67,15 @@ export function GamePage({ id }: { id: PlayId }) {
       <p className="mt-4 text-center text-[17px] leading-snug">{about(id)}</p>
       <p className="mt-2.5 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[15px] font-medium text-mute"><span className="flex items-center gap-1.5"><Users size={17} />{headcount(id)}</span>{g && <span className="flex items-center gap-1.5"><Timer size={17} />{num(g.rounds.join(' / '))} {t('rounds').split(' ').at(-1)}</span>}{g?.team && <span>{t('inTeams')}</span>}</p>
       <div className="mt-5 grid gap-3">{id === 'solitaire' ? <Btn className="min-h-14 w-full text-lg" onClick={() => go({ k: 'solo' })}><Play size={20} fill="currentColor" />{t('startSolo')}</Btn>
-        : <>{token && <Btn className="min-h-14 w-full text-lg" onClick={() => setSheet('play')}><Users size={20} />{t('playFriends')}</Btn>}<Btn kind="soft" className="min-h-14 w-full text-lg" onClick={() => setSheet('practice')}><Bot size={21} />{t('practiceNoAcc')}</Btn></>}</div>
-      {here.length > 0 && token && <section className="mt-7"><Head>{t('liveNow')}</Head><div className="space-y-3">{here.map(r => <LiveCard key={r.code} r={r} />)}</div></section>}
+        : <>{token && <Btn className="min-h-14 w-full text-lg" onClick={() => setSheet('play')}><KeyRound size={20} />{t('makeCode')}</Btn>}<Btn kind="soft" className="min-h-14 w-full text-lg" onClick={() => setSheet('practice')}><Bot size={21} />{t('practiceNoAcc')}</Btn></>}</div>
+      {here.length > 0 && token && <section className="mt-7"><Head>{t('liveNow')}</Head><div className="space-y-3">{here.map(r => <LiveCard key={r.id} r={r} />)}</div></section>}
       <section className="box mt-7 p-4.5"><h2 className="title mb-3 text-lg">{t('rules')}</h2><Rules game={id} /></section>
       {sheet === 'play' && g && <NewTableSheet game={id as GameId} onClose={() => setSheet(null)} />}{sheet === 'practice' && g && <PracticeSheet game={id as GameId} onClose={() => setSheet(null)} />}
     </PageView>
   );
 }
 export function LiveCard({ r }: { r: RoomInfo }) {
-  const users = useStore(s => s.users), mine = useStore(s => s.room?.code === r.code), playing = r.status === 'playing', free = playing ? r.uids.some(u => !u) : r.uids.length < r.max || r.uids.some(u => !u);
+  const users = useStore(s => s.users), mine = useStore(s => s.room?.id === r.id), [code, setCode] = useState(false), known = r.code !== r.id, playing = r.status === 'playing', free = playing ? r.uids.some(u => !u) : r.uids.length < r.max || r.uids.some(u => !u);
   return (
     <div className="box p-3.5">
       <div className="flex items-center gap-3">
@@ -83,9 +86,10 @@ export function LiveCard({ r }: { r: RoomInfo }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <span className="flex min-w-0 flex-1 items-center gap-3 text-sm whitespace-nowrap text-mute"><Stack users={r.uids.map(u => (u ? users[u] : null))} size={28} max={3} />{playing ? <span>{t('roundOf', num(r.round), num(r.rounds))}</span> : <span className="flex items-center gap-1.5"><Users size={16} />{num(r.uids.length)}/{num(r.max)}</span>}{r.watchers > 0 && <span className="flex items-center gap-1.5"><Eye size={16} />{num(r.watchers)}</span>}</span>
         <span className="ml-auto flex gap-2">{mine ? <Btn className="min-h-10 px-5" onClick={() => set({ tableOpen: true })}>{t('enter')}</Btn> : <>
-          {free && <Btn kind={playing ? 'soft' : 'main'} className="min-h-10 px-4.5" onClick={() => joinRoom(r.code)}>{t('sit')}</Btn>}
-          {r.canWatch && <Btn kind={playing ? 'main' : 'soft'} className="min-h-10 px-4.5" onClick={() => watchRoom(r.code)}><Eye size={18} />{t('watch')}</Btn>}</>}</span>
+          {free && <Btn kind="soft" className="min-h-10 px-4.5" onClick={() => (known ? joinRoom(r.code) : setCode(true))}>{known ? t('sit') : <><Hash size={17} />{t('code')}</>}</Btn>}
+          {r.canWatch && <Btn className="min-h-10 px-4.5" onClick={() => watchRoom(r.id)}><Eye size={18} />{t('watch')}</Btn>}</>}</span>
       </div>
+      {code && <CodeSheet onClose={() => setCode(false)} />}
     </div>
   );
 }
@@ -108,8 +112,8 @@ export function OptsForm({ game, opts, onChange, live }: { game: GameId; opts: O
   );
 }
 function NewTableSheet({ onClose, game }: { onClose: () => void; game: GameId }) {
-  const [opts, setOpts] = useState(() => cleanOpts(game, {}));
-  return <Sheet title={`${pick(GAMES[game].name)}: ${t('newTable')}`} onClose={onClose}><div className="space-y-4"><OptsForm game={game} opts={opts} onChange={o => setOpts({ ...opts, ...o })} /><Btn className="min-h-13 w-full text-lg" onClick={() => { createRoom(game, opts); onClose(); }}><Plus size={20} />{t('openTable')}</Btn></div></Sheet>;
+  const [opts, setOpts] = useState(() => cleanOpts(game, {})), shut = useStore(s => s.off.games);
+  return <Sheet title={`${pick(GAMES[game].name)}: ${t('newTable')}`} onClose={onClose}><div className="space-y-4"><OptsForm game={game} opts={opts} onChange={o => setOpts({ ...opts, ...o })} /><Btn className="min-h-13 w-full text-lg" onClick={() => { if (shut) return toast(t('e_off_games'), { bad: true }); createRoom(game, opts); onClose(); }}><KeyRound size={20} />{t('makeCode')}</Btn></div></Sheet>;
 }
 function PracticeSheet({ onClose, game }: { onClose: () => void; game: GameId }) {
   const g = GAMES[game], seats = [...new Set([g.min - 1, 2, 3, 4, 5, 6, 9])].filter(n => n >= Math.max(1, g.min - 1) && n < g.max).sort((a, b) => a - b), [rounds, setRounds] = useState(g.rounds[0]), [bots, setBots] = useState(Math.min(g.max - 1, 3));
@@ -119,16 +123,6 @@ function PracticeSheet({ onClose, game }: { onClose: () => void; game: GameId })
         <Row label={t('rounds')}><Pick value={rounds} options={g.rounds.map(r => [r, num(r)])} onChange={setRounds} label={t('rounds')} /></Row>
         {g.min !== g.max && <Row label={t('botsN')}><Pick value={bots} options={seats.map(n => [n, num(n)])} onChange={setBots} label={t('botsN')} /></Row>}
         <Btn className="min-h-13 w-full text-lg" onClick={() => { onClose(); startPractice(game, { rounds }, g.min === g.max ? g.max - 1 : bots); }}><Play size={19} fill="currentColor" />{t('startPractice')}</Btn></div>
-    </Sheet>
-  );
-}
-function CodeSheet({ onClose }: { onClose: () => void }) {
-  const [code, setCode] = useState(''), clean = code.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/\D/g, '').slice(0, 4), on = useStore(s => s.link === 'on');
-  return (
-    <Sheet title={t('code')} onClose={onClose}>
-      <form onSubmit={e => { e.preventDefault(); joinRoom(clean); onClose(); }} className="space-y-4">
-        <input aria-label={t('code')} value={num(clean)} onChange={e => setCode(e.target.value)} inputMode="numeric" autoFocus className="r title h-20 w-full bg-s2 text-center text-5xl tracking-[.25em] outline-none focus:ring-2 focus:ring-acc" />
-        <Btn className="min-h-13 w-full text-lg" disabled={clean.length !== 4 || !on}>{t('enter')}</Btn></form>
     </Sheet>
   );
 }

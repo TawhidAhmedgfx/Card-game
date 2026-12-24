@@ -43,11 +43,14 @@ public class NotifyService extends Service {
     private String key;          // the account this connection belongs to
     private int tries;
     private long heard;
+    private static volatile long linkedAt; // when the server last spoke to us
+    /** Is the connection alive, so that nobody else has to ask for news? */
+    static boolean linked() { return linkedAt > 0 && SystemClock.elapsedRealtime() - linkedAt < 2 * BEAT; }
     private ConnectivityManager.NetworkCallback net;
 
     /** Starts or stops the service, whichever the settings ask for. */
     static void sync(Context c) {
-        Intent i = new Intent(c, NotifyService.class);
+        Intent i = new Intent(c, NotifyService.class); Check.plan(c);
         if (Store.token(c) == null || !Store.background(c)) { c.stopService(i); return; }
         try { ContextCompat.startForegroundService(c, i); } catch (Exception e) { Log.w(TAG, "not now: " + e); }
     }
@@ -113,15 +116,15 @@ public class NotifyService extends Service {
         final WebSocket[] me = new WebSocket[1];
         me[0] = ws = http.newWebSocket(new Request.Builder().url(server.replaceFirst("^http", "ws") + "/ws").build(), new WebSocketListener() {
             @Override public void onOpen(@NonNull WebSocket w, @NonNull Response r) {
-                try { w.send(new JSONObject().put("t", "auth").put("token", token).put("active", false).put("bg", true).put("v", MainActivity.version(NotifyService.this)).toString()); } catch (Exception e) { Log.w(TAG, e); }
+                try { w.send(new JSONObject().put("t", "auth").put("token", token).put("active", false).put("bg", true).put("v", Web.version(NotifyService.this)).toString()); } catch (Exception e) { Log.w(TAG, e); }
             }
-            @Override public void onMessage(@NonNull WebSocket w, @NonNull String text) { main.post(() -> { if (w == ws) { heard = SystemClock.elapsedRealtime(); tries = 0; if (!text.equals("pong")) receive(text); } }); }
+            @Override public void onMessage(@NonNull WebSocket w, @NonNull String text) { main.post(() -> { if (w == ws) { heard = linkedAt = SystemClock.elapsedRealtime(); tries = 0; if (!text.equals("pong")) receive(text); } }); }
             @Override public void onClosing(@NonNull WebSocket w, int code, @NonNull String why) { w.close(1000, null); lost(w); }
             @Override public void onFailure(@NonNull WebSocket w, @NonNull Throwable t, @Nullable Response r) { lost(w); }
         });
     }
     private void lost(WebSocket w) {
-        main.post(() -> { if (w != ws) return; ws = null; main.removeCallbacks(retry); main.postDelayed(retry, Math.min(5 * 60_000L, 2000L << Math.min(8, tries++))); });
+        main.post(() -> { if (w != ws) return; ws = null; linkedAt = 0; main.removeCallbacks(retry); main.postDelayed(retry, Math.min(5 * 60_000L, 2000L << Math.min(8, tries++))); });
     }
     private void receive(String text) {
         try {
@@ -131,15 +134,16 @@ public class NotifyService extends Service {
                 case "ready": Log.i(TAG, "ready"); break;
                 case "logout": Store.of(this).edit().remove("token").apply(); stopSelf(); break;
                 case "unnotice": nm.cancel(m.getString("tag"), 2); break;
-                case "notice": show(nm, m); break;
+                case "notice": show(this, m); break;
             }
         } catch (Exception e) { Log.w(TAG, "bad message", e); }
     }
-    private void show(NotificationManager nm, JSONObject m) throws Exception {
+    static void show(Context c, JSONObject m) throws Exception {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
         String channel = m.getString("channel"), tag = m.getString("tag");
         boolean call = channel.equals("calls");
-        PendingIntent go = open(this, m.getString("open"), tag.hashCode());
-        NotificationCompat.Builder b = look(this, channel)
+        PendingIntent go = open(c, m.getString("open"), tag.hashCode());
+        NotificationCompat.Builder b = look(c, channel)
             .setContentTitle(m.getString("title")).setContentText(m.getString("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(m.getString("body")))
             .setContentIntent(go).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(call ? NotificationCompat.CATEGORY_CALL : channel.equals("social") ? NotificationCompat.CATEGORY_SOCIAL : NotificationCompat.CATEGORY_MESSAGE);
         if (call) b.setFullScreenIntent(go, true).setTimeoutAfter(45_000).setOngoing(true).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
@@ -150,7 +154,7 @@ public class NotifyService extends Service {
         Log.i(TAG, "shown " + tag);
     }
     @Override public void onDestroy() {
-        drop();
+        drop(); linkedAt = 0;
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
         if (net != null) try { cm.unregisterNetworkCallback(net); } catch (Exception ignored) { }
         getSystemService(AlarmManager.class).cancel(beat());

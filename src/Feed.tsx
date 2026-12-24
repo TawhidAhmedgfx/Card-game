@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Crown as CrownIcon, Flag, Globe, ImagePlus, MessageCircle, MoreHorizontal, SendHorizontal, Swords, ThumbsUp, Trash2, Users, X } from 'lucide-react';
-import { LIKES, type Match, type PlayId, type Post } from '../shared/protocol';
+import { Crown as CrownIcon, Flag, Globe, ImagePlus, MessageCircle, MoreHorizontal, Reply, SendHorizontal, Swords, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { LIKES, type Comment, type Match, type PlayId, type Post } from '../shared/protocol';
 import { back, get, go, loadFeed, say, set, toast, upload, useStore, ApiError } from './store';
 import { age, num, seatName, signed, t } from './i18n';
 import { fileUrl, mmss, shrink } from './media';
@@ -69,27 +69,41 @@ function ChallengeCard({ p }: { p: Post }) {
   return <div className="relative mt-3 text-white"><GameArt id={g} up className="h-48 w-full" /><div className="absolute inset-x-0 bottom-0 flex items-end gap-3 px-4 pt-14 pb-3.5" style={{ background: 'linear-gradient(transparent, rgb(8 5 14 / .88) 75%)' }}><span className="min-w-0 flex-1"><b className="title block text-xl">{gameName(g)}</b><span className="block text-sm leading-tight text-white/80">{t('chText', gameName(g))}</span></span>{p.uid === me ? <span className="max-w-32 text-right text-[13px] leading-tight text-white/75">{t('chMine')}</span> : <Btn className="min-h-11 shrink-0 px-4" onClick={() => say({ t: 'take', id: p.id })}><Swords size={18} />{t('takeIt')}</Btn>}</div></div>;
 }
 
+/** One comment. Answers stand a step to the right, under the comment they belong to. */
+function CommentRow({ c, mayDelete, onReply }: { c: Comment; mayDelete: boolean; onReply: (c: Comment) => void }) {
+  const users = useStore(s => s.users), me = useStore(s => s.me), skew = useStore(s => s.skew), u = users[c.uid], like = () => { sfx(c.mine ? 'tap' : 'pop', 0.7); buzz(); say({ t: 'likeComment', id: c.id, on: !c.mine }); };
+  return (
+    <div className="flex gap-2.5"><button aria-label={u?.name} onClick={() => c.uid !== me && set({ person: c.uid })} className="self-start"><Avatar u={u} size={c.parent ? 30 : 36} /></button>
+      <div className="min-w-0 flex-1"><div className="relative w-fit max-w-full rounded-[20px] rounded-tl-md bg-s1 px-3.5 py-2"><b className="block truncate text-sm leading-tight font-bold">{u?.name}</b><p className="leading-snug wrap-anywhere whitespace-pre-wrap">{c.parent > 0 && c.whom && c.whom !== c.uid && <b className="font-semibold text-acc">{users[c.whom]?.name} </b>}{c.text}</p>
+        {c.likes > 0 && <span aria-label={t('likesN', num(c.likes))} className="absolute -right-2 -bottom-2 flex items-center gap-1 rounded-full bg-s2 px-1.5 py-0.5 text-xs font-semibold ring-2 ring-bg"><span className="grid size-4 place-items-center rounded-full bg-acc text-on"><ThumbsUp size={9} fill="currentColor" /></span>{num(c.likes)}</span>}</div>
+        <p className="ml-1.5 flex items-center text-[13px] text-mute [&>button]:min-h-8 [&>button]:px-2 [&>button]:font-semibold"><span className="px-2">{age(c.at, Date.now() + skew)}</span><button aria-pressed={c.mine} className={cx(c.mine && 'text-acc')} onClick={like}>{t('like')}</button><button onClick={() => { sfx('tap', 0.7); onReply(c); }}>{t('reply')}</button>{mayDelete && <button aria-label={t('delComment')} onClick={() => say({ t: 'uncomment', id: c.id })}><Trash2 size={15} /></button>}</p></div></div>
+  );
+}
 /** One post with its comments. */
 export function PostPage({ id }: { id: number }) {
-  const list = useStore(s => s.comments[id]), post = useStore(s => s.posts[id]), users = useStore(s => s.users), me = useStore(s => s.me), skew = useStore(s => s.skew), on = useStore(s => s.link === 'on'), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), many = useRef(0);
+  const list = useStore(s => s.comments[id]), post = useStore(s => s.posts[id]), users = useStore(s => s.users), me = useStore(s => s.me), on = useStore(s => s.link === 'on'), shut = useStore(s => s.off.posts), [text, setText] = useState(''), [to, setTo] = useState<Comment | null>(null), end = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), many = useRef(0);
   useEffect(() => { if (on) say({ t: 'comments', id }); }, [id, on]);
-  useEffect(() => { if (list && many.current && list.length > many.current) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); many.current = list?.length ?? 0; }, [list?.length]);
-  const send = (e: FormEvent) => { e.preventDefault(); const x = text.trim(); if (x && say({ t: 'comment', id, text: x })) { setText(''); sfx('tap', 0.6, 1.3); } }, boss = users[me]?.admin;
+  // A new comment at the end comes into view. An answer appears where it belongs, so the page stays put.
+  useEffect(() => { const x = list?.at(-1); if (list && many.current && list.length > many.current && (x?.uid === me ? !x.parent : !to && !x?.parent)) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); many.current = list?.length ?? 0; }, [list?.length]);
+  const send = (e: FormEvent) => { e.preventDefault(); const x = text.trim(); if (x && say({ t: 'comment', id, text: x, ...(to && { to: to.id }) })) { setText(''); setTo(null); sfx('tap', 0.6, 1.3); } }, boss = users[me]?.admin;
+  const ids = new Set(list?.map(c => c.id)), roots = list?.filter(c => !c.parent || !ids.has(c.parent)), answer = (c: Comment) => { setTo(c); box.current?.focus(); }, may = (c: Comment) => c.uid === me || post?.uid === me || !!boss;
   return (
     <div className="page sides fixed inset-0 z-30 flex flex-col bg-bg">
       <header className="top bg-s1 pb-2 [--pt:8px]"><div className="mx-auto flex max-w-2xl items-center gap-1.5 px-2"><Icon label={t('back')} onClick={back}><X size={23} /></Icon><h1 className="title text-[1.35rem]">{t('post')}</h1></div></header>
       <div className="noscroll min-h-0 flex-1 overflow-y-auto"><div className="mx-auto max-w-lg px-3 py-3">
         <PostCard id={id} open />
-        <ul className="mt-3 space-y-3 px-1">{list?.map(c => <li key={c.id} className="flex gap-2.5"><button aria-label={users[c.uid]?.name} onClick={() => c.uid !== me && set({ person: c.uid })} className="self-start"><Avatar u={users[c.uid]} size={36} /></button><div className="min-w-0"><div className="w-fit rounded-[20px] rounded-tl-md bg-s1 px-3.5 py-2"><b className="block truncate text-sm leading-tight font-bold">{users[c.uid]?.name}</b><p className="leading-snug wrap-anywhere whitespace-pre-wrap">{c.text}</p></div><p className="mt-0.5 ml-3 flex gap-4 text-[13px] text-mute">{age(c.at, Date.now() + skew)}{(c.uid === me || post?.uid === me || boss) && <button className="font-semibold" onClick={() => say({ t: 'uncomment', id: c.id })}>{t('delComment')}</button>}</p></div></li>)}</ul>
+        <ul className="mt-3 space-y-2.5 px-1">{roots?.map(c => { const sub = list!.filter(x => x.parent === c.id); return <li key={c.id}><CommentRow c={c} mayDelete={may(c)} onReply={answer} />{sub.length > 0 && <ul className="mt-2 ml-4.5 space-y-2 border-l-2 border-line pl-4">{sub.map(x => <li key={x.id}><CommentRow c={x} mayDelete={may(x)} onReply={answer} /></li>)}</ul>}</li>; })}</ul>
         <div ref={end} className="h-1" /></div></div>
-      <form onSubmit={send} className="bottom bg-s1 px-3 pt-2.5 [--pb:10px]"><div className="mx-auto flex max-w-2xl items-center gap-2.5"><input id="cm" value={text} onChange={e => setText(e.target.value)} maxLength={500} autoComplete="off" aria-label={t('writeComment')} placeholder={t('writeComment')} className="h-12 min-w-0 flex-1 rounded-full bg-s2 px-4.5 outline-none" /><button aria-label={t('send')} disabled={!text.trim()} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="btn main size-12 min-h-0 shrink-0 rounded-full! p-0"><SendHorizontal size={21} /></button></div></form>
+      {shut ? <p className="bottom bg-s1 px-4 pt-3 text-center text-mute [--pb:14px]">{t('postsClosed')}</p> : <form onSubmit={send} className="bottom bg-s1 px-3 pt-2.5 [--pb:10px]"><div className="mx-auto max-w-2xl">
+        {to && <p className="mb-2 flex items-center gap-2 pl-4.5 text-sm text-mute"><Reply size={16} className="shrink-0 text-acc" /><span className="min-w-0 flex-1 truncate">{t('replyTo', users[to.uid]?.name ?? '')}</span><button type="button" aria-label={t('cancel')} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} onClick={() => setTo(null)} className="grid size-9 place-items-center"><X size={18} /></button></p>}
+        <div className="flex items-center gap-2.5"><input id="cm" ref={box} value={text} onChange={e => setText(e.target.value)} maxLength={500} autoComplete="off" aria-label={t('writeComment')} placeholder={t(to ? 'reply' : 'writeComment')} className="h-12 min-w-0 flex-1 rounded-full bg-s2 px-4.5 outline-none" /><button aria-label={t('send')} disabled={!text.trim()} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="btn main size-12 min-h-0 shrink-0 rounded-full! p-0"><SendHorizontal size={21} /></button></div></div></form>}
     </div>
   );
 }
 
 /** Writing a post: words, a picture, a win you had, or a challenge. */
 export function Compose({ kind: first, game: g0, match: m0, solo }: { kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } }) {
-  const s = useStore(x => x), me = s.users[s.me], [kind, setKind] = useState(first), [text, setText] = useState(''), [pub, setPub] = useState<'all' | 'friends'>('all'), [img, setImg] = useState<{ blob: Blob; url: string; w: number; h: number } | null>(null), [busy, setBusy] = useState(false);
+  const s = useStore(x => x), me = s.users[s.me], shut = s.off.posts, [kind, setKind] = useState(first), [text, setText] = useState(''), [pub, setPub] = useState<'all' | 'friends'>('all'), [img, setImg] = useState<{ blob: Blob; url: string; w: number; h: number } | null>(null), [busy, setBusy] = useState(false);
   const wins = s.matches.filter(m => m.rows.slice(0, m.winners).some(r => r.uid === s.me)).slice(0, 12), [match, setMatch] = useState(m0 ?? wins[0]?.id), [game, setGame] = useState<PlayId>(g0 ?? 'callbridge'), one = wins.find(m => m.id === match);
   useEffect(() => () => { if (img) URL.revokeObjectURL(img.url); }, [img]);
   const addPic = (f: File) => shrink(f).then(x => setImg({ ...x, url: URL.createObjectURL(x.blob) })).catch(e => { console.error(e); toast(t('picBad'), { bad: true }); });
@@ -103,7 +117,8 @@ export function Compose({ kind: first, game: g0, match: m0, solo }: { kind: Post
   const tool = (on: boolean) => cx('tapp flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl px-2 text-[15px] leading-tight font-semibold', on ? 'bg-acc text-on' : 'bg-s1');
   const sample: Post | null = kind === 'win' && (solo || one) ? { id: 0, uid: s.me, at: 0, text: '', pub: true, image: null, kind, game: solo ? 'solitaire' : one!.game, win: solo ?? { rows: one!.rows, winners: one!.winners }, likes: {}, mine: null, comments: 0 } : null;
   return (
-    <PageView title={t('newPost')} right={<Btn className="mr-1 min-h-10 px-5" disabled={!ready || busy} onClick={send}>{t(busy ? 'posting' : 'publish')}</Btn>}>
+    <PageView title={t('newPost')} right={<Btn className="mr-1 min-h-10 px-5" disabled={!ready || busy || shut} onClick={send}>{t(busy ? 'posting' : 'publish')}</Btn>}>
+      {shut && <p role="status" className="box mb-4 p-4 text-center font-medium">{t('postsClosed')}</p>}
       <div className="flex items-center gap-3"><Avatar u={me} size={52} /><div className="min-w-0 flex-1"><b className="mb-1 block truncate leading-tight font-bold">{me?.name}</b><div className="max-w-52 [&_button]:min-h-8 [&_button]:text-sm"><Pick value={pub} label={t('pubAll')} options={[['all', t('fAll')], ['friends', t('fFriends')]]} onChange={setPub} /></div></div></div>
       <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} aria-label={t('write', '')} placeholder={t('write', me?.name.split(' ')[0] ?? '')} className="noscroll mt-4 field-sizing-content min-h-28 w-full resize-none bg-transparent text-xl leading-snug outline-none placeholder:text-mute" />
       {img && <div className="r relative mt-2 overflow-hidden"><img src={img.url} alt="" className="block max-h-96 w-full object-cover" /><Icon label={t('removePic')} onClick={() => setImg(null)} className="absolute top-2 right-2 bg-black/60 text-white"><X size={21} /></Icon></div>}

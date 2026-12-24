@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Ban, BatteryCharging, BellRing, BookOpen, Check, Gamepad2, GraduationCap, Heart, Info, Languages, LogOut, MessageCircle, Mic, Music2, Phone, RefreshCw, ShieldCheck, Shuffle, Smartphone, Spade, Trash2, UserRoundCheck, Vibrate, Volume2, ZoomIn, type LucideIcon } from 'lucide-react';
+import { Ban, BatteryCharging, BellRing, BookOpen, Check, ChevronRight, Gamepad2, GraduationCap, Heart, Info, Languages, LogOut, MessageCircle, Mic, Music2, Phone, RefreshCw, Share2, ShieldCheck, Shuffle, Smartphone, Spade, Trash2, UserRoundCheck, Vibrate, Video, Volume2, ZoomIn, type LucideIcon } from 'lucide-react';
 import type { Lang } from './i18n';
 import { num, t } from './i18n';
 import { ApiError, findServer, get, go, setAccount, setIdeas, setPrefs, signOut, toast, useStore, type Back, type TableArt, type Theme } from './store';
-import { appVersion, askBattery, batteryOk, buzz, isApp } from './native';
+import { askBattery, batteryOk, buzz, isApp } from './native';
 import { sfx, type Track } from './sound';
 import { Avatar, Btn, PageView, Pick, Sheet, Switch, backSrc, cx, tableSrc } from './ui';
 import { Rules } from './rules';
 import { PLAYS, gameName } from './Games';
 import { RelButton } from './Friends';
 import { UpdateCard, newer } from './Update';
+import { shareApp } from './Share';
 
 const THEMES: [Theme, string, string, string][] = [['plaxo', '#100c16', '#292134', '#f5336b'], ['midnight', '#0d0e15', '#222535', '#6c55ff'], ['emerald', '#07130e', '#173026', '#1fc07c'], ['ruby', '#14090d', '#331b25', '#f13f5e'], ['ocean', '#06101b', '#162d45', '#2b97ff'], ['gold', '#0b0a08', '#26221a', '#e6b548'], ['light', '#f2f3f9', '#ffffff', '#5a46f0']];
 const Dot = ({ i: I, c }: { i: LucideIcon; c: string }) => <span className="grid size-9 shrink-0 place-items-center rounded-[10px] text-white" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${c} 80%, #fff), ${c} 70%)` }}><I size={19} strokeWidth={2.2} /></span>;
@@ -22,13 +23,14 @@ const tick = <span className="absolute top-1.5 right-1.5 grid size-6 place-items
 
 /** Settings for the whole app. The card games have their own page. */
 export function Settings() {
-  const { prefs: p, account: a, token, users, me, latest, rels } = useStore(s => s), admin = users[me]?.admin, blocked = Object.keys(rels).filter(u => rels[u] === 'blocked'), [sheet, setSheet] = useState<'blocked' | 'delete' | null>(null), [ok, setOk] = useState(batteryOk);
+  const { prefs: p, account: a, token, users, me, latest, rels, off } = useStore(s => s), admin = users[me]?.admin, blocked = Object.keys(rels).filter(u => rels[u] === 'blocked'), [sheet, setSheet] = useState<'blocked' | 'delete' | null>(null), [ok, setOk] = useState(batteryOk);
   useEffect(() => { const f = () => setOk(batteryOk()); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   return (
     <PageView title={t('appSettings')}>
       <div className="space-y-7">
         <UpdateCard always />
         {admin && <button onClick={() => { sfx('tap'); go({ k: 'admin' }); }} className="tapp r flex w-full items-center gap-3.5 p-4 text-left text-white" style={{ background: 'linear-gradient(120deg, #2a1c3b, #6b2bd9)' }}><ShieldCheck size={26} className="shrink-0" /><span className="min-w-0 flex-1"><b className="block leading-tight font-bold">{t('ownerT')}</b><span className="text-sm text-white/75">{t('ownerNote')}</span></span></button>}
+        <Group title={t('friends')}><Line icon={<Dot i={Share2} c="#f0335f" />} label={t('shareApp')} note={t('shareAppNote')} onClick={() => void shareApp()} right={<ChevronRight size={20} className="shrink-0 text-mute" />} /></Group>
         <Group title={t('gamesHere')}><Line icon={<Dot i={Spade} c="#1ea97c" />} label={t('cards')} note={t('cardSettings')} onClick={() => go({ k: 'cardSettings' })} /></Group>
         <section><h2 className="title mb-2.5 text-lg">{t('theme')}</h2><div className="grid grid-cols-3 gap-2.5">{THEMES.map(([id, bg, s2, acc]) => <button key={id} aria-pressed={p.theme === id} onClick={() => { sfx('open', 0.6); setPrefs({ theme: id }); }} className={tile(p.theme === id)} style={{ background: bg }}><span className="block h-20 p-2.5"><span className="block h-7 rounded-lg" style={{ background: `linear-gradient(120deg, ${acc}, color-mix(in srgb, ${acc} 30%, ${bg}))` }} /><span className="mt-1.5 flex gap-1.5"><span className="h-4 flex-1 rounded-md" style={{ background: s2 }} /><span className="h-4 flex-1 rounded-md" style={{ background: s2 }} /></span><span className="mt-1.5 block h-2 w-1/2 rounded-full" style={{ background: acc }} /></span>{p.theme === id && tick}<span className="block truncate bg-s1 px-2.5 py-2 text-sm font-semibold">{t(`t_${id}`)}</span></button>)}</div></section>
         <section><div className="mb-2.5 flex items-center gap-2.5"><Languages size={20} className="text-mute" /><h2 className="title text-lg">{t('language')}</h2></div><Pick<Lang> label={t('language')} value={p.lang} options={[['bn', 'বাংলা'], ['en', 'English']]} onChange={lang => setPrefs({ lang })} /></section>
@@ -41,10 +43,11 @@ export function Settings() {
           {isApp && <Switch icon={<Dot i={BellRing} c="#e0409a" />} on={p.bg} onChange={x => setPrefs({ bg: x })} label={t('nBg')} note={t('nBgNote')} />}
           {isApp && p.bg && !ok && <Line icon={<Dot i={BatteryCharging} c="#e0a21e" />} label={t('battery')} note={t('batteryNote')} onClick={askBattery} />}
         </Group>
+        <section><Group title={t('reachMe')}><Switch icon={<Dot i={Video} c="#8f5bff" />} on={a.video} onChange={x => setAccount({ video: x })} label={t('myVideo')} note={off.video || off.voice ? t('closedNow') : undefined} /><Switch icon={<Dot i={Phone} c="#1ea97c" />} on={a.voice} onChange={x => setAccount({ voice: x })} label={t('myVoice')} note={off.voice ? t('closedNow') : undefined} /><Switch icon={<Dot i={MessageCircle} c="#4c8dff" />} on={a.chat} onChange={x => setAccount({ chat: x })} label={t('myChat')} note={off.chat ? t('closedNow') : undefined} /></Group><p className="mt-2 px-1 text-sm text-mute">{t('myOffNote')}</p></section>
         <Group title={t('privacy')}><Switch icon={<Dot i={UserRoundCheck} c="#1ea97c" />} on={a.showOnline} onChange={x => setAccount({ showOnline: x })} label={t('showOnline')} /><Line icon={<Dot i={Ban} c="#6a7180" />} label={t('blockedL')} onClick={() => setSheet('blocked')} right={<span className="text-mute">{num(blocked.length)}</span>} /></Group></>}
         <Group title={t('about')}>
-          <Line icon={<img src="/icon-192.png" alt="" className="size-9 rounded-[10px]" />} label="Plaxo" note={t('credits')} right={<span className="text-mute">{num(appVersion())}</span>} />
-          {isApp && !newer(latest) && <Line icon={<Dot i={RefreshCw} c="#4c8dff" />} label={t('update')} onClick={async () => { await findServer(); if (!newer(get().latest)) toast(t('upToDate')); }} />}
+          <Line icon={<img src="/icon-192.png" alt="" className="size-9 rounded-[10px]" />} label="Plaxo" note={t('credits')} right={<span className="text-mute">{num(__VERSION__)}</span>} />
+          {!newer(latest) && <Line icon={<Dot i={RefreshCw} c="#4c8dff" />} label={t('update')} onClick={async () => { await findServer(); if (!newer(get().latest)) toast(t('upToDate')); }} />}
         </Group>
         {token && <Group title={t('account')}><Line icon={<Dot i={LogOut} c="#6a7180" />} label={t('logout')} onClick={() => signOut()} /><Line icon={<Dot i={Trash2} c="#e0425b" />} label={t('delAcc')} danger onClick={() => setSheet('delete')} /></Group>}
         <p className="pt-1 text-center text-sm text-mute">Made by Tawhid Ahmed</p>

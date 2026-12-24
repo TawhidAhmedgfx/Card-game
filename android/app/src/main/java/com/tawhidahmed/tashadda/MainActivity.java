@@ -44,7 +44,6 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -99,8 +98,9 @@ public class MainActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         take(getIntent());
-        web.loadUrl("https://" + HOST + "/index.html");
+        page();
     }
+    private void page() { Web.start(this); web.loadUrl("https://" + HOST + "/index.html"); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); web.evaluateJavascript("window.onShellOpen && onShellOpen()", null); }
     /** Remembers where a tapped notification leads, until the page asks for it. */
     private void take(Intent i) {
@@ -117,8 +117,8 @@ public class MainActivity extends Activity {
             Uri u = r.getUrl();
             if (!HOST.equals(u.getHost()) || u.getPort() != -1) return null;
             String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
-            try { return new WebResourceResponse(mime(path), path.matches(".*\\.(html|js|css|webmanifest)") ? "utf-8" : null, getAssets().open("www" + path)); }
-            catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0])); }
+            try { return new WebResourceResponse(mime(path), path.matches(".*\\.(html|js|css|webmanifest)") ? "utf-8" : null, Web.open(MainActivity.this, path)); }
+            catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0])); }
         }
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             if (HOST.equals(r.getUrl().getHost()) && r.getUrl().getPort() == -1) return false;
@@ -197,7 +197,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void rotate() {
             runOnUiThread(() -> setRequestedOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT));
         }
-        @JavascriptInterface public void update(String url, String version) { runOnUiThread(() -> Updater.run(MainActivity.this, url)); }
+        @JavascriptInterface public void refresh(String server) { runOnUiThread(() -> Web.refresh(MainActivity.this, server)); }
+        @JavascriptInterface public void restart() { runOnUiThread(MainActivity.this::page); }
+        @JavascriptInterface public void ready() { Web.ready(MainActivity.this); }
+        /** The phone's own share window, with every app that can send a text. */
+        @JavascriptInterface public void share(String text) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))); }
         @JavascriptInterface public void minimize() { runOnUiThread(() -> moveTaskToBack(true)); }
         @JavascriptInterface public void speak(String text, String lang) { runOnUiThread(() -> say(text, lang)); }
         @JavascriptInterface public void buzz(int ms) {

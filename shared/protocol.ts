@@ -1,7 +1,12 @@
 import type { Card } from './cards';
 import type { GameAction, GameId, GameView, Opts, Said, Table } from './table';
 
-export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | null; admin: boolean; joined: number }
+/** Ways to reach each other. Everybody may close them for themselves, the owner of the app for all. */
+export type Way = 'video' | 'voice' | 'chat';
+/** What the owner has closed for everybody, for now. */
+export type Off = Record<Way | 'posts' | 'games', boolean>;
+export const ALL_ON: Off = { video: false, voice: false, chat: false, posts: false, games: false };
+export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | null; admin: boolean; joined: number; no: Way[] }
 /** friend = both agreed, in = they asked you, out = you asked them, blocked = you blocked them */
 export type Rel = 'friend' | 'in' | 'out' | 'blocked';
 /** text holds: a message; image "file|width|height"; voice "file|seconds"; info = something that happened in a group, as JSON */
@@ -19,18 +24,20 @@ export interface Post {
   kind: 'text' | 'win' | 'challenge'; game: PlayId | null; win: { rows: Match['rows']; winners: number } | { moves: number; secs: number } | null;
   likes: Record<string, number>; mine: string | null; comments: number;
 }
-export interface Comment { id: number; post: number; uid: string; text: string; at: number }
-export interface Note { id: number; kind: 'like' | 'comment' | 'request' | 'friend' | 'take' | 'invite' | 'group' | 'news'; from: string | null; ref: string; text: string; at: number; seen: boolean }
+/** parent = the comment this one answers (0 = none), whom = the person it answers */
+export interface Comment { id: number; post: number; uid: string; text: string; at: number; parent: number; whom: string; likes: number; mine: boolean }
+export interface Note { id: number; kind: 'like' | 'comment' | 'reply' | 'clike' | 'request' | 'friend' | 'take' | 'invite' | 'group' | 'news'; from: string | null; ref: string; text: string; at: number; seen: boolean }
 export const LIKES = ['❤️', '👏', '😂', '😮', '😢', '🔥'];
 
-export interface RoomInfo { code: string; game: GameId; status: 'lobby' | 'playing'; host: string; uids: (string | null)[]; max: number; watchers: number; round: number; rounds: number; canWatch: boolean; open: boolean }
-export interface RoomView extends Omit<Table, 'state'> { view: GameView | null; mySeat: number; hands: Card[][] | null } // mySeat -1 = watching
+/** code = the real one only for those who sit there and for the owner of the app. For others it repeats the id, which only lets you watch. */
+export interface RoomInfo { id: string; code: string; game: GameId; status: 'lobby' | 'playing'; host: string; uids: (string | null)[]; max: number; watchers: number; round: number; rounds: number; canWatch: boolean; open: boolean }
+export interface RoomView extends Omit<Table, 'state' | 'out'> { view: GameView | null; mySeat: number; hands: Card[][] | null } // mySeat -1 = watching
 export interface VoiceMember { sid: string; uid: string; mic: boolean; cam: boolean }
 export interface Call { id: string; from: string; to: string; video: boolean; live: boolean; at: number }
 /** Choices the server needs to know about. Everything else stays on the phone. */
-export interface Account { lang: 'bn' | 'en'; msgs: boolean; calls: boolean; games: boolean; social: boolean; showOnline: boolean }
-export const ACCOUNT: Account = { lang: 'bn', msgs: true, calls: true, games: true, social: true, showOnline: true };
-export interface AdminInfo { open: boolean; code: string; people: number; online: number; posts: number; size: number; banned: User[]; reports: { post: Post; n: number }[]; rooms: RoomInfo[] }
+export interface Account { lang: 'bn' | 'en'; msgs: boolean; calls: boolean; games: boolean; social: boolean; showOnline: boolean; video: boolean; voice: boolean; chat: boolean }
+export const ACCOUNT: Account = { lang: 'bn', msgs: true, calls: true, games: true, social: true, showOnline: true, video: true, voice: true, chat: true };
+export interface AdminInfo { open: boolean; code: string; people: number; online: number; posts: number; size: number; banned: User[]; reports: { post: Post; n: number }[]; rooms: RoomInfo[]; off: Off }
 
 /** Conversation id: "g:..." for a group (the very first one is "adda"), or the two member ids in a fixed order. */
 export const isGroup = (conv: string) => conv === 'adda' || conv.startsWith('g:');
@@ -48,27 +55,29 @@ export type ToServer =
   // feed
   | { t: 'feed'; scope: string; before: number } // scope: "all", "friends" or a user id
   | { t: 'post'; text: string; image: string | null; pub: boolean; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { t: 'unpost'; id: number }
-  | { t: 'like'; id: number; e: string | null } | { t: 'comments'; id: number } | { t: 'comment'; id: number; text: string } | { t: 'uncomment'; id: number } | { t: 'take'; id: number } | { t: 'report'; id: number }
+  | { t: 'like'; id: number; e: string | null } | { t: 'comments'; id: number } | { t: 'comment'; id: number; text: string; to?: number } | { t: 'likeComment'; id: number; on: boolean } | { t: 'uncomment'; id: number } | { t: 'take'; id: number } | { t: 'report'; id: number }
   // groups
   | { t: 'newGroup'; name: string; uids: string[] } | { t: 'groupName'; id: string; name: string } | { t: 'groupAdd'; id: string; uids: string[] } | { t: 'groupKick'; id: string; uid: string; ban: boolean } | { t: 'groupUnban'; id: string; uid: string } | { t: 'groupAdmin'; id: string; uid: string; on: boolean } | { t: 'groupLeave'; id: string }
   | { t: 'nick'; conv: string; uid: string; name: string }
   // tables
   | { t: 'create'; game: GameId; opts: Partial<Opts> } | { t: 'opts'; opts: Partial<Opts> }
   | { t: 'join'; code: string } | { t: 'watch'; code: string } | { t: 'leave' } | { t: 'start' } | { t: 'bot' } | { t: 'kick'; seat: number } | { t: 'resume' } | { t: 'closeTable'; code: string }
-  | { t: 'invite'; uid: string } | { t: 'act'; a: GameAction } | { t: 'tutor'; on: boolean } | { t: 'react'; e: string } | { t: 'say'; text: string }
+  | { t: 'invite'; uid: string } | { t: 'share'; convs: string[] } | { t: 'askPlay'; seat: number } | { t: 'letPlay'; uid: string; ok: boolean; seat?: number }
+  | { t: 'act'; a: GameAction } | { t: 'tutor'; on: boolean } | { t: 'react'; e: string } | { t: 'say'; text: string }
   | { t: 'askTalk' } | { t: 'allowTalk'; uid: string; ok: boolean }
   // calls
   | { t: 'call'; to: string; video: boolean } | { t: 'accept'; id: string } | { t: 'hangup'; id: string }
   | { t: 'voice'; ch: string | null; mic: boolean; cam: boolean } | { t: 'rtc'; to: string; data: unknown }
   // the owner of the app
-  | { t: 'admin' } | { t: 'ban'; uid: string; on: boolean } | { t: 'removeUser'; uid: string } | { t: 'signup'; open: boolean; code: string } | { t: 'news'; text: string } | { t: 'clearReport'; id: number };
+  | { t: 'admin' } | { t: 'ban'; uid: string; on: boolean } | { t: 'removeUser'; uid: string } | { t: 'signup'; open: boolean; code: string } | { t: 'news'; text: string } | { t: 'clearReport'; id: number } | { t: 'switch'; what: keyof Off; off: boolean };
 
 export type ToClient =
-  | { t: 'hello'; me: string; sid: string; now: number; users: User[]; rels: Record<string, Rel>; groups: Group[]; nicks: Nick[]; notes: Note[]; msgs: Msg[]; reads: { conv: string; uid: string; id: number }[]; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; calls: string[]; ice: unknown[]; account: Account; latest: string }
+  | { t: 'hello'; me: string; sid: string; now: number; users: User[]; rels: Record<string, Rel>; groups: Group[]; nicks: Nick[]; notes: Note[]; msgs: Msg[]; reads: { conv: string; uid: string; id: number }[]; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; calls: string[]; ice: unknown[]; account: Account; latest: string; off: Off }
+  | { t: 'off'; off: Off }
   | { t: 'user'; user: User } | { t: 'gone'; uid: string } | { t: 'rel'; user: User; rel: Rel | null }
   | { t: 'found'; q: string; from: number; users: User[]; end: boolean } | { t: 'who'; uid: string; stats: Stat[]; friends: number; matches: Match[] } | { t: 'board'; week: boolean; rows: Row[]; users: User[] }
   | { t: 'feed'; scope: string; before: number; posts: Post[]; users: User[]; end: boolean } | { t: 'post'; post: Post; user: User } | { t: 'postStat'; id: number; likes: Record<string, number>; comments: number; mine?: string | null } | { t: 'postGone'; id: number }
-  | { t: 'comments'; id: number; post: Post | null; list: Comment[]; users: User[] } | { t: 'comment'; comment: Comment; user: User } | { t: 'commentGone'; post: number; id: number }
+  | { t: 'comments'; id: number; post: Post | null; list: Comment[]; users: User[] } | { t: 'comment'; comment: Comment; user: User } | { t: 'commentStat'; post: number; id: number; likes: number; mine?: boolean } | { t: 'commentGone'; post: number; id: number }
   | { t: 'note'; note: Note; user: User | null }
   | { t: 'group'; group: Group; users: User[]; mine?: boolean } | { t: 'groupGone'; id: string } | { t: 'nick'; nick: Nick }
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }

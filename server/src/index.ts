@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { bn, secureRng, type Lang2 } from '../../shared/cards';
-import { GAMES, applyAction, botSeat, cleanOpts, isDeal, newTable, openHands, runDue, schedule, startGame, viewFor, type GameId, type Opts, type Said, type Table } from '../../shared/table';
-import { ACCOUNT, REACTIONS, dmId, isGroup, type Account, type Call, type Channel, type Match, type Msg, type RoomInfo, type RoomView, type Stat, type ToClient, type ToPhone, type ToServer, type User, type VoiceMember } from '../../shared/protocol';
+import { GAMES, actor, applyAction, botSeat, cleanOpts, comeBack, isDeal, newTable, openHands, runDue, schedule, startGame, viewFor, type GameId, type Opts, type Said, type Table } from '../../shared/table';
+import { ACCOUNT, ALL_ON, REACTIONS, dmId, isGroup, type Account, type Call, type Channel, type Match, type Msg, type Note, type Off, type RoomInfo, type RoomView, type Stat, type ToClient, type ToPhone, type ToServer, type User, type VoiceMember, type Way } from '../../shared/protocol';
 import app from '../../app.json';
 import { Social, TABLES } from './social';
 
@@ -41,6 +41,8 @@ function forV1(m: ToClient): ToClient | null {
     default: return m;
   }
 }
+/** Version 2.0 does not know answers to comments and likes on them. */
+const noteV2 = (n: Note): Note => (n.kind === 'reply' ? { ...n, kind: 'comment' } : n.kind === 'clike' ? { ...n, kind: 'like', text: '❤️' } : n);
 const older = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
 const MAX_MSG = 1000, RING_MS = 45_000, STALE_MS = 80_000, STALE_BG_MS = 40 * 60_000, IDLE_ROOM_MS = 15 * 60_000;
 export const id = (n: number) => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => a[b % 32]).join(''); };
@@ -54,7 +56,8 @@ export const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u00
 export const cleanCode = (s: unknown) => clean(s, 40).toLowerCase();
 const account = (raw: unknown): Account => {
   let o: any = {}; try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { /* defaults */ }
-  return { lang: o?.lang === 'en' ? 'en' : 'bn', msgs: o?.msgs !== false, calls: o?.calls !== false, games: o?.games !== false, social: o?.social !== false, showOnline: o?.showOnline !== false };
+  const { lang: _, ...rest } = ACCOUNT;
+  return { lang: o?.lang === 'en' ? 'en' : 'bn', ...Object.fromEntries(Object.keys(rest).map(k => [k, o?.[k] !== false])) } as Account;
 };
 
 /** One object holds everything: people, chats, tables, calls. social.ts holds the feed, friends and groups. */
@@ -66,6 +69,10 @@ export class Hub extends DurableObject<Env> {
   ice: { list: unknown[]; until: number } = { list: [], until: 0 };
   code: string | null = null;
   openSignup = true;
+  /** What the owner has closed for everybody. */
+  off: Off = { ...ALL_ON };
+  /** Notices for a phone that asks by itself, because Android closed its connection. */
+  private basket: { uid: string; list: ToPhone[] } | null = null;
   /** The newest app. The two settings in Env exist for the emulator test. */
   get latest() { return this.env.LATEST ?? app.version; }
   social = new Social(this);
@@ -87,12 +94,14 @@ export class Hub extends DurableObject<Env> {
     const cols = this.sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map(c => c.name);
     if (!cols.includes('banned')) this.sql.exec('ALTER TABLE users ADD COLUMN banned INT DEFAULT 0');
     if (!cols.includes('told')) this.sql.exec("ALTER TABLE users ADD COLUMN told TEXT DEFAULT ''");
+    if (!this.sql.exec<{ name: string }>('PRAGMA table_info(comments)').toArray().some(c => c.name === 'parent')) this.sql.exec("ALTER TABLE comments ADD COLUMN parent INT DEFAULT 0; ALTER TABLE comments ADD COLUMN whom TEXT DEFAULT ''");
     let v2 = false;
     for (const r of this.sql.exec<{ k: string; v: string }>('SELECT k, v FROM live')) {
       if (r.k === 'code') this.code = JSON.parse(r.v);
       else if (r.k === 'closed') this.openSignup = false;
       else if (r.k === 'v2') v2 = true;
-      else if (r.k.startsWith('r:')) this.rooms.set(r.k.slice(2), JSON.parse(r.v));
+      else if (r.k === 'off') this.off = { ...ALL_ON, ...JSON.parse(r.v) };
+      else if (r.k.startsWith('r:')) { const t = JSON.parse(r.v) as Room; t.id ||= id(8); t.wants ??= []; t.out ??= []; this.rooms.set(t.code, t); } // a match may have begun before an update
       else this.calls.set(r.k.slice(2), JSON.parse(r.v));
     }
     this.code ??= env.GROUP_CODE ? cleanCode(env.GROUP_CODE) : null;
@@ -154,6 +163,7 @@ export class Hub extends DurableObject<Env> {
       if (!g?.members.some(m => m.uid === uid && m.admin)) return no('failed', 403); if (d.byteLength > 400_000 || this.social.sniff(new Uint8Array(d)) !== 'image/jpeg') return no('bad_picture');
       this.sql.exec('INSERT OR REPLACE INTO avatars VALUES(?,?)', gid, d); this.sql.exec('UPDATE groups SET photo=? WHERE id=?', Date.now(), gid); this.social.showGroup(gid); await this.social.info(gid, uid, { k: 'photo' }); return json({ ok: true });
     }
+    if (p === '/api/missed') { const b = await req.json<any>().catch(() => ({})); return json({ notices: this.ask(uid, String(b.v ?? '').slice(0, 12)) }); }
     if (p === '/api/logout') { this.sql.exec('DELETE FROM sessions WHERE hash=?', await sha(token)); return json({ ok: true }); }
     if (p === '/api/delete') { await this.removeUser(uid); return json({ ok: true }); }
     return no('not_found', 404);
@@ -212,8 +222,15 @@ export class Hub extends DurableObject<Env> {
   conns(): [WebSocket, Conn][] { return this.ctx.getWebSockets().filter(w => w.readyState === WebSocket.OPEN).map(w => [w, w.deserializeAttachment() as Conn]); }
   save(ws: WebSocket, c: Conn) { ws.serializeAttachment(c); }
   send(ws: WebSocket, m: ToClient | ToPhone) {
-    const c = ws.deserializeAttachment() as Conn | null, x = c?.uid && !c.bg && !c.v ? forV1(m as ToClient) : m;
+    const c = ws.deserializeAttachment() as Conn | null, old = !!c?.uid && !c.bg && older(c.v || '1.0.0', '2.1.0'), y = old ? this.forV2(m as ToClient, c!.uid!) : m, x = old && !c!.v ? forV1(y as ToClient) : y;
     if (x) try { ws.send(JSON.stringify(x)); } catch { /* closing */ }
+  }
+  /** Phones with version 2.0 name a table's voice chat after its code. */
+  private forV2(m: ToClient, uid: string): ToClient {
+    if (m.t === 'note') return { ...m, note: noteV2(m.note) };
+    if (m.t === 'hello') return { ...m, notes: m.notes.map(noteV2) };
+    if (m.t !== 'voice' || !m.ch.startsWith('room:')) return m;
+    const r = this.table(m.ch.slice(5)); return r ? { ...m, ch: `room:${this.codeFor(r, uid)}` } : m;
   }
   to(uid: string, m: ToClient) { for (const [ws, c] of this.conns()) if (c.uid === uid && !c.bg) this.send(ws, m); }
   all(m: ToClient) { for (const [ws, c] of this.conns()) if (c.uid && !c.bg) this.send(ws, m); }
@@ -224,8 +241,8 @@ export class Hub extends DurableObject<Env> {
   here(uid: string) { return this.conns().some(([, c]) => c.uid === uid && !c.bg); }
 
   user(r: any): User {
-    const room = this.roomOf(r.id), show = account(r.account).showOnline;
-    return { id: r.id, name: r.name, bio: r.bio, color: r.color, avatar: r.avatar, joined: r.joined, admin: !!r.admin, online: show && this.online(r.id), lastSeen: show ? r.last : 0, playing: show && room?.status === 'playing' ? room.game : null };
+    const room = this.roomOf(r.id), a = account(r.account), show = a.showOnline;
+    return { id: r.id, name: r.name, bio: r.bio, color: r.color, avatar: r.avatar, joined: r.joined, admin: !!r.admin, online: show && this.online(r.id), lastSeen: show ? r.last : 0, playing: show && room?.status === 'playing' ? room.game : null, no: (['video', 'voice', 'chat'] as Way[]).filter(w => !a[w]) };
   }
   getUser(uid: string) { const r = this.sql.exec('SELECT * FROM users WHERE id=?', String(uid)).toArray()[0]; return r ? this.user(r) : null; }
   accountOf(uid: string) { return account(this.sql.exec<{ account: string }>('SELECT account FROM users WHERE id=?', uid).toArray()[0]?.account); }
@@ -271,14 +288,16 @@ export class Hub extends DurableObject<Env> {
     this.send(ws, {
       t: 'hello', me: uid, sid, now: Date.now(), users: [...users.values()], rels, groups: so.groups(uid), nicks: so.nicks(convs), notes: so.notes(uid), msgs: convs.flatMap(c => this.history(c, Number.MAX_SAFE_INTEGER)),
       reads: convs.flatMap(c => this.sql.exec<any>('SELECT conv, uid, id FROM reads WHERE conv=?', c).toArray()), stats: this.stats(uid), matches: this.matches(uid, 80), rooms, calls: [...this.calls.values()].filter(x => x.from === uid || x.to === uid).map(x => x.id),
-      ice: await this.iceServers(), account: this.accountOf(uid), latest: this.latest,
+      ice: await this.iceServers(), account: this.accountOf(uid), latest: this.latest, off: this.off,
     });
-    const room = this.roomOf(uid) ?? this.watching(uid);
+    this.returned(uid); const room = this.roomOf(uid) ?? this.watching(uid);
     if (room) { delete room.emptySince; this.send(ws, { t: 'room', room: this.roomView(room, uid), now: Date.now(), users: so.users(this.inside(room)) }); }
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
     if (call) this.send(ws, { t: 'call', call, user: this.getUser(call.from)! });
     this.touch(uid);
   }
+  /** Somebody looks at the app again: their cards are theirs from this moment on. */
+  returned(uid: string) { const r = this.roomOf(uid); if (r && this.online(uid) && comeBack(r, uid, Date.now())) this.changed(r, false); }
   history(conv: string, before: number): Msg[] {
     return this.sql.exec<any>('SELECT id, conv, sender AS "from", text, kind, at FROM msgs WHERE conv=? AND id<? ORDER BY id DESC LIMIT 40', conv, before).toArray().reverse();
   }
@@ -306,11 +325,14 @@ export class Hub extends DurableObject<Env> {
     switch (m.t) {
       case 'active':
         if (c.active !== !!m.on) { this.save(ws, { ...c, active: !!m.on }); this.touch(uid); }
+        this.returned(uid);
         return;
       case 'msg': {
         const kind = m.kind === 'image' || m.kind === 'voice' ? m.kind : 'text', text = kind === 'text' ? String(m.text ?? '').trim().slice(0, MAX_MSG) : this.social.ownFile(uid, m.text, kind);
         if (!text) return;
+        if (this.off.chat) return err('off_chat');
         if (!this.canSend(uid, m.conv)) return err('no_send');
+        if (!isGroup(m.conv)) { const other = this.getUser(m.conv.split(':').find(x => x !== uid)!)!; if (other.no.includes('chat')) return err('no_chat', other.name); }
         return this.post(m.conv, uid, text, kind, String(m.cid).slice(0, 40));
       }
       case 'unsend': {
@@ -338,10 +360,10 @@ export class Hub extends DurableObject<Env> {
         if (room) { room.seats[seat].name = name; this.changed(room, false); }
         return this.pushUser(uid);
       }
-      case 'account': this.sql.exec('UPDATE users SET account=? WHERE id=?', JSON.stringify(account(m.account)), uid); return this.pushUser(uid);
+      case 'account': this.sql.exec('UPDATE users SET account=? WHERE id=?', JSON.stringify(account({ ...this.accountOf(uid), ...m.account })), uid); return this.pushUser(uid); // an older app does not send every choice
 
       // ----- tables -----
-      case 'create': return this.open(uid, m.game, m.opts);
+      case 'create': if (this.off.games) return err('off_games'); return this.open(uid, m.game, m.opts);
       case 'opts': {
         if (room?.host !== uid) return;
         const o = cleanOpts(room.game, { ...room.opts, ...m.opts });
@@ -352,10 +374,11 @@ export class Hub extends DurableObject<Env> {
       }
       case 'join': return this.join(uid, String(m.code), err);
       case 'watch': {
-        const t = this.rooms.get(String(m.code));
+        const t = this.table(String(m.code));
         if (!t) return err('no_table');
         if (t === room) return this.showRoom(t);
         if (!t.opts.watch) return err('no_watch');
+        if (t.out.includes(uid)) return err('shut_out');
         this.leaveRoom(uid);
         if (!t.watchers.includes(uid)) t.watchers.push(uid);
         return this.changed(t);
@@ -365,13 +388,13 @@ export class Hub extends DurableObject<Env> {
       case 'kick': { // the host of the table, or the owner of the app who sits or watches there
         const s = at?.seats[m.seat], boss = !!at && (at.host === uid || this.isAdmin(uid));
         if (!at || !s || !boss || s.uid === uid || (at.status !== 'lobby' && !s.uid)) return;
-        if (s.uid) { this.leaveRoom(s.uid); this.to(s.uid, { t: 'err', code: 'kicked' }); } else { at.seats.splice(m.seat, 1); this.changed(at); }
+        if (s.uid) { at.out.push(s.uid); this.leaveRoom(s.uid); this.to(s.uid, { t: 'err', code: 'kicked' }); } else { at.seats.splice(m.seat, 1); for (const w of at.wants) w.seat = -1; this.changed(at); }
         return;
       }
       case 'resume': if (room?.hold) { room.hold = null; schedule(room, now); this.changed(room); } return; // let the bot play on
-      case 'closeTable': { const t = this.rooms.get(String(m.code)); if (t && (this.isAdmin(uid) || t.host === uid)) { for (const u of this.inside(t)) if (u !== uid) this.to(u, { t: 'err', code: 'closed' }); this.closeRoom(t); } return; }
+      case 'closeTable': { const t = this.table(String(m.code)); if (t && (this.isAdmin(uid) || t.host === uid)) { for (const u of this.inside(t)) if (u !== uid) this.to(u, { t: 'err', code: 'closed' }); this.closeRoom(t); } return; }
       case 'start':
-        if (room?.host !== uid || room.status !== 'lobby') return;
+        if (room?.host !== uid || room.status !== 'lobby') return; if (this.off.games) return err('off_games');
         startGame(room, secureRng, now); this.changed(room);
         for (const s of room.seats) if (s.uid) this.pushUser(s.uid);
         return;
@@ -383,7 +406,7 @@ export class Hub extends DurableObject<Env> {
       case 'react': if (at && REACTIONS.includes(m.e)) this.inRoom(at, { t: 'react', seat, uid, e: m.e }); return;
       case 'say': {
         const text = clean(m.text, 200);
-        if (!at || !text) return;
+        if (!at || !text) return; if (this.off.chat) return err('off_chat');
         const said: Said = { id: now * 100 + Math.floor(Math.random() * 100), uid, text, at: now };
         at.said = [...at.said, said].slice(-40); this.keep(`r:${at.code}`, at);
         return this.inRoom(at, { t: 'said', said });
@@ -395,8 +418,29 @@ export class Hub extends DurableObject<Env> {
         if (m.ok) room.talk.push(m.uid); else this.mute(m.uid, room);
         return this.changed(room, false);
       }
+      case 'askPlay': { // somebody who watches would like to play, in the place of the person they name
+        if (!at || room) return;
+        const i = at.seats[m.seat] ? m.seat : -1; if (i >= 0 && at.seats[i].uid === at.host) return err('host_seat');
+        at.wants = [...at.wants.filter(w => w.uid !== uid), { uid, seat: i }].slice(-20);
+        if (!this.online(at.host)) { const n = i >= 0 && at.seats[i].uid ? at.seats[i].name : ''; this.notify(at.host, 'games', `want:${at.id}`, 'table', this.getUser(uid)!.name, { bn: n ? `${n}-এর জায়গায় খেলতে চায়` : 'তোমার টেবিলে খেলতে চায়', en: n ? `Would like to play instead of ${n}` : 'Would like to play at your table' }); }
+        return this.changed(at, false);
+      }
+      case 'letPlay': {
+        const w = at?.wants.find(x => x.uid === m.uid); if (!at || !w || (at.host !== uid && !this.isAdmin(uid))) return;
+        if (!m.ok) { at.wants = at.wants.filter(x => x !== w); this.to(w.uid, { t: 'err', code: 'want_no' }); return this.changed(at, false); }
+        const pick = Number.isInteger(m.seat) ? m.seat! : w.seat, bot = at.seats.findIndex(s => !s.uid), room4 = at.status === 'lobby' && at.seats.length < GAMES[at.game].max;
+        const i = at.seats[pick] ? pick : at.hold ? at.hold.seat : room4 ? at.seats.length : bot;
+        if (i < 0) return err('pick_seat'); if (at.seats[i]?.uid === at.host) return err('host_seat');
+        return this.swap(at, w.uid, i);
+      }
+      case 'share': {
+        if (!at || !Array.isArray(m.convs) || !this.maySit(at, uid)) return; let n = 0;
+        for (const conv of [...new Set(m.convs.map(String))].slice(0, 60)) if (this.canSend(uid, conv)) { if (!isGroup(conv)) this.welcome(at, uid, conv.split(':').find(x => x !== uid)!); await this.post(conv, uid, at.code, 'invite'); n++; }
+        return n ? this.send(ws, { t: 'ok', code: 'shared' }) : undefined;
+      }
       case 'invite':
-        if (!at || !this.getUser(m.uid) || m.uid === uid) return;
+        if (!at || !this.getUser(m.uid) || m.uid === uid || !this.maySit(at, uid)) return;
+        this.welcome(at, uid, m.uid);
         if (this.canSend(uid, dmId(uid, m.uid))) return this.post(dmId(uid, m.uid), uid, at.code, 'invite');
         if (this.isAdmin(uid)) this.social.note(m.uid, 'invite', uid, at.code, at.game, { bn: `খেলতে ডাকছে, টেবিল ${bn(at.code)}`, en: `Invites you to table ${at.code}` });
         return;
@@ -405,6 +449,8 @@ export class Hub extends DurableObject<Env> {
       case 'call': {
         const other = this.getUser(m.to);
         if (!other || m.to === uid || !this.canSend(uid, dmId(uid, m.to))) return;
+        const way = m.video ? 'video' : 'voice'; if (this.off.voice) return err('off_voice'); if (this.off[way]) return err(`off_${way}`);
+        if (other.no.includes('voice') || other.no.includes(way)) return err(other.no.includes('voice') ? 'no_voice' : 'no_video', other.name);
         const busy = (u: string) => [...this.calls.values()].some(x => x.from === u || x.to === u);
         if (busy(uid)) return;
         if (busy(m.to)) return err('busy', other.name);
@@ -424,8 +470,8 @@ export class Hub extends DurableObject<Env> {
       }
       case 'hangup': { const call = this.calls.get(m.id); if (call && (call.from === uid || call.to === uid)) await this.endCall(call); return; }
       case 'voice': {
-        const ch = typeof m.ch === 'string' && this.canSpeak(uid, m.ch) ? m.ch : null;
-        this.save(ws, { ...c, voice: ch ? { ch, mic: !!m.mic, cam: !!m.cam } : null });
+        const r = String(m.ch).startsWith('room:') ? this.table(String(m.ch).slice(5)) : null, want = r ? `room:${r.id}` : m.ch, ch = typeof want === 'string' && !this.off.voice && this.canSpeak(uid, want) ? want : null;
+        this.save(ws, { ...c, voice: ch ? { ch, mic: !!m.mic, cam: !!m.cam && !this.off.video } : null });
         if (c.voice && c.voice.ch !== ch) await this.voiceLeft(c.voice.ch);
         if (ch) this.showVoice(ch);
         return;
@@ -454,11 +500,27 @@ export class Hub extends DurableObject<Env> {
     if (kind !== 'info') for (const u of this.people(conv)) if (u !== from && !this.online(u)) this.notifyMsg(u, msg);
   }
 
+  // ---------- What the owner opens and closes for everybody ----------
+  async setOff(what: keyof Off, off: boolean) {
+    if (!Object.hasOwn(ALL_ON, what)) return;
+    this.off = { ...this.off, [what]: off }; this.keep('off', this.off); this.all({ t: 'off', off: this.off });
+    if (!off || (what !== 'video' && what !== 'voice')) return;
+    const chs = new Set(this.members_all().map(c => c.voice!.ch));
+    if (what === 'voice') for (const c of [...this.calls.values()]) await this.endCall(c);
+    for (const [ws, c] of this.conns()) if (c.voice) {
+      if (what === 'video') { if (c.voice.cam) this.save(ws, { ...c, voice: { ...c.voice, cam: false } }); }
+      else { this.save(ws, { ...c, voice: null }); this.send(ws, { t: 'voice', ch: c.voice.ch, members: [] }); }
+    }
+    for (const ch of chs) this.showVoice(ch);
+  }
+  private members_all() { return this.conns().map(([, c]) => c).filter(c => c.voice); }
+
   // ---------- Notifications: to the phone's background connection ----------
   phone(uid: string, m: ToPhone) { let sent = false; for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, m); sent = true; } return sent; }
   notify(uid: string, channel: Channel, tag: string, open: string, title: string, body: Lang2) {
     const a = this.accountOf(uid); let sent = false;
     if ((channel === 'messages' && !a.msgs) || (channel === 'calls' && !a.calls) || (channel === 'games' && !a.games) || (channel === 'social' && !a.social)) return true; // switched off on purpose
+    if (this.basket?.uid === uid) { this.basket.list.push({ t: 'notice', channel, tag, open, title, body: body[a.lang] }); return true; }
     // Version 1 of the app only knows the first three channels
     for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, { t: 'notice', channel: c.v || !['social', 'updates'].includes(channel) ? channel : 'games', tag, open, title, body: body[a.lang] }); sent = true; }
     return sent;
@@ -470,11 +532,13 @@ export class Hub extends DurableObject<Env> {
     const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${group})` : name, body);
     if (ok) this.sql.exec('UPDATE users SET noticed=MAX(noticed, ?) WHERE id=?', m.id, uid);
   }
+  catchUp(ws: WebSocket, uid: string) { this.send(ws, { t: 'ready' }); this.missed(uid, (ws.deserializeAttachment() as Conn).v); }
+  /** Android may close the background connection for good. The phone then asks for its notices every quarter of an hour. */
+  ask(uid: string, v: string): ToPhone[] { const b = (this.basket = { uid, list: [] as ToPhone[] }); try { this.missed(uid, v); } finally { this.basket = null; } return b.list; }
   /** The phone was unreachable for a while: tell it what it missed. */
-  catchUp(ws: WebSocket, uid: string) {
-    this.send(ws, { t: 'ready' });
+  missed(uid: string, version: string) {
     // One notice per new version. Version 1 does not say its number, and is always older.
-    const v = (ws.deserializeAttachment() as Conn).v || '1.0.0', told = this.sql.exec<{ told: string }>('SELECT told FROM users WHERE id=?', uid).one().told;
+    const v = version || '1.0.0', told = this.sql.exec<{ told: string }>('SELECT told FROM users WHERE id=?', uid).one().told;
     if (older(v, this.latest) && told !== this.latest) { this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid); this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }); }
     if (this.online(uid)) return;
     const noticed = this.sql.exec<{ noticed: number }>('SELECT noticed FROM users WHERE id=?', uid).one().noticed;
@@ -488,10 +552,17 @@ export class Hub extends DurableObject<Env> {
   // ---------- Tables ----------
   roomOf(uid: string) { return [...this.rooms.values()].find(r => r.seats.some(s => s.uid === uid)) ?? null; }
   watching(uid: string) { return [...this.rooms.values()].find(r => r.watchers.includes(uid)) ?? null; }
+  /** A table by its code or by its id. Only the code lets anybody sit down. */
+  table(key: string) { return this.rooms.get(key) ?? [...this.rooms.values()].find(r => r.id === key) ?? null; }
+  /** Who may hand out the code: the players and the owner of the app. */
+  maySit(r: Room, uid: string) { return r.seats.some(s => s.uid === uid) || this.isAdmin(uid); }
+  codeFor(r: Room, uid: string) { return this.maySit(r, uid) ? r.code : r.id; }
+  /** The host calls somebody back whom he had removed. */
+  private welcome(r: Room, by: string, uid: string) { if (r.host === by && r.out.includes(uid)) { r.out = r.out.filter(x => x !== uid); this.keep(`r:${r.code}`, r); } }
   /** Tables this person may see: open ones, those with a friend at them, and everything for the owner of the app. */
   roomList(uid: string): RoomInfo[] {
     const pals = new Set(this.social.friends(uid)), boss = this.isAdmin(uid);
-    return [...this.rooms.values()].filter(r => boss || r.opts.open || this.inside(r).some(u => u === uid || pals.has(u))).map(r => ({ code: r.code, game: r.game, status: r.status, host: r.host, uids: r.seats.map(s => s.uid), max: GAMES[r.game].max, watchers: r.watchers.length, round: (r.state?.round ?? 0) + 1, rounds: r.opts.rounds, canWatch: r.opts.watch, open: r.opts.open }));
+    return [...this.rooms.values()].filter(r => boss || r.opts.open || this.inside(r).some(u => u === uid || pals.has(u))).map(r => ({ id: r.id, code: boss ? r.code : this.codeFor(r, uid), game: r.game, status: r.status, host: r.host, uids: r.seats.map(s => s.uid), max: GAMES[r.game].max, watchers: r.watchers.length, round: (r.state?.round ?? 0) + 1, rounds: r.opts.rounds, canWatch: r.opts.watch, open: r.opts.open }));
   }
   showRooms() { for (const u of this.awake()) { const rooms = this.roomList(u); this.to(u, { t: 'rooms', rooms, users: this.social.users(rooms.flatMap(r => [r.host, ...r.uids]).filter(x => !!x) as string[]) }); } }
   open(uid: string, game: GameId, opts: Partial<Opts>) {
@@ -499,13 +570,15 @@ export class Hub extends DurableObject<Env> {
     this.leaveRoom(uid);
     let code: string;
     do code = String(1000 + (crypto.getRandomValues(new Uint16Array(1))[0] % 9000)); while (this.rooms.has(code));
-    const t = newTable(code, game, opts, uid, this.getUser(uid)!.name);
+    const t = newTable(code, game, opts, uid, this.getUser(uid)!.name, id(8));
     this.rooms.set(code, t); this.changed(t);
   }
   join(uid: string, code: string, err: (code: string) => void) {
+    if (this.blocked(`code:${uid}`, 20)) return err('too_many');
     const t = this.rooms.get(code), g = t && GAMES[t.game], room = this.roomOf(uid);
-    if (!t || !g) return err('no_table');
+    if (!t || !g) { if (this.table(code)) return err('need_code'); this.fail(`code:${uid}`); return err('no_table'); }
     if (t === room) return this.showRoom(t);
+    if (t.out.includes(uid)) return err('shut_out');
     const free = t.hold ? t.hold.seat : t.seats.findIndex(s => s.uid === null), full = t.status === 'playing' || t.seats.length >= g.max;
     if (full && free < 0) return err(t.status === 'playing' ? 'no_seat' : 'table_full');
     this.leaveRoom(uid);
@@ -515,9 +588,19 @@ export class Hub extends DurableObject<Env> {
     delete t.emptySince;
     this.changed(t); this.pushUser(uid);
   }
+  /** The host lets somebody who watches take a seat. Whoever sat there stays as a watcher, the cards and the score stay with the seat. */
+  swap(t: Room, uid: string, i: number) {
+    const was = t.seats[i]?.uid ?? null, held = t.hold?.seat === i, now = Date.now();
+    this.mute(uid, t); t.watchers = t.watchers.filter(x => x !== uid); t.talk = t.talk.filter(x => x !== uid); t.asks = t.asks.filter(x => x !== uid); t.wants = t.wants.filter(w => w.uid !== uid).map(w => (w.seat === i ? { ...w, seat: -1 } : w));
+    t.seats[i] = { uid, name: this.getUser(uid)!.name, tutor: false, away: !this.online(uid) };
+    if (held) t.hold = null;
+    if (was) { this.mute(was, t); if (t.opts.watch) t.watchers.push(was); else this.to(was, { t: 'room', room: null, now }); this.to(was, { t: 'err', code: 'swapped', name: t.seats[i].name }); }
+    if (t.state && (held || (!t.hold && actor(t.state) === i))) schedule(t, now);
+    this.changed(t); this.pushUser(uid); if (was) this.pushUser(was);
+  }
   roomView(r: Room, uid: string): RoomView {
-    const { state: _hidden, emptySince: _e, ...rest } = r, mySeat = r.seats.findIndex(s => s.uid === uid);
-    return { ...rest, mySeat, view: viewFor(r, mySeat), hands: mySeat < 0 ? openHands(r) : null };
+    const { state: _hidden, emptySince: _e, out: _o, ...rest } = r, mySeat = r.seats.findIndex(s => s.uid === uid);
+    return { ...rest, code: this.codeFor(r, uid), mySeat, view: viewFor(r, mySeat), hands: mySeat < 0 ? openHands(r) : null };
   }
   inside(r: Room) { return [...r.seats.flatMap(s => s.uid ?? []), ...r.watchers]; }
   inRoom(r: Room, m: ToClient) { for (const u of this.inside(r)) this.to(u, m); }
@@ -529,12 +612,12 @@ export class Hub extends DurableObject<Env> {
   }
   /** Takes somebody out of the table's voice chat. */
   mute(uid: string, r: Room) {
-    const ch = `room:${r.code}`; let was = false;
+    const ch = `room:${r.id}`; let was = false;
     for (const [ws, c] of this.conns()) if (c.uid === uid && c.voice?.ch === ch) { this.save(ws, { ...c, voice: null }); this.send(ws, { t: 'voice', ch, members: [] }); was = true; }
     if (was) this.showVoice(ch);
   }
   unwatch(r: Room, uid: string) {
-    r.watchers = r.watchers.filter(x => x !== uid); r.talk = r.talk.filter(x => x !== uid); r.asks = r.asks.filter(x => x !== uid);
+    r.watchers = r.watchers.filter(x => x !== uid); r.talk = r.talk.filter(x => x !== uid); r.asks = r.asks.filter(x => x !== uid); r.wants = r.wants.filter(w => w.uid !== uid);
     this.mute(uid, r); this.to(uid, { t: 'room', room: null, now: Date.now() });
   }
   leaveRoom(uid: string) {
@@ -544,7 +627,7 @@ export class Hub extends DurableObject<Env> {
     if (!r) return;
     const i = r.seats.findIndex(s => s.uid === uid);
     // The match waits a while for somebody new. The bot only takes the cards if nobody comes.
-    if (r.status === 'playing') { const name = r.seats[i].name; r.seats[i] = botSeat(r); if (r.seats.some(s => s.uid)) { r.hold = { seat: i, name }; schedule(r, Date.now()); } } else r.seats.splice(i, 1);
+    if (r.status === 'playing') { const name = r.seats[i].name; r.seats[i] = botSeat(r); if (r.seats.some(s => s.uid)) { r.hold = { seat: i, name }; schedule(r, Date.now()); } } else { r.seats.splice(i, 1); for (const w of r.wants) w.seat = -1; }
     this.mute(uid, r);
     this.to(uid, { t: 'room', room: null, now: Date.now() });
     const heir = r.seats.find(s => s.uid);
@@ -567,14 +650,14 @@ export class Hub extends DurableObject<Env> {
 
   // ---------- Calls and voice ----------
   canSpeak(uid: string, ch: string) {
-    if (ch.startsWith('room:')) { const r = this.rooms.get(ch.slice(5)); return !!r && (r.seats.some(s => s.uid === uid) || r.talk.includes(uid)); }
+    if (ch.startsWith('room:')) { const r = this.table(ch.slice(5)); return !!r && (r.seats.some(s => s.uid === uid) || r.talk.includes(uid)); }
     const c = this.calls.get(ch.slice(5));
     return ch.startsWith('call:') && !!c?.live && (c.from === uid || c.to === uid);
   }
   members(ch: string): VoiceMember[] { return this.conns().filter(([, c]) => c.uid && c.voice?.ch === ch).map(([, c]) => ({ sid: c.sid, uid: c.uid!, mic: c.voice!.mic, cam: c.voice!.cam })); }
   showVoice(ch: string) {
     const m: ToClient = { t: 'voice', ch, members: this.members(ch) };
-    if (ch.startsWith('room:')) { const r = this.rooms.get(ch.slice(5)); if (r) this.inRoom(r, m); }
+    if (ch.startsWith('room:')) { const r = this.table(ch.slice(5)); if (r) this.inRoom(r, m); }
     else { const c = this.calls.get(ch.slice(5)); if (c) { this.to(c.from, m); this.to(c.to, m); } }
   }
   /** Voice for two phones that cannot reach each other directly: [count][8-char ids...][sound]. */
@@ -624,7 +707,7 @@ export class Hub extends DurableObject<Env> {
       if (r.emptySince && now - r.emptySince >= IDLE_ROOM_MS) { this.closeRoom(r); continue; }
       if (r.status === 'playing' && r.due <= now) {
         try {
-          const { over } = runDue(r, secureRng, now);
+          const { over } = runDue(r, secureRng, now, u => this.online(u));
           if (over) { this.record(r); for (const s of r.seats) if (s.uid) this.pushUser(s.uid); }
           this.changed(r, over || (!!r.state && isDeal(r.state)));
         } catch (e) { console.error('table broke', r.code, e); this.closeRoom(r); }

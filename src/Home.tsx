@@ -10,7 +10,7 @@ import { FeedList } from './Feed';
 import { Friends } from './Friends';
 import { Inbox } from './Chat';
 import { Me } from './Me';
-import { UpdateCard } from './Update';
+import { BatteryCard, UpdateCard } from './Update';
 
 const total = (s: State) => Object.keys(s.msgs).reduce((n, c) => n + unread(s, c), 0), asks = (s: State) => Object.values(s.rels).filter(r => r === 'in').length;
 const Dot = ({ n, className }: { n: number; className?: string }) => (n > 0 ? <span className={cx('absolute grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-xs leading-none font-bold text-white', className)}>{num(Math.min(n, 99))}</span> : null);
@@ -48,7 +48,7 @@ function HomeTab() {
   return (
     <div className="mx-auto max-w-lg px-4">
       <header className="top flex items-center gap-2 pb-3 [--pt:12px]"><Logo h={42} className="min-w-0 flex-1" /><Icon label={t('find')} onClick={() => go({ k: 'find' })} className="bg-s1"><Search size={21} /></Icon><Icon label={t('notes')} onClick={() => go({ k: 'notes' })} className="relative bg-s1"><Bell size={21} /><Dot n={fresh} className="-top-1 -right-1" /></Icon><Icon label={t('settings')} onClick={() => go({ k: 'settings' })} className="bg-s1"><Gear size={21} /></Icon></header>
-      <UpdateCard />
+      <UpdateCard /><BatteryCard />
       <section aria-label={t('gamesHere')} className="grid grid-cols-2 gap-3">
         <button aria-label={t('cards')} onClick={() => { sfx('open', 0.7); go({ k: 'cards' }); }} className="tapp r relative overflow-hidden text-left text-white"><GameArt id="callbridge" up className="h-46 w-full" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-10 pb-3" style={{ background: 'linear-gradient(transparent, rgb(3 24 16 / .9) 75%)' }}><span className="title block text-[1.4rem]">{t('cards')}</span><span className="block text-[13px] leading-tight text-white/80">{t('cardsNote', num(PLAYS.length))}</span></span>{s.rooms.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.rooms.length)}</span>}</button>
         <div className="r relative flex flex-col justify-end overflow-hidden bg-s1 px-3.5 pb-3"><span className="absolute inset-0" style={{ background: 'radial-gradient(80% 60% at 50% 26%, color-mix(in srgb, var(--hot) 45%, transparent), transparent)' }} /><img src="/mascot.png" alt="" draggable={false} className="absolute top-[4%] left-1/2 h-[66%] -translate-x-1/2 opacity-95" /><span className="relative block"><span className="title block text-[1.4rem]">{t('soonTitle')}</span><span className="block text-[13px] leading-tight text-mute">{t('soon')}</span></span></div>

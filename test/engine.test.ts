@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { makeCard, rankOf, suitOf, type Rng } from '../shared/cards';
 import { cbLook, cbInit, cbLegal, cbScore, cbView, cbAct, cbAdvance, cbTotals, cbLegal as legal, cbTeach, trickWinner } from '../shared/callbridge';
 import { tpAct, tpAdvance, tpInit, tpOptions, tpRank, tpView } from '../shared/teenpatti';
-import { GAMES, HOLD_MS, actor, applyAction, botSeat, dealMs, explain, idea, newTable, runDue, startGame, teach, viewFor, type GameId, type Table } from '../shared/table';
+import { ABSENT_MS, GAMES, HOLD_MS, actor, applyAction, botSeat, comeBack, dealMs, explain, idea, newTable, runDue, startGame, teach, viewFor, type GameId, type Table } from '../shared/table';
 import { brMay, brScore } from '../shared/bridge';
 import { arrange } from '../shared/melds';
 import { handCost, isWild, maalOf, rmAct, rmInit } from '../shared/rummy';
@@ -147,6 +147,22 @@ test('somebody leaves: the match waits, and a new player goes on from the same c
   const seat = actor(t.state!) < 0 ? 2 : actor(t.state!), was = JSON.stringify(t.state); t.hold = { seat, name: 'x' };
   expect(applyAction(t, seat, { t: 'play', card: (t.state as any).hands[seat][0] }, 0, rng)).toBe(false); expect(JSON.stringify(t.state)).toBe(was);
   runDue(t, rng, 5); expect(t.hold).toBeNull(); expect(JSON.stringify(t.state)).toBe(was); expect(HOLD_MS).toBeGreaterThan(30000);
+});
+test('time runs out: one move is made for you, then your next turn is yours again with the full time', () => {
+  for (const g of Object.keys(GAMES) as GameId[]) {
+    const rng = seeded(31), t = table(g, GAMES[g].min); t.seats[0].uid = 'u0'; startGame(t, rng, 0); let now = 0, missed = 0, played = 0;
+    for (let k = 0; k < 3000 && t.status === 'playing' && played < 5; k++) {
+      const mine = actor(t.state!) === 0; if (mine) expect(t.due, `${g}: full time`).toBe(now + t.opts.turn * 1000);
+      if (mine && missed) { now += 500; const v = viewFor(t, 0)!; expect(applyAction(t, 0, teach(v, rng)!.action, now, rng), `${g}: in control again`).toBe(true); played++; continue; }
+      now = t.due; runDue(t, rng, now); if (mine) { missed++; expect(t.seats[0].away).toBe(false); expect(t.seats[0].auto).toBe(1); }
+    }
+    expect(missed, g).toBe(1); expect(played, g).toBe(5);
+  }
+});
+test('the app is closed: short turns, and the full time again on coming back', () => {
+  const rng = seeded(32), t = table('callbridge', 4); t.seats[1].uid = 'u1'; startGame(t, rng, 0); let now = 0, turns = 0;
+  while (turns < 2 || actor(t.state!) !== 1) { if (actor(t.state!) === 1) { expect(t.due).toBe(now + (turns ? ABSENT_MS : t.opts.turn * 1000)); turns++; } now = t.due; runDue(t, rng, now, () => false); }
+  expect(t.seats[1].away).toBe(true); expect(comeBack(t, 'u1', now + 10)).toBe(true); expect(t.seats[1].away).toBe(false); expect(t.due).toBe(now + 10 + t.opts.turn * 1000); expect(comeBack(t, 'u1', now + 20)).toBe(false);
 });
 test('solitaire: every deal can be won, and the hints lead there', () => {
   for (let k = 0; k < 6; k++) { const s = slDeal(seeded(k + 50)); let n = 0; while (!slWon(s) && n++ < 400) { const h = slHint(s)!; const w = slWhy(s, h); expect(w.title.bn && w.line.en && !/undefined/.test(w.title.en)).toBeTruthy(); expect(slDo(s, h)).toBe(true); expect(s.stock.length + s.waste.length + s.done.reduce((a, b) => a + b) + s.piles.reduce((a, p) => a + p.up.length + p.down.length, 0)).toBe(52); } expect(slWon(s)).toBe(true); }

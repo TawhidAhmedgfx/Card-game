@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { secureRng } from '../shared/cards';
 import { actor, applyAction, botSeat, dealMs, isDeal, newTable, runDue, startGame, viewFor, type GameAction, type GameId, type Opts, type Result, type Said, type Table } from '../shared/table';
-import { ACCOUNT, isGroup, type Account, type AdminInfo, type Call, type Comment, type Group, type Match, type Msg, type Note, type PlayId, type Post, type Rel, type Row, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
+import { ACCOUNT, ALL_ON, isGroup, type Account, type AdminInfo, type Call, type Comment, type Group, type Match, type Msg, type Note, type Off, type PlayId, type Post, type Rel, type Row, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
 import { errText, getLang, num, setLang, t, type Lang } from './i18n';
-import { appVersion, background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
+import { background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
 import { voice } from './rtc';
 import { ring, sfx, soundHidden, tuneSound, type Track } from './sound';
 
@@ -25,10 +25,10 @@ export interface State {
   users: Record<string, User>; msgs: Record<string, Msg[]>; ended: Record<string, boolean>; reads: Record<string, Record<string, number>>;
   typing: Record<string, { uid: string; at: number }>; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; account: Account;
   rels: Record<string, Rel>; groups: Record<string, Group>; nicks: Record<string, string>; notes: Note[]; posts: Record<number, Post>; feeds: Record<string, Feed>; comments: Record<number, Comment[]>;
-  found: { q: string; ids: string[]; end: boolean } | null; board: { week: boolean; rows: Row[] } | null; who: Record<string, { stats: Stat[]; friends: number; matches: Match[] }>; admin: AdminInfo | null; update: number | 'install' | 'allow' | null;
+  found: { q: string; ids: string[]; end: boolean } | null; board: { week: boolean; rows: Row[] } | null; who: Record<string, { stats: Stat[]; friends: number; matches: Match[] }>; admin: AdminInfo | null; update: number | 'install' | 'allow' | 'open' | null;
   room: RoomView | null; skew: number; practice: Table | null; reacts: { k: number; seat: number; uid: string; e: string }[]; bubbles: Record<string, Said>; unsaid: number;
   win: { result: Result; game: GameId } | null;
-  call: Call | null; members: VoiceMember[]; voiceCh: string | null; mic: boolean; cam: boolean; speaker: boolean; speaking: Record<string, boolean>; streams: number;
+  call: Call | null; members: VoiceMember[]; voiceCh: string | null; off: Off; mic: boolean; cam: boolean; speaker: boolean; speaking: Record<string, boolean>; streams: number;
   toast: { k: number; text: string; from?: string; open?: string; bad?: boolean } | null; prefs: Prefs;
   tab: 'home' | 'friends' | 'inbox' | 'me'; stack: Page[]; person: string | null; tableOpen: boolean; ice: any[];
 }
@@ -41,7 +41,7 @@ const read = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const CONFIG = 'https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json';
 const fixed = import.meta.env.VITE_SERVER || (import.meta.env.DEV ? 'http://localhost:8787' : isApp ? '' : location.origin);
 /** Both our repo and the server know the newest version. The higher one counts. */
-const newest = (v: string) => { const n = (x: string | null) => (x ?? '0').split('.').reduce((a, b) => a * 1000 + (+b || 0), 0); if (n(v) > n(S.latest)) set({ latest: v }); };
+const newest = (v: string) => { const n = (x: string | null) => (x ?? '0').split('.').reduce((a, b) => a * 1000 + (+b || 0), 0); if (n(v) <= n(S.latest)) return; set({ latest: v }); if (n(v) > n(__VERSION__) && S.token && !(S.tab === 'home' && !S.stack.length && !S.tableOpen)) toast(`${t('upTitle', num(v))}. ${t('upTap')}`, { open: 'update', long: true }); };
 export async function findServer() {
   if (!isApp && fixed) return;
   try {
@@ -51,7 +51,7 @@ export async function findServer() {
   } catch { /* offline: use the address from last time */ }
 }
 
-const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, call: null, members: [], voiceCh: null, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
+const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
 let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
@@ -74,7 +74,7 @@ export function applyPrefs(p = S.prefs) {
 }
 export const setAccount = (p: Partial<Account>) => { const account = { ...S.account, ...p }; if (say({ t: 'account', account })) set({ account }); };
 let tk = 0, toastTimer: ReturnType<typeof setTimeout>;
-export const toast = (text: string, x: { from?: string; open?: string; bad?: boolean } = {}) => { clearTimeout(toastTimer); set({ toast: { k: ++tk, text, ...x } }); toastTimer = setTimeout(() => set({ toast: null }), x.from ? 4500 : 2600); };
+export const toast = (text: string, x: { from?: string; open?: string; bad?: boolean; long?: boolean } = {}) => { clearTimeout(toastTimer); set({ toast: { k: ++tk, text, ...x } }); toastTimer = setTimeout(() => set({ toast: null }), x.long ? 7000 : x.from ? 4500 : 2600); };
 
 // ---------- Connection ----------
 let ws: WebSocket | null = null, retry = 0, timer: ReturnType<typeof setTimeout> | undefined, visible = !document.hidden, heard = 0;
@@ -88,7 +88,7 @@ export function connect() {
   if (!S.token || !S.server || (ws && ws.readyState <= WebSocket.OPEN)) return;
   clearTimeout(timer); set({ link: 'wait' });
   const w = (ws = new WebSocket(`${S.server.replace(/^http/, 'ws')}/ws`)); heard = Date.now(); w.binaryType = 'arraybuffer';
-  w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: S.token!, active: visible, v: appVersion() } satisfies ToServer));
+  w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: S.token!, active: visible, v: __VERSION__ } satisfies ToServer));
   w.onmessage = e => { heard = Date.now(); if (typeof e.data !== 'string') voice.bytes(new Uint8Array(e.data)); else if (e.data !== 'pong') receive(JSON.parse(e.data)); };
   w.onclose = () => { if (ws !== w) return; ws = null; set({ link: 'off' }); if (S.token) timer = setTimeout(connect, Math.min(15_000, 600 * 2 ** retry++)); };
 }
@@ -132,7 +132,7 @@ function receive(m: ToClient) {
       for (const x of m.msgs) (msgs[x.conv] ??= []).push(x);
       for (const r of m.reads) (reads[r.conv] ??= {})[r.uid] = r.id;
       newest(m.latest); const wasIn = S.voiceCh, first = !S.ready;
-      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, link: 'on', ready: true, ...(!S.practice && { room: null }) });
+      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, off: m.off ?? ALL_ON, link: 'on', ready: true, ...(!S.practice && { room: null }) });
       if (S.call && !m.calls.includes(S.call.id)) gotCall(null, S.call.id); // ended while we were away
       if (wasIn && S.voiceCh) voice.rejoin();
       { const c = chatNow(); if (c) markRead(c); }
@@ -142,6 +142,7 @@ function receive(m: ToClient) {
       const o = pending ?? (first ? takeOpen() : null); pending = null; if (o) openTarget(o);
       return;
     }
+    case 'off': set({ off: m.off }); if (m.off.video && S.cam) void voice.setCam(false); return;
     case 'logout': forget(); if (m.why === 'banned') toast(t('banNote'), { bad: true }); return;
     case 'user': return set({ users: { ...S.users, [m.user.id]: m.user } });
     case 'gone': { const users = { ...S.users }; delete users[m.uid]; return set({ users, person: S.person === m.uid ? null : S.person, stack: S.stack.filter(p => !(p.k === 'chat' && p.id.split(':').includes(m.uid))) }); }
@@ -165,7 +166,7 @@ function receive(m: ToClient) {
     case 'call': if (m.user) set(mix([m.user])); return gotCall(m.call, m.ended);
     case 'voice':
       if (m.ch === S.voiceCh) { if (!m.members.length) return voice.leave(); set({ members: m.members }); voice.sync(m.members); } // empty = we were taken out
-      else if (S.room && m.ch === `room:${S.room.code}`) set({ members: m.members });
+      else if (S.room && m.ch === `room:${S.room.id}`) set({ members: m.members });
       return;
     case 'rtc': return void voice.signal(m.from, m.data);
     // ----- people -----
@@ -181,14 +182,15 @@ function receive(m: ToClient) {
     case 'postGone': { const posts = { ...S.posts }; delete posts[m.id]; return set({ posts, feeds: Object.fromEntries(Object.entries(S.feeds).map(([k, f]) => [k, { ...f, ids: f.ids.filter(i => i !== m.id) }])), stack: S.stack.filter(p => !(p.k === 'post' && p.id === m.id)) }); }
     case 'comments': { if (!m.post) { toast(t('postGone'), { bad: true }); return set({ stack: S.stack.filter(p => !(p.k === 'post' && p.id === m.id)) }); } return set({ ...mix(m.users), posts: { ...S.posts, [m.id]: m.post }, comments: { ...S.comments, [m.id]: m.list } }); }
     case 'comment': return set({ ...mix([m.user]), ...(S.comments[m.comment.post] && { comments: { ...S.comments, [m.comment.post]: [...S.comments[m.comment.post], m.comment] } }) });
-    case 'commentGone': return S.comments[m.post] && set({ comments: { ...S.comments, [m.post]: S.comments[m.post].filter(c => c.id !== m.id) } });
+    case 'commentGone': return S.comments[m.post] && set({ comments: { ...S.comments, [m.post]: S.comments[m.post].filter(c => c.id !== m.id && c.parent !== m.id) } });
+    case 'commentStat': return S.comments[m.post] && set({ comments: { ...S.comments, [m.post]: S.comments[m.post].map(c => (c.id === m.id ? { ...c, likes: m.likes, mine: m.mine ?? c.mine } : c)) } });
     // ----- groups -----
     case 'group': set({ groups: { ...S.groups, [m.group.id]: m.group }, ...mix(m.users) }); if (m.mine) set({ stack: [...S.stack.filter(p => p.k !== 'newGroup'), { k: 'chat', id: m.group.id }] }); return;
     case 'groupGone': { const groups = { ...S.groups }, msgs = { ...S.msgs }; delete groups[m.id]; delete msgs[m.id]; return set({ groups, msgs, stack: S.stack.filter(p => !((p.k === 'chat' || p.k === 'group') && p.id === m.id)) }); }
     case 'nick': return set({ nicks: { ...S.nicks, [`${m.nick.conv}|${m.nick.uid}`]: m.nick.name } });
     case 'unsent': return set({ msgs: { ...S.msgs, [m.conv]: (S.msgs[m.conv] ?? []).filter(x => x.id !== m.id) } });
     case 'admin': return set({ admin: m.info, ...mix(m.info.banned) });
-    case 'ok': return toast(t(m.code === 'posted' ? 'posted' : 'reported'));
+    case 'ok': return toast(t(m.code === 'posted' ? 'posted' : m.code === 'shared' ? 'sharedOk' : 'reported'));
     case 'err': sfx('bad', 0.6); return toast(errText(m.code, m.name), { bad: true });
   }
 }
@@ -202,7 +204,7 @@ export function infoText(m: Msg, s = S): string {
     return say1(i.k === 'made' ? t('i_made', who) : i.k === 'photo' ? t('i_photo', who) : i.k === 'left' ? t('i_left', who) : i.k === 'name' ? t('i_name', who, i.name) : i.k === 'nick' ? (i.name ? t('i_nick', who, whom, i.name) : t('i_nick0', who, whom)) : i.k === 'add' ? t('i_add', who, whom) : i.k === 'kick' ? t('i_kick', who, whom) : i.k === 'ban' ? t('i_ban', who, whom) : t('i_admin', who, whom));
   } catch { return ''; }
 }
-export const noteText = (n: Note) => (n.kind === 'like' ? t('n_like', n.text) : n.kind === 'comment' ? t('n_comment', n.text) : n.kind === 'request' ? t('n_request') : n.kind === 'friend' ? t('n_friend') : n.kind === 'take' ? t('n_take') : n.kind === 'invite' ? t('n_invite', num(n.ref)) : n.kind === 'group' ? t('n_group', n.text) : n.text);
+export const noteText = (n: Note) => (n.kind === 'like' ? t('n_like', n.text) : n.kind === 'comment' ? t('n_comment', n.text) : n.kind === 'reply' ? t('n_reply', n.text) : n.kind === 'clike' ? t('n_clike', n.text) : n.kind === 'request' ? t('n_request') : n.kind === 'friend' ? t('n_friend') : n.kind === 'take' ? t('n_take') : n.kind === 'invite' ? t('n_invite', num(n.ref)) : n.kind === 'group' ? t('n_group', n.text) : n.text);
 export const noteOpen = (n: Pick<Note, 'kind' | 'ref'>) => (n.kind === 'invite' ? `join:${n.ref}` : `note:${n.kind}:${n.ref}`);
 
 // ---------- Chat ----------
@@ -235,10 +237,11 @@ export function openTarget(o: string) {
   if (S.link !== 'on') { pending = o; return; }
   if (o.startsWith('chat:')) openChat(o.slice(5));
   if (o.startsWith('join:')) joinRoom(o.slice(5));
+  if (o === 'table' && S.room) set({ tableOpen: true, person: null });
   if (o === 'update') { set({ stack: [], tab: 'home', person: null }); void findServer(); }
   if (o.startsWith('note:')) {
     const [, kind, ...rest] = o.split(':'), ref = rest.join(':');
-    if (kind === 'like' || kind === 'comment') go({ k: 'post', id: +ref });
+    if (['like', 'comment', 'reply', 'clike'].includes(kind)) go({ k: 'post', id: +ref });
     else if (kind === 'request') set({ stack: [], tab: 'friends', person: null, tableOpen: false });
     else if (kind === 'friend') set({ person: ref });
     else if (kind === 'group') openChat(ref);
@@ -249,13 +252,14 @@ onOpen(openTarget);
 
 // ---------- Tables ----------
 function gotRoom(room: RoomView | null, skew: number) {
-  const old = S.room, a = old?.view, b = room?.view, same = !!room && old?.code === room.code;
+  const old = S.room, a = old?.view, b = room?.view, same = !!room && !!old && old.id === room.id;
   if (b && a && same) {
     if ('trick' in b && 'trick' in a) { if (b.played.length > a.played.length) sfx('throw'); if (b.phase === 'trickEnd' && a.phase !== 'trickEnd') sfx('collect', 0.5, 1, 0.8); }
     if (b.kind === 'teenpatti' && a.kind === 'teenpatti') { if (b.pot > a.pot && b.phase !== 'deal') sfx('chip'); if (b.phase === 'roundEnd' && a.phase !== 'roundEnd') sfx('pot', 1, 1, 0.3); }
     if ('laid' in b && 'laid' in a) { if (b.phase === 'discard' && a.phase === 'draw') sfx('deal', 0.7); else if (a.phase === 'discard' && b.phase !== 'discard') sfx('throw'); if (b.phase === 'roundEnd' && a.phase !== 'roundEnd') sfx('fan', 0.8, 1, 0.2); }
   }
   if (b && b.me >= 0 && actor(b) === b.me && !(a && actor(a) === a.me && a.phase === b.phase)) sfx('turn', 0.7);
+  { const n = room && room.mySeat >= 0 ? room.seats[room.mySeat]?.auto ?? 0 : 0; if (same && !S.practice && n > (old!.seats[old!.mySeat]?.auto ?? 0) && old!.mySeat === room!.mySeat) toast(t('autoPlayed'), { bad: true }); }
   const over = same && room!.result && room!.result.id !== old!.result?.id && !!a;
   if (over) { const mine = room!.result!.rows.findIndex(r => r.uid === (S.practice ? 'me' : S.me)); sfx(room!.mySeat < 0 || mine < room!.result!.winners ? 'win' : 'lose', 0.9); }
   if (old && !room && S.voiceCh?.startsWith('room:')) voice.leave();
@@ -263,7 +267,8 @@ function gotRoom(room: RoomView | null, skew: number) {
 }
 const goTable = { person: null };
 export const joinRoom = (code: string) => { endPractice(); if (S.room?.code === code) return set({ tableOpen: true, ...goTable }); if (say({ t: 'join', code })) set(goTable); };
-export const watchRoom = (code: string) => { endPractice(); if (S.room?.code === code) return set({ tableOpen: true, ...goTable }); if (say({ t: 'watch', code })) set(goTable); };
+/** The id of a table is enough to watch it. */
+export const watchRoom = (id: string) => { endPractice(); if (S.room?.id === id) return set({ tableOpen: true, ...goTable }); if (say({ t: 'watch', code: id })) set(goTable); };
 export const createRoom = (game: GameId, opts: Partial<Opts>) => { endPractice(); say({ t: 'create', game, opts }); };
 let rk = 0;
 function showReact(seat: number, uid: string, e: string) { const k = ++rk; sfx('pop'); set({ reacts: [...S.reacts, { k, seat, uid, e }] }); setTimeout(() => set({ reacts: S.reacts.filter(r => r.k !== k) }), 2600); }

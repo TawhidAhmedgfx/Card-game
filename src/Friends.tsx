@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Ban, Check, Clock, Gamepad2, MessageCircle, Phone, Search, ShieldBan, Trophy, UserMinus, UserPlus, Users, Video, X } from 'lucide-react';
-import { dmId, type User } from '../shared/protocol';
-import { get, go, openChat, people, say, set, startCall, toast, useStore } from './store';
+import { Ban, Check, Clock, Gamepad2, MessageCircle, MessageCircleOff, Phone, PhoneOff, Search, ShieldBan, Trophy, UserMinus, UserPlus, Users, Video, VideoOff, X } from 'lucide-react';
+import { dmId, type User, type Way } from '../shared/protocol';
+import { get, go, openChat, people, say, set, startCall, toast, useStore, type State } from './store';
+import { shareApp } from './Share';
 import { ago, monthYear, num, t } from './i18n';
 import { sfx } from './sound';
 import { Avatar, Btn, Crown, Empty, Head, Icon, PageView, Pick, Pill, Sheet, cx } from './ui';
@@ -10,11 +11,16 @@ import { MatchList } from './Home';
 import { gameName } from './Games';
 import { FeedList } from './Feed';
 
-export async function invite() {
-  const { server } = get(), text = t('inviteText', `${server}`);
-  try { if (navigator.share) return void (await navigator.share({ text })); } catch (e) { if ((e as Error).name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { toast(text); }
+/** Why this way to reach somebody is closed right now, or null. */
+export function closed(s: State, u: User | undefined, way: Way): string | null {
+  if (s.off[way] || (way === 'video' && s.off.voice)) return t(`e_off_${way}`);
+  if (u?.no?.includes(way) || (way === 'video' && u?.no?.includes('voice'))) return t(`e_no_${way}`, u.name);
+  return null;
 }
+export const CallIcon = ({ u, video, className }: { u: User; video?: boolean; className?: string }) => {
+  const s = useStore(x => x), why = closed(s, u, video ? 'video' : 'voice'), I = video ? (why ? VideoOff : Video) : why ? PhoneOff : Phone;
+  return <Icon label={why ?? t(video ? 'videoCall' : 'voiceCall')} aria-disabled={!!why} onClick={() => (why ? toast(why, { bad: true }) : startCall(u.id, !!video))} className={cx(className, why && 'opacity-40')}><I size={20} /></Icon>;
+};
 export const statusText = (u: User) => (u.playing ? t('playingX', gameName(u.playing)) : u.online ? t('onlineNow') : ago(u.lastSeen, Date.now() + get().skew));
 
 /** The one button that fits how you two stand: add, requested, accept, or message. */
@@ -39,9 +45,9 @@ export function Friends() {
       <Pick value={view} options={[['all', t('friends')], ['board', t('board')]]} onChange={setView} />
       {view === 'all' ? <div className="mt-5 space-y-6">
         {asks.length > 0 && <section><Head>{t('requests')} ({num(asks.length)})</Head><ul className="box divide-y divide-line px-3.5">{asks.map(u => <PersonRow key={u} u={s.users[u]}><RelButton id={u} /></PersonRow>)}</ul></section>}
-        <section>{all.length ? <ul className="box divide-y divide-line px-3.5">{all.map(u => <PersonRow key={u.id} u={u}><Icon label={t('message')} onClick={() => openChat(dmId(s.me, u.id))} className="bg-s2"><MessageCircle size={20} /></Icon><Icon label={t('voiceCall')} onClick={() => startCall(u.id, false)} className="bg-s2"><Phone size={19} /></Icon></PersonRow>)}</ul>
+        <section>{all.length ? <ul className="box divide-y divide-line px-3.5">{all.map(u => <PersonRow key={u.id} u={u}><Icon label={t('message')} onClick={() => openChat(dmId(s.me, u.id))} className="bg-s2"><MessageCircle size={20} /></Icon><CallIcon u={u} className="bg-s2" /></PersonRow>)}</ul>
           : <Empty icon={<Users size={21} />}>{t('noFriends')}</Empty>}
-          <Btn kind="soft" className="mt-3 w-full" onClick={invite}><UserPlus size={19} />{t('invite')}</Btn></section>
+          <Btn kind="soft" className="mt-3 w-full" onClick={shareApp}><UserPlus size={19} />{t('invite')}</Btn></section>
       </div> : <div className="mt-4">
         <div className="mx-auto mb-5 max-w-64"><Pick value={week} options={[['week', t('week')], ['all', t('allTime')]]} onChange={setWeek} /></div>
         {board?.length ? <><Podium rows={board.slice(0, 3)} />{board.length > 3 && <ol className="box relative divide-y divide-line px-4">{board.slice(3).map((r, i) => (
@@ -69,7 +75,7 @@ export function Find() {
       <label className="flex h-13 items-center gap-3 rounded-full bg-s1 px-4.5 text-mute ring-1 ring-line ring-inset focus-within:ring-2 focus-within:ring-acc"><Search size={20} className="shrink-0" /><input autoFocus={matchMedia('(hover: hover)').matches} value={q} onChange={e => setQ(e.target.value)} placeholder={t('search')} aria-label={t('search')} maxLength={40} autoComplete="off" className="h-full min-w-0 flex-1 bg-transparent text-lg text-ink outline-none" />{q && <button aria-label={t('cancel')} onClick={() => setQ('')}><X size={20} /></button>}</label>
       <h2 className="title mt-5 mb-2.5 text-lg">{key ? `"${key}"` : t('everybodyL')}</h2>
       {list ? list.ids.length ? <><ul className="box divide-y divide-line px-3.5">{list.ids.map(u => s.users[u] && <PersonRow key={u} u={s.users[u]}><RelButton id={u} /></PersonRow>)}</ul>{!list.end && <Btn kind="soft" className="mt-3 w-full" onClick={() => say({ t: 'find', q: key, from: list.ids.length })}>{t('more')}</Btn>}</> : <Empty icon={<Search size={21} />}>{t('nobodyFound')}</Empty> : <div className="box h-40 animate-pulse" />}
-      <Btn kind="soft" className="mt-4 w-full" onClick={invite}><UserPlus size={19} />{t('invite')}</Btn>
+      <Btn kind="soft" className="mt-4 w-full" onClick={shareApp}><UserPlus size={19} />{t('invite')}</Btn>
     </PageView>
   );
 }
@@ -83,7 +89,7 @@ export function Person({ id }: { id: string }) {
     <Sheet title={t('profile')} onClose={close}>
       <div className="text-center"><Avatar u={u} size={104} dot className="mx-auto" /><h3 className="title mt-3 text-2xl wrap-anywhere">{u.name}</h3><p className={cx('mt-0.5', u.online ? 'text-good' : 'text-mute')}>{statusText(u)}</p>{u.bio && <p className="mt-2 leading-snug wrap-anywhere">{u.bio}</p>}<p className="mt-1 text-sm text-mute">{info && `${t('friendsN', num(info.friends))}, `}{t('since', monthYear(u.joined))}</p></div>
       <div className="mt-4 empty:hidden"><RelButton id={id} big /></div>
-      {friend && <div className="mt-5 grid grid-cols-3 gap-2.5">{([[MessageCircle, t('message'), () => openChat(dmId(s.me, id))], [Phone, t('voiceCall'), () => startCall(id, false)], [Video, t('videoCall'), () => startCall(id, true)]] as const).map(([I, label, run]) => <button key={label} onClick={run} className="tapp r flex h-20 min-w-0 flex-col items-center justify-center gap-1.5 bg-s2 px-1 text-center text-sm leading-tight font-semibold"><I size={23} className="text-acc" />{label}</button>)}</div>}
+      {friend && <div className="mt-5 grid grid-cols-3 gap-2.5">{([[MessageCircle, MessageCircleOff, 'chat', t('message'), () => openChat(dmId(s.me, id))], [Phone, PhoneOff, 'voice', t('voiceCall'), () => startCall(id, false)], [Video, VideoOff, 'video', t('videoCall'), () => startCall(id, true)]] as const).map(([I, Shut, way, label, run]) => { const why = closed(s, u, way), J = why ? Shut : I; return <button key={way} aria-label={label} aria-disabled={!!why} onClick={() => (why && way !== 'chat' ? toast(why, { bad: true }) : run())} className="tapp r flex h-22 min-w-0 flex-col items-center justify-center gap-1 bg-s2 px-1 text-center text-sm leading-tight font-semibold"><J size={23} className={why ? 'text-mute' : 'text-acc'} />{label}{why && <span className="text-[11px] leading-tight font-medium text-mute">{t('closedNow')}</span>}</button>; })}</div>}
       {s.room && !s.practice && (friend || me?.admin) && !s.room.seats.some(x => x.uid === id) && <Btn className="mt-3 w-full" onClick={() => { if (say({ t: 'invite', uid: id })) { toast(t('invited', u.name)); close(); } }}><Gamepad2 size={20} />{t('toMyTable')}</Btn>}
       {info && <><div className="mt-4"><StatGrid s={statOf(info.stats, id)} dim /></div>{info.matches.length > 0 && <div className="mt-4 [&_ul]:bg-s2"><MatchList list={info.matches.slice(0, 4)} focus={id} /></div>}</>}
       <div className="mt-5 -mr-5 -ml-5 bg-bg px-4 pt-4 empty:hidden"><FeedList scope={id} /></div>

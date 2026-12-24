@@ -9,13 +9,43 @@
 <link rel="icon" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/icon-192.png" />
 <title>Plaxo</title>
-<style>html { background: #100c16; }</style>
+<link rel="preload" as="image" href="/p-wink.webp" />
+<style>
+html { background: #100c16; }
+/* The opening: the P hops, winks, and the name jumps out of it. Two seconds, then the app. It lives here so that it shows before anything else has loaded. */
+.wp { position: relative; display: block; width: 114px; height: 150px; }
+.wp > * { position: absolute; display: block; } .wp > img { inset: 0; width: 100%; height: 100%; }
+.wp > .eo, .wp > .ec { left: 56.7%; top: 25.6%; width: 19.8%; height: 19.7%; overflow: visible; }
+.wp > .ec { opacity: 0; } .wp > .st { left: 78%; top: -4%; width: 34%; opacity: 0; }
+.wink > .eo { animation: eo 2.4s infinite both; } .wink > .ec { animation: ec 2.4s infinite both; } .wink > .st { animation: st 2.4s infinite both; }
+@keyframes eo { 0%, 26% { transform: none; opacity: 1; } 31% { transform: scaleY(.1); opacity: 1; } 32%, 48% { transform: scaleY(.1); opacity: 0; } 49% { transform: scaleY(.1); opacity: 1; } 54%, to { transform: none; } }
+@keyframes ec { 0%, 31% { opacity: 0; } 32%, 48% { opacity: 1; } 49%, to { opacity: 0; } }
+@keyframes st { 0%, 32% { transform: scale(0) rotate(-50deg); opacity: 1; } 40% { transform: scale(1.15) rotate(8deg); opacity: 1; } 47% { transform: scale(.95); opacity: 1; } 54%, to { transform: scale(0) rotate(50deg); opacity: 1; } }
+#splash { position: fixed; inset: 0; z-index: 999; overflow: hidden; background: radial-gradient(60% 42% at 50% 50%, #3d1030, #100c16 78%) #100c16; transition: opacity .2s ease-in; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splash .lock { position: absolute; left: 50%; top: 50%; width: 256px; height: 88px; margin: -44px 0 0 -128px; }
+#splash .wp { position: absolute; left: 71px; top: -31px; animation: hop 2s both; transform-origin: 50% 100%; }
+#splash .wp > * { animation-duration: 2s; animation-iteration-count: 1; }
+@keyframes hop { 0% { transform: none; } 5% { transform: scale(1.09, .88); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 13% { transform: translateY(-34px) scale(.95, 1.06); animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 21% { transform: scale(1.08, .9); } 26% { transform: none; } 33%, 46% { transform: rotate(7deg) scale(1.04); } 52% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .3, 1); } 63% { transform: translate(-100px, -31px) scale(.57); } 68%, to { transform: translate(-94.5px, -31px) scale(.587); } }
+#splash .lax { position: absolute; left: 75px; top: 0; width: 181px; height: 70px; } #splash .lax svg { position: absolute; inset: 0; width: 181px; height: 70px; overflow: visible; fill: #fff; animation: letter .42s calc(1.06s + var(--i) * .07s) cubic-bezier(.25, 1.5, .45, 1) both; }
+@keyframes letter { from { transform: translateX(-46px) scale(.1) rotate(-35deg); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #splash .wp, #splash .lax svg, .wink > * { animation: none !important; } #splash .wp { transform: translate(-94.5px, -31px) scale(.587); } }
+</style>
 </head>
-<body><div id="root"></div>
+<body><div id="splash" aria-hidden="true"><div class="lock">
+  <span class="wp wink"><img src="/p-wink.webp" alt="" /><svg class="eo" viewBox="-55 -72 110 144"><defs><radialGradient id="we" cx=".36" cy=".26" r=".9"><stop stop-color="#5b2140"/><stop offset=".5" stop-color="#2a0c1e"/><stop offset="1" stop-color="#14040d"/></radialGradient></defs><ellipse rx="55" ry="72" fill="url(#we)"/><ellipse cx="-16" cy="-27" rx="22" ry="26" fill="#fff"/><circle cx="20" cy="26" r="11" fill="#fff" opacity=".85"/></svg><svg class="ec" viewBox="-55 -72 110 144"><path d="M-50 16Q0-46 50 16" fill="none" stroke="#2a0c1e" stroke-width="21" stroke-linecap="round"/></svg><svg class="st" viewBox="0 0 40 40"><path d="M20 1c2 11 7 16 18 19-11 3-16 8-18 19-2-11-7-16-18-19C13 17 18 12 20 1Z" fill="#ffd35c"/></svg></span>
+  <span class="lax">
+    <svg viewBox="0 -730 1946 750" style="--i:0;transform-origin:8.5% 62%"><path d="M233 9Q192 9 160 4Q129 0 106 -12Q84 -24 70 -45Q56 -66 50 -100Q43 -133 43 -182V-644Q43 -664 46 -681Q50 -698 66 -709Q82 -720 118 -720Q154 -720 170 -709Q185 -698 189 -681Q193 -664 193 -644V-189Q193 -173 194 -162Q196 -152 200 -146Q205 -140 213 -138Q221 -136 234 -136Q246 -136 258 -133Q271 -130 280 -115Q289 -100 289 -65Q289 -29 280 -13Q271 3 258 6Q246 9 233 9Z"/></svg>
+    <svg viewBox="0 -730 1946 750" style="--i:1;transform-origin:29.5% 62%"><path d="M750 8Q713 8 696 -5Q678 -18 678 -37L688 -54Q682 -44 665 -30Q648 -15 621 -4Q594 8 554 8Q508 8 466 -12Q425 -32 393 -68Q361 -103 342 -148Q324 -193 324 -243Q324 -292 342 -336Q361 -381 394 -416Q426 -450 467 -470Q508 -490 554 -490Q591 -490 617 -480Q643 -469 660 -455Q678 -441 687 -428L679 -442Q678 -466 696 -478Q713 -491 751 -491Q787 -491 802 -480Q818 -469 822 -451Q825 -433 825 -413V-68Q825 -49 822 -31Q818 -13 802 -2Q787 8 750 8ZM576 -141Q602 -141 624 -154Q645 -168 658 -191Q670 -214 670 -242Q670 -271 657 -294Q644 -316 622 -330Q600 -343 574 -343Q545 -343 522 -329Q500 -315 486 -292Q473 -269 473 -240Q473 -213 486 -190Q500 -168 524 -154Q547 -141 576 -141Z"/></svg>
+    <svg viewBox="0 -730 1946 750" style="--i:2;transform-origin:57.9% 62%"><path d="M1337 -470Q1359 -449 1366 -432Q1372 -416 1365 -400Q1358 -383 1337 -361L1226 -241L1337 -121Q1357 -100 1364 -84Q1372 -68 1366 -52Q1360 -35 1337 -14Q1316 6 1300 12Q1284 18 1268 10Q1253 3 1232 -17L1126 -132L1019 -17Q1000 3 984 10Q968 18 952 12Q935 6 914 -14Q893 -35 886 -52Q880 -68 888 -84Q895 -101 914 -121L1025 -241L914 -361Q894 -382 887 -398Q880 -415 886 -432Q893 -449 914 -470Q935 -490 952 -496Q968 -502 984 -494Q1000 -487 1019 -466L1126 -350L1232 -466Q1263 -497 1284 -498Q1306 -500 1337 -470Z"/></svg>
+    <svg viewBox="0 -730 1946 750" style="--i:3;transform-origin:85.6% 62%"><path d="M1668 17Q1621 17 1574 -2Q1528 -20 1490 -54Q1452 -88 1430 -136Q1408 -183 1408 -241Q1408 -295 1428 -342Q1448 -388 1484 -424Q1520 -460 1566 -480Q1613 -501 1666 -501Q1738 -501 1796 -466Q1855 -432 1890 -373Q1925 -314 1925 -242Q1925 -181 1902 -134Q1880 -86 1842 -52Q1805 -18 1760 0Q1714 17 1668 17ZM1666 -134Q1690 -134 1715 -146Q1740 -158 1757 -182Q1774 -206 1774 -243Q1774 -275 1760 -299Q1746 -323 1722 -336Q1697 -350 1665 -350Q1635 -350 1612 -336Q1588 -322 1574 -298Q1559 -273 1559 -242Q1559 -206 1576 -182Q1592 -157 1617 -146Q1642 -134 1666 -134Z"/></svg>
+  </span></div></div>
+<div id="root"></div>
 <script>
+  window.splashAt = performance.now();
   // Very old Android WebViews cannot draw this app. Say what to do instead of showing a broken screen.
   if (!(window.CSS && CSS.supports('color', 'color-mix(in srgb, red, blue)')))
-    document.getElementById('root').innerHTML = '<div style="color:#fff;font:18px/1.5 sans-serif;padding:80px 28px;text-align:center"><h1>Plaxo</h1><p>তোমার ফোনের Android System WebView (বা ব্রাউজার) অনেক পুরোনো। Play Store থেকে আপডেট করে আবার খোলো।</p><p>Please update Android System WebView (or your browser), then open this again.</p><p><a style="color:#ff8fb0" href="https://play.google.com/store/apps/details?id=com.google.android.webview">Play Store</a></p></div>';
+    document.getElementById('splash').remove(), document.getElementById('root').innerHTML = '<div style="color:#fff;font:18px/1.5 sans-serif;padding:80px 28px;text-align:center"><h1>Plaxo</h1><p>তোমার ফোনের Android System WebView (বা ব্রাউজার) অনেক পুরোনো। Play Store থেকে আপডেট করে আবার খোলো।</p><p>Please update Android System WebView (or your browser), then open this again.</p><p><a style="color:#ff8fb0" href="https://play.google.com/store/apps/details?id=com.google.android.webview">Play Store</a></p></div>';
 </script>
 <script type="module" src="/src/main.tsx"></script></body>
 </html>

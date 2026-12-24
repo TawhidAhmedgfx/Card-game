@@ -1,8 +1,11 @@
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { applyPrefs, back, connect, endPractice, findServer, get, openTarget, set, useStore, type Page } from './store';
-import { onBack, tableMode } from './native';
+import { onBack, saidReady, tableMode } from './native';
+import { endSplash, hurrySplash } from './splash';
+import { UpdateScreen, greetNew } from './Update';
+import { CodeSheet } from './Share';
 import { wakeSound } from './sound';
 import { t } from './i18n';
 import { Avatar, Btn, Logo, cx, loadArt } from './ui';
@@ -20,6 +23,9 @@ import { CardSettings, Settings } from './Settings';
 import { TableScreen } from './Table';
 import { CallScreen } from './Call';
 
+/** A shared link may carry a table code: /?t=4821 */
+let linkCode = /^\d{4}$/.exec(new URLSearchParams(location.search).get('t') ?? '')?.[0] ?? '';
+if (linkCode) history.replaceState(null, '', '/');
 function Screen({ p }: { p: Page }) {
   switch (p.k) {
     case 'cards': return <CardRoom />; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
@@ -30,7 +36,9 @@ function Screen({ p }: { p: Page }) {
 }
 function App() {
   const { token, ready, room, tableOpen, stack, person, link, server } = useStore(s => s), table = !!room && tableOpen;
-  useEffect(() => { loadArt(); void findServer(); connect(); }, []);
+  const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
+  useEffect(() => { loadArt(); void findServer(); connect(); saidReady(); endSplash(); greetNew(); }, []);
+  useEffect(() => { if (calls) hurrySplash(); }, [calls]);
   useEffect(() => { tableMode(table); }, [table]);
   return (
     <>
@@ -38,7 +46,8 @@ function App() {
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
       {table && <TableScreen room={room} />}
       {person && <Person id={person} />}
-      <CallScreen /><Toast />
+      {code && ready && !table && <CodeSheet first={code} onClose={() => { linkCode = ''; setCode(''); }} />}
+      <CallScreen /><UpdateScreen /><Toast />
     </>
   );
 }

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bot, Eye, GraduationCap, Hand as HandIcon, LogOut, Menu, MessageSquareText, Mic, MicOff, Music2, PhoneOff, Plus, RotateCw, SendHorizontal, Smile, UserMinus, UserPlus, Video, VideoOff, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Armchair, Bot, Eye, GraduationCap, Hand as HandIcon, LogOut, Menu, MessageSquareText, Mic, MicOff, Music2, PhoneOff, Plus, RotateCw, SendHorizontal, Share2, Smile, UserMinus, UserPlus, Video, VideoOff, Volume2, X } from 'lucide-react';
 import { GAMES, isDeal, scoresOf, type GameView } from '../shared/table';
 import { REACTIONS, type RoomView, type VoiceMember } from '../shared/protocol';
-import { again, leaveTable, people, react, say, set, setIdeas, setPrefs, skipDeal, toast, useStore } from './store';
+import { again, leaveTable, react, say, set, setIdeas, setPrefs, skipDeal, toast, useStore } from './store';
 import { num, pick, seatName, signed, t } from './i18n';
 import { voice } from './rtc';
 import { sfx } from './sound';
 import { Avatar, Btn, Icon, Sheet, Switch, cx, tableSrc } from './ui';
 import { Rules } from './rules';
 import { OptsForm } from './Games';
+import { CodeSheet, ShareSheet, SwapSheet, WantSheet } from './Share';
 import { rotate } from './native';
 import { place, type Box } from './place';
 import { Playing, Seat } from './Play';
@@ -31,11 +32,14 @@ export function TableScreen({ room }: { room: RoomView }) {
   const s = useStore(x => x), v = room.view, practice = !!s.practice, watching = room.mySeat < 0, [ref, box] = useBox();
   if (box) { box.lift = box.wide && practice && !!v && s.prefs.teach; box.tall = !box.wide && room.game === 'marriage' && !!v; }
   const boss = !practice && (room.host === s.me || !!s.users[s.me]?.admin);
-  const [panel, setPanel] = useState<'menu' | 'quit' | 'emo' | 'score' | 'chat' | 'eyes' | 'ask' | null>(null), [sure, setSure] = useState(-1), ch = `room:${room.code}`, inVoice = s.voiceCh === ch, members = practice ? [] : s.members, close = () => setPanel(null);
+  const [panel, setPanel] = useState<'menu' | 'quit' | 'emo' | 'score' | 'chat' | 'eyes' | 'ask' | 'want' | 'code' | 'swap' | null>(null), [sure, setSure] = useState(-1), ch = `room:${room.id}`, inVoice = s.voiceCh === ch, members = practice ? [] : s.members, close = () => setPanel(null);
   const mayTalk = !watching || room.talk.includes(s.me), round = 'size-10.5 bg-black/45 text-white backdrop-blur-md', chat = panel === 'chat', asked = room.asks.includes(s.me);
   useEffect(() => { if (chat && s.unsaid) set({ unsaid: 0 }); }, [chat, s.unsaid]);
   useEffect(() => { if (watching && s.members.some(m => m.sid === s.sid) && !mayTalk) voice.leave(); }, [mayTalk]);
-  const join = () => (s.voiceCh ? toast(t('endFirst')) : void voice.join(ch));
+  const join = () => (s.off.voice ? toast(t('e_off_voice'), { bad: true }) : s.voiceCh ? toast(t('endFirst')) : void voice.join(ch)), cam = () => (s.off.video && !s.cam ? toast(t('e_off_video'), { bad: true }) : void voice.setCam(!s.cam));
+  // Somebody who watches would like to play. Without a free seat the host says who makes room.
+  const want = boss ? room.wants.find(w => room.watchers.includes(w.uid)) : undefined, asking = watching && room.wants.some(w => w.uid === s.me), full = !!v && !room.hold && room.seats.every(x => x.uid);
+  const accept = () => (want!.seat < 0 && full ? setPanel('swap') : say({ t: 'letPlay', uid: want!.uid, ok: true }));
   return (
     <div className="sides fixed inset-0 z-20 text-white" style={{ background: `radial-gradient(75% 90% at 50% 38%, ${ROOM[s.prefs.table]}, #0a0b10 88%)` }}><div ref={ref} className="relative size-full overflow-hidden">
       {box && <>
@@ -50,7 +54,7 @@ export function TableScreen({ room }: { room: RoomView }) {
           <div className="flex shrink-0 items-center gap-2">
             {!practice && mayTalk && (inVoice ? <>
               <Icon label={t(s.mic ? 'micOff' : 'micOn')} onClick={() => voice.setMic(!s.mic)} className={s.mic ? cx(round, 'bg-good/85') : 'size-10.5 bg-bad text-white'}>{s.mic ? <Mic size={19} /> : <MicOff size={19} />}</Icon>
-              {box.wide && <Icon label={t(s.cam ? 'camOff' : 'camOn')} onClick={() => voice.setCam(!s.cam)} className={round}>{s.cam ? <Video size={20} /> : <VideoOff size={20} />}</Icon>}
+              {box.wide && <Icon label={t(s.cam ? 'camOff' : 'camOn')} onClick={cam} className={cx(round, s.off.video && 'opacity-45')}>{s.cam ? <Video size={20} /> : <VideoOff size={20} />}</Icon>}
               <Icon label={t('leaveVoice')} onClick={() => voice.leave()} className="size-10.5 bg-bad text-white"><PhoneOff size={18} /></Icon>
             </> : <button aria-label={t('voice')} onClick={join} className="tapp flex h-10.5 min-w-10.5 items-center justify-center gap-2 rounded-full bg-good px-3 text-[15px] font-bold text-[#04130c]"><Mic size={18} />{box.wide && t('voice')}{members.length > 0 && ` ${num(members.length)}`}</button>)}
             {watching && !mayTalk && <button aria-label={t(asked ? 'asked' : 'askTalk')} disabled={asked} onClick={() => say({ t: 'askTalk' })} className="tapp flex h-10.5 items-center gap-2 rounded-full bg-good px-3.5 text-[15px] font-bold text-[#04130c] disabled:opacity-60"><HandIcon size={18} />{box.wide && t(asked ? 'asked' : 'askTalk')}</button>}
@@ -59,10 +63,11 @@ export function TableScreen({ room }: { room: RoomView }) {
             <Icon label={t('menu')} className={round} onClick={() => setPanel('menu')}><Menu size={21} /></Icon>
           </div>
         </div>
-        {watching && v && <p className="bottom absolute bottom-0 left-0 z-20 m-2.5 flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 text-sm font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('youWatch')}</p>}
+        {watching && <div className="bottom pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 p-2.5 [--pb:10px]">{v && <p className="flex min-h-10 items-center gap-2 rounded-full bg-black/45 px-4 text-sm font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('youWatch')}</p>}<Btn className="pointer-events-auto ml-auto min-h-11 px-5" disabled={asking} onClick={() => setPanel('want')}><Armchair size={19} />{t(asking ? 'wantSent' : 'wantPlay')}</Btn></div>}
         {practice && v && isDeal(v) && <button onClick={skipDeal} className="bottom absolute right-0 bottom-0 z-40 m-3 h-10 rounded-full bg-white/18 px-5 font-semibold backdrop-blur-md">{t('skip')}</button>}
         <Crowd room={room} box={box} />
-        {!watching && !practice && room.asks.slice(0, 1).map(u => <div key={u} className="sheet absolute inset-x-0 top-16 z-40 mx-auto flex w-fit max-w-[92%] items-center gap-3 rounded-2xl bg-s1 py-2.5 pr-2.5 pl-3.5 text-ink shadow-2xl"><Avatar u={s.users[u]} size={36} /><span className="leading-tight font-medium">{t('xWantsTalk', s.users[u]?.name ?? '')}</span><Btn kind="soft" className="min-h-10 px-4" onClick={() => say({ t: 'allowTalk', uid: u, ok: false })}>{t('no')}</Btn><Btn className="min-h-10 px-4" onClick={() => say({ t: 'allowTalk', uid: u, ok: true })}>{t('allow')}</Btn></div>)}
+        {want && <div key={want.uid} role="alertdialog" aria-label={t('xWants', s.users[want.uid]?.name ?? '')} className="sheet absolute inset-x-0 top-16 z-41 mx-auto w-fit max-w-[92%] rounded-3xl bg-s1 p-3 text-ink shadow-2xl"><div className="flex items-center gap-3"><Avatar u={s.users[want.uid]} size={40} /><span className="min-w-0 flex-1 leading-tight font-semibold">{want.seat >= 0 && room.seats[want.seat] ? t('xWantsFor', s.users[want.uid]?.name ?? '', seatName(room.seats[want.seat])) : t('xWants', s.users[want.uid]?.name ?? '')}</span></div><div className="mt-2.5 flex gap-2.5"><Btn kind="soft" className="min-h-10 flex-1" onClick={() => say({ t: 'letPlay', uid: want.uid, ok: false })}>{t('no')}</Btn><Btn className="min-h-10 min-w-32 flex-1" onClick={accept}><UserPlus size={18} />{t('letIn')}</Btn></div></div>}
+        {!watching && !practice && !want && room.asks.slice(0, 1).map(u => <div key={u} className="sheet absolute inset-x-0 top-16 z-40 mx-auto flex w-fit max-w-[92%] items-center gap-3 rounded-2xl bg-s1 py-2.5 pr-2.5 pl-3.5 text-ink shadow-2xl"><Avatar u={s.users[u]} size={36} /><span className="leading-tight font-medium">{t('xWantsTalk', s.users[u]?.name ?? '')}</span><Btn kind="soft" className="min-h-10 px-4" onClick={() => say({ t: 'allowTalk', uid: u, ok: false })}>{t('no')}</Btn><Btn className="min-h-10 px-4" onClick={() => say({ t: 'allowTalk', uid: u, ok: true })}>{t('allow')}</Btn></div>)}
         {panel === 'emo' && <><button aria-label={t('close')} className="absolute inset-0 z-30" onClick={close} /><div className="sheet absolute top-16 right-2.5 z-40 grid grid-cols-6 gap-0.5 rounded-3xl bg-black/75 p-2 backdrop-blur-xl max-sm:grid-cols-4">{REACTIONS.map(e => <button key={e} className="tapp size-12 text-[28px]" onClick={() => { react(e); close(); }}>{e}</button>)}</div></>}
         {chat && <TableChat room={room} box={box} onClose={close} />}
         {room.hold && v && <Hold room={room} box={box} onAsk={() => setPanel('ask')} />}
@@ -74,7 +79,8 @@ export function TableScreen({ room }: { room: RoomView }) {
         <div className="r divide-y divide-line bg-s2 px-4">
           {practice ? <Switch on={s.prefs.teach} onChange={teach => setPrefs({ teach })} label={t('tutorTrain')} note={t('tutorTrainNote')} icon={<GraduationCap size={21} className="text-acc" />} /> : !watching && <Switch on={s.prefs.ideas} onChange={setIdeas} label={t('tutorReal')} note={t('tutorRealNote')} icon={<GraduationCap size={21} className="text-acc" />} />}
           <button onClick={() => { close(); void rotate(); }} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><RotateCw size={21} className="text-acc" />{t('turnPhone')}</button>
-          {inVoice && !box?.wide && <Switch on={s.cam} onChange={on => void voice.setCam(on)} label={t('camOn')} icon={<Video size={21} className="text-acc" />} />}
+          {!practice && !watching && <button onClick={() => setPanel('ask')} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><Share2 size={21} className="text-acc" /><span className="flex-1">{t('shareCode')}</span><b className="title text-lg tracking-wider">{num(room.code)}</b></button>}
+          {inVoice && !box?.wide && <Switch on={s.cam} onChange={cam} label={t('camOn')} icon={<Video size={21} className="text-acc" />} />}
           <Switch on={s.prefs.sfx} onChange={x => setPrefs({ sfx: x })} label={t('sfx')} icon={<Volume2 size={21} className="text-acc" />} /><Switch on={s.prefs.music} onChange={x => setPrefs({ music: x })} label={t('music')} icon={<Music2 size={21} className="text-acc" />} />
         </div>
         {!practice && v && <><h3 className="title mt-5 mb-3 text-lg">{t('playersT')}</h3><ul className="r divide-y divide-line bg-s2 px-4">{room.seats.map((p, i) => <li key={i} className="flex min-h-14 items-center gap-3"><Avatar u={p.uid ? s.users[p.uid] : null} name={seatName(p)} bot={!p.uid} size={36} /><span className="min-w-0 flex-1 truncate font-medium">{i === room.mySeat ? t('you') : p.uid ? s.users[p.uid]?.name ?? p.name : seatName(p)}</span>{!p.uid ? <Btn kind="soft" className="min-h-10 bg-s1! px-3.5" onClick={() => setPanel('ask')}><UserPlus size={17} />{t('call')}</Btn> : boss && i !== room.mySeat && <Btn kind={sure === i ? 'bad' : 'soft'} className={cx('min-h-10 px-3.5', sure !== i && 'bg-s1! text-bad!')} onClick={() => { if (sure !== i) return setSure(i); say({ t: 'kick', seat: i }); setSure(-1); close(); }}><UserMinus size={17} />{t('removeP')}</Btn>}</li>)}</ul></>}
@@ -82,7 +88,9 @@ export function TableScreen({ room }: { room: RoomView }) {
         <h3 className="title mt-5 mb-3 text-lg">{t('rules')}</h3><Rules game={room.game} />
         <Btn kind="bad" className="mt-5 w-full" onClick={() => setPanel('quit')}><LogOut size={19} />{t('leave')}</Btn></Sheet>}
       {panel === 'quit' && <Sheet title={t('leaveQ')} onClose={close}><p className="text-mute">{t(practice ? 'leavePractice' : v && !watching ? 'leavePlay' : 'leaveLobby')}</p><div className="mt-5 flex gap-3"><Btn kind="soft" className="flex-1" onClick={close}>{t('stay')}</Btn><Btn kind="bad" className="flex-1" onClick={() => { close(); leaveTable(); }}>{t('leave')}</Btn></div></Sheet>}
-      {panel === 'ask' && <AskSheet room={room} onClose={close} />}
+      {panel === 'ask' && <ShareSheet room={room} onClose={close} />}
+      {panel === 'want' && <WantSheet room={room} onClose={close} onCode={() => setPanel('code')} />}{panel === 'code' && <CodeSheet onClose={close} />}
+      {panel === 'swap' && want && <SwapSheet room={room} uid={want.uid} onClose={close} />}
     </div></div>
   );
 }
@@ -98,10 +106,6 @@ function Hold({ room, box, onAsk }: { room: RoomView; box: Box; onAsk: () => voi
     </div>
   );
 }
-function AskSheet({ room, onClose }: { room: RoomView; onClose: () => void }) {
-  const s = useStore(x => x), free = people(s).filter(u => !room.seats.some(x => x.uid === u.id));
-  return <Sheet title={t('whom')} onClose={onClose}><p className="mb-2 text-mute">{t('code')} <b className="title text-lg text-ink">{num(room.code)}</b></p>{free.length ? <ul className="divide-y divide-line">{free.map(u => <InviteRow key={u.id} id={u.id} />)}</ul> : <p className="text-mute">{t('nobodyLeft')}</p>}</Sheet>;
-}
 /** What people who only watch say or send. They have no seat, so it floats in at the side. */
 function Crowd({ room, box }: { room: RoomView; box: Box }) {
   const { bubbles, reacts, users } = useStore(s => s), out = Object.values(bubbles).filter(b => !room.seats.some(x => x.uid === b.uid)).slice(-3), emo = reacts.filter(r => r.seat < 0);
@@ -111,13 +115,13 @@ function Crowd({ room, box }: { room: RoomView; box: Box }) {
   </>;
 }
 function TableChat({ room, box, onClose }: { room: RoomView; box: Box; onClose: () => void }) {
-  const { users, me } = useStore(s => s), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null);
+  const { users, me, off } = useStore(s => s), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [room.said.length]);
   return (
     <aside aria-label={t('tableChat')} className={cx('sheet absolute z-40 flex flex-col bg-black/80 backdrop-blur-xl', box.wide ? 'inset-y-0 right-0 w-76 max-w-[45%]' : 'inset-x-0 bottom-0 h-[52%] rounded-t-3xl')}>
       <header className="flex items-center justify-between py-1 pr-1.5 pl-4"><b className="font-semibold">{t('tableChat')}</b><Icon label={t('close')} onClick={onClose}><X size={21} /></Icon></header>
       <div className="noscroll min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 pb-2">{!room.said.length && <p className="pt-6 text-center text-white/60">{t('noMsgs')}</p>}{room.said.map(m => <div key={m.id} className="flex items-start gap-2.5"><Avatar u={users[m.uid]} size={28} /><p className="min-w-0 leading-snug wrap-anywhere"><b className={cx('font-semibold', m.uid === me ? 'text-gold' : 'text-white/65')}>{m.uid === me ? t('you') : users[m.uid]?.name}</b><br />{m.text}</p></div>)}<div ref={end} /></div>
-      <form className="bottom flex gap-2 p-2.5 [--pb:10px]" onSubmit={e => { e.preventDefault(); const x = text.trim(); if (x && say({ t: 'say', text: x })) setText(''); }}><input aria-label={t('sayHere')} value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder={t('sayHere')} className="h-11 min-w-0 flex-1 rounded-full bg-white/14 px-4 outline-none placeholder:text-white/50" /><button aria-label={t('send')} disabled={!text.trim()} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="btn main size-11 min-h-0 shrink-0 rounded-full! p-0"><SendHorizontal size={19} /></button></form>
+      {off.chat ? <p className="bottom px-4 pt-2 text-center text-white/70 [--pb:14px]">{t('chatClosed')}</p> : <form className="bottom flex gap-2 p-2.5 [--pb:10px]" onSubmit={e => { e.preventDefault(); const x = text.trim(); if (x && say({ t: 'say', text: x })) setText(''); }}><input aria-label={t('sayHere')} value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder={t('sayHere')} className="h-11 min-w-0 flex-1 rounded-full bg-white/14 px-4 outline-none placeholder:text-white/50" /><button aria-label={t('send')} disabled={!text.trim()} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="btn main size-11 min-h-0 shrink-0 rounded-full! p-0"><SendHorizontal size={19} /></button></form>}
     </aside>
   );
 }
@@ -134,18 +138,15 @@ function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[];
       })}
       <div className="absolute left-1/2 z-20 flex w-[min(56%,360px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-center max-sm:w-[50%]" style={{ top: box.wide ? '49%' : '39%' }}>
         {res ? <div><p className="title text-2xl">{(() => { const w = res.rows.slice(0, res.winners), me = practice ? 'me' : s.me; return w.length === 1 && w[0].uid === me ? t('youWon') : t('xWon', w.map(r => (r.uid === me ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r))).join(t('and'))); })()}</p><p className="mt-1 text-sm leading-snug text-white/70">{res.rows.map(r => `${r.uid === (practice ? 'me' : s.me) ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r)} ${signed(r.score)}`).join(', ')}</p></div>
-          : !practice && <div><p className="text-sm text-white/65">{t('code')}</p><p className="title text-5xl tracking-[.14em]">{num(room.code)}</p></div>}
+          : !practice && !watching && <button aria-label={t('shareCode')} onClick={() => { sfx('tap'); setAsk(true); }} className="tapp"><span className="block text-sm text-white/65">{t('code')}</span><span data-code className="title block text-5xl tracking-[.14em]">{num(room.code)}</span></button>}
+        {!practice && !watching && <button onClick={() => { sfx('tap'); setAsk(true); }} className="tapp flex min-h-10 items-center gap-2 rounded-full bg-white px-4.5 text-[15px] font-bold text-[#14151f]"><Share2 size={17} />{t('shareCode')}</button>}
         {host ? <Btn className="min-h-12 px-9 text-lg" onClick={again}>{t(res ? 'again' : 'start')}</Btn> : <p className="rounded-full bg-black/45 px-5 py-2.5 font-medium">{t('hostStarts', s.users[room.host]?.name ?? '')}</p>}
         {!practice && host && room.seats.length < g.max && <button onClick={() => { sfx('tap'); say({ t: 'bot' }); }} className="tapp flex min-h-10 items-center gap-2 rounded-full bg-black/40 px-4 text-[15px] font-semibold"><Bot size={18} />{t('addBot')}</button>}
         {!practice && room.seats.length < g.min && <p className="text-[13px] text-white/65">{g.min === 4 ? t('botsFill') : ''}</p>}
       </div>
-      {ask && <AskSheet room={room} onClose={() => setAsk(false)} />}
+      {ask && <ShareSheet room={room} onClose={() => setAsk(false)} />}
     </>
   );
-}
-function InviteRow({ id }: { id: string }) {
-  const u = useStore(s => s.users[id]), [done, setDone] = useState(false);
-  return u ? <li className="flex min-h-16 items-center gap-3"><Avatar u={u} size={44} dot /><span className="flex-1 truncate font-medium">{u.name}</span><Btn className="min-h-10 px-4" disabled={done} onClick={() => { if (say({ t: 'invite', uid: id })) setDone(true); }}>{done ? t('called') : <><UserPlus size={17} />{t('call')}</>}</Btn></li> : null;
 }
 function Scores({ room, v }: { room: RoomView; v: GameView }) {
   const sc = scoresOf(v), name = (i: number) => (i === v.me ? t('you') : seatName(room.seats[i]));

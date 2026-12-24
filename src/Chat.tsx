@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, CheckCheck, Copy, Gamepad2, Image as ImageIcon, Info, Keyboard, Mic, Pause, PencilLine, Phone, PhoneMissed, Play, SendHorizontal, Smile, Trash2, Users, Video } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, Copy, Gamepad2, Image as ImageIcon, Info, Keyboard, Mic, Pause, PencilLine, Phone, PhoneMissed, Play, SendHorizontal, Smile, Trash2, Users } from 'lucide-react';
 import { dmId, isGroup, type Msg } from '../shared/protocol';
-import { back, go, infoText, joinRoom, markRead, mayWrite, nameIn, openChat, people, preview, say, sendFile, sendText, set, startCall, toast, unread, useStore } from './store';
+import { back, go, infoText, joinRoom, markRead, mayWrite, nameIn, openChat, people, preview, say, sendFile, sendText, set, setAccount, toast, unread, useStore } from './store';
 import { clock, day, num, t } from './i18n';
 import { fileUrl, mmss, record, shrink, type Recording } from './media';
 import { buzz } from './native';
 import { sfx } from './sound';
 import { Avatar, Btn, GroupPic, Icon, Pill, Sheet, cx } from './ui';
-import { RelButton, statusText } from './Friends';
+import { CallIcon, RelButton, closed, statusText } from './Friends';
 import { NickSheet } from './Group';
 import { choosePicture } from './Crop';
 import { Viewer } from './Feed';
@@ -33,7 +33,7 @@ export function Inbox() {
 }
 
 export function Chat({ conv }: { conv: string }) {
-  const s = useStore(x => x), list = s.msgs[conv] ?? [], g = isGroup(conv) ? s.groups[conv] : null, u = g || isGroup(conv) ? null : s.users[other(conv, s.me)], ok = mayWrite(s, conv), [menu, setMenu] = useState<Msg | null>(null), [nick, setNick] = useState(false);
+  const s = useStore(x => x), list = s.msgs[conv] ?? [], g = isGroup(conv) ? s.groups[conv] : null, u = g || isGroup(conv) ? null : s.users[other(conv, s.me)], ok = mayWrite(s, conv), mineOff = !s.off.chat && !s.account.chat, shut = s.off.chat ? t('chatClosed') : mineOff ? t('myChatOff') : u && closed(s, u, 'chat'), [menu, setMenu] = useState<Msg | null>(null), [nick, setNick] = useState(false);
   const box = useRef<HTMLDivElement>(null), far = useRef<number | null>(null), [, tick] = useState(0), ty = s.typing[conv], typing = ty && Date.now() - ty.at < 4000 ? s.users[ty.uid] : null;
   const seen = u ? s.reads[conv]?.[u.id] ?? 0 : 0, lastMine = list.findLast(m => m.from === s.me && m.id > 0 && ['text', 'image', 'voice'].includes(m.kind))?.id;
   useEffect(() => { markRead(conv); }, [conv, list.length]);
@@ -49,14 +49,14 @@ export function Chat({ conv }: { conv: string }) {
       <header className="top border-b border-line bg-s1 pb-2 [--pt:8px]"><div className="mx-auto flex max-w-2xl items-center gap-1.5 px-1.5">
         <Icon label={t('back')} onClick={back}><ArrowLeft size={23} /></Icon>
         <button onClick={() => (g ? go({ k: 'group', id: g.id }) : u && set({ person: u.id }))} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">{u ? <Avatar u={u} size={42} dot /> : <GroupPic g={g} size={42} />}<span className="min-w-0"><b className="block truncate text-lg leading-tight font-semibold">{title}</b><span className={cx('block truncate text-sm', typing || u?.online ? 'text-good' : 'text-mute')}>{typing ? (u ? t('typing') : t('xTyping', nameIn(s, conv, typing.id))) : u ? statusText(u) : t('membersN', num(g?.members.length ?? 0))}</span></span></button>
-        {u ? <>{ok && <><Icon label={t('voiceCall')} onClick={() => startCall(u.id, false)}><Phone size={20} /></Icon><Icon label={t('videoCall')} onClick={() => startCall(u.id, true)}><Video size={21} /></Icon></>}<Icon label={t('nickname')} onClick={() => setNick(true)}><PencilLine size={19} /></Icon></> : g && <Icon label={t('groupInfo')} onClick={() => go({ k: 'group', id: g.id })}><Info size={22} /></Icon>}
+        {u ? <>{ok && <><CallIcon u={u} /><CallIcon u={u} video /></>}<Icon label={t('nickname')} onClick={() => setNick(true)}><PencilLine size={19} /></Icon></> : g && <Icon label={t('groupInfo')} onClick={() => go({ k: 'group', id: g.id })}><Info size={22} /></Icon>}
       </div></header>
       <div ref={box} onScroll={more} className="noscroll min-h-0 flex-1 overflow-y-auto"><div className="mx-auto flex min-h-full max-w-2xl flex-col justify-end px-3.5 py-4">
         {!list.length && <p className="m-auto text-mute">{t('noMsgs')}</p>}
         {list.map((m, i) => <Bubble key={m.cid ?? m.id} m={m} prev={list[i - 1]} next={list[i + 1]} mine={m.from === s.me} group={!u} state={m.id < 0 ? 'wait' : m.id === lastMine && u ? (seen >= m.id ? 'seen' : 'sent') : null} onMenu={() => { buzz(20); setMenu(m); }} />)}
         {typing && <div className="mt-2 flex items-center gap-2"><Avatar u={typing} size={28} /><span className="flex gap-1 rounded-2xl bg-s2 px-3.5 py-3">{[0, 1, 2].map(i => <span key={i} className="live size-2 rounded-full bg-mute" style={{ animationDelay: `${i * 0.2}s` }} />)}</span></div>}
       </div></div>
-      {ok ? <Writer conv={conv} /> : <div className="bottom border-t border-line bg-s1 px-4 pt-3 [--pb:12px]"><div className="mx-auto max-w-md space-y-2.5 text-center"><p className="text-mute">{u && s.rels[u.id] === 'blocked' ? t('youBlocked') : t('notFriends')}</p>{u && <RelButton id={u.id} big />}</div></div>}
+      {ok && shut ? <div role="status" className="bottom flex flex-wrap items-center justify-center gap-3 border-t border-line bg-s1 px-4 pt-3 text-center text-mute [--pb:14px]">{shut}{mineOff && <Btn className="min-h-10 px-4" onClick={() => setAccount({ chat: true })}>{t('turnOn')}</Btn>}</div> : ok ? <Writer conv={conv} /> : <div className="bottom border-t border-line bg-s1 px-4 pt-3 [--pb:12px]"><div className="mx-auto max-w-md space-y-2.5 text-center"><p className="text-mute">{u && s.rels[u.id] === 'blocked' ? t('youBlocked') : t('notFriends')}</p>{u && <RelButton id={u.id} big />}</div></div>}
       {menu && <Sheet title={t('message')} onClose={() => setMenu(null)}><div className="divide-y divide-line">
         {menu.kind === 'text' && <button onClick={() => { void navigator.clipboard?.writeText(menu.text).then(() => toast(t('copied'))).catch(() => {}); setMenu(null); }} className="flex min-h-14 w-full items-center gap-3.5 font-semibold"><Copy size={20} />{t('copy')}</button>}
         {menu.from === s.me && <button onClick={() => { say({ t: 'unsend', id: menu.id }); setMenu(null); }} className="flex min-h-14 w-full items-center gap-3.5 font-semibold text-bad"><Trash2 size={20} />{t('unsend')}</button>}</div></Sheet>}

@@ -3,6 +3,7 @@ interface Shell {
   table(on: boolean): void; minimize(): void; speak(text: string, lang: string): void; buzz(ms: number): void; bars(color: string, light: boolean): void;
   signIn(server: string, token: string): void; signOut(): void; language(lang: string): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
   callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string; update(url: string, version: string): void; rotate(): void;
+  share(text: string): void; refresh(server: string): void; restart(): void; ready(): void;
 }
 const shell = (globalThis as any).Shell as Shell | undefined;
 export const isApp = !!shell;
@@ -24,9 +25,13 @@ export const batteryOk = () => safe(() => shell!.batteryOk(), true);
 export const callAudio = (on: boolean, speaker = true) => { safe(() => shell!.callAudio(on, speaker), undefined); };
 export const takeOpen = () => safe(() => shell!.takeOpen(), '');
 export const clearNotices = () => { safe(() => shell!.clearNotices(), undefined); };
-export const appVersion = () => safe(() => shell!.version(), __VERSION__);
-/** Downloads and installs a new version. Android asks the person once. */
-export const startUpdate = (url: string, version: string) => safe(() => { shell!.update(url, version); return true; }, false);
+export const shareShell = (text: string) => safe(() => { shell!.share(text); return true; }, false);
+/** Fetches the new version inside the app. Only when the Android part itself changed, Android installs it and asks once. */
+export const startUpdate = (server: string) => safe(() => { shell!.refresh(server); return true; }, false);
+/** Opens the version that was just fetched. */
+export const restart = () => { if (!safe(() => { shell!.restart(); return true; }, false)) location.reload(); };
+/** This version works. Without this word the app goes back to the one before. */
+export const saidReady = () => { safe(() => shell!.ready(), undefined); };
 export function onUpdate(cb: (state: string) => void) { (globalThis as any).onShellUpdate = cb; }
 /** Turns the screen even when the phone's own auto-rotate is off. */
 export async function rotate() {

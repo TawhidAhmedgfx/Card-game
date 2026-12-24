@@ -43,6 +43,10 @@ export const GroupPic = ({ g, size = 44 }: { g?: Group | null; size?: number }) 
   return g?.photo ? <img src={`${server}/api/avatar/${g.id}?v=${g.photo}`} alt="" draggable={false} className="block shrink-0 rounded-full bg-s2 object-cover" style={{ width: size, height: size }} />
     : <span className="grid shrink-0 place-items-center rounded-full text-white" style={{ width: size, height: size, background: `linear-gradient(150deg, var(--acc), var(--hot))` }}><Users size={size * 0.46} /></span>;
 };
+/** Our character, winking every now and then. The drawing and its movement are shared with the opening in index.html. */
+export const WinkP = ({ h = 150, className }: { h?: number; className?: string }) => (
+  <span aria-hidden className={cx('wp wink', className)} style={{ width: h * 0.76, height: h }}><img src="/p-wink.webp" alt="" draggable={false} /><svg className="eo" viewBox="-55 -72 110 144"><ellipse rx="55" ry="72" fill="#2a0c1e" /><ellipse cx="-16" cy="-27" rx="22" ry="26" fill="#fff" /><circle cx="20" cy="26" r="11" fill="#fff" opacity=".85" /></svg><svg className="ec" viewBox="-55 -72 110 144"><path d="M-50 16Q0-46 50 16" fill="none" stroke="#2a0c1e" strokeWidth="21" strokeLinecap="round" /></svg><svg className="st" viewBox="0 0 40 40"><path d="M20 1c2 11 7 16 18 19-11 3-16 8-18 19-2-11-7-16-18-19C13 17 18 12 20 1Z" fill="#ffd35c" /></svg></span>
+);
 /** The name: our mascot is the P. */
 export const Logo = ({ h = 34, className }: { h?: number; className?: string }) => (
   <span role="img" aria-label="Plaxo" className={cx('inline-flex items-start', className)} style={{ height: h }}><img src="/p.png" alt="" draggable={false} style={{ height: h }} /><svg viewBox="0 -730 1946 750" style={{ height: h * 0.79, marginLeft: h * 0.09 }} aria-hidden><path d={LAXO} fill="currentColor" /></svg></span>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Bell, Gamepad2, Heart, Megaphone, MessageCircle, Swords, UserPlus, Users } from 'lucide-react';
+import { Bell, Gamepad2, Heart, Megaphone, MessageCircle, Reply, Swords, ThumbsUp, UserPlus, Users } from 'lucide-react';
 import { noteOpen, noteText, openTarget, say, set, useStore } from './store';
 import { age, t } from './i18n';
 import { Avatar, Empty, PageView, cx } from './ui';
 import { RelButton } from './Friends';
 
-const ICON = { like: [Heart, '#f0335f'], comment: [MessageCircle, '#2b97ff'], request: [UserPlus, '#8f5bff'], friend: [Users, '#27c587'], take: [Swords, '#ff8a3d'], invite: [Gamepad2, '#1ea97c'], group: [Users, '#2b97ff'], news: [Megaphone, '#e0a21e'] } as const;
+const ICON = { like: [Heart, '#f0335f'], comment: [MessageCircle, '#2b97ff'], reply: [Reply, '#2b97ff'], clike: [ThumbsUp, '#f0335f'], request: [UserPlus, '#8f5bff'], friend: [Users, '#27c587'], take: [Swords, '#ff8a3d'], invite: [Gamepad2, '#1ea97c'], group: [Users, '#2b97ff'], news: [Megaphone, '#e0a21e'] } as const;
 export function Notes() {
   const { notes, users, skew, link, rels } = useStore(s => s), [now] = useState(() => new Set(notes.filter(n => !n.seen).map(n => n.id)));
   useEffect(() => { if (link === 'on' && notes.some(n => !n.seen) && say({ t: 'seen' })) set({ notes: notes.map(n => ({ ...n, seen: true })) }); }, [notes, link]);

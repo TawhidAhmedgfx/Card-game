@@ -18,15 +18,18 @@ export interface Opts {
   open: boolean;                                   // open to everybody, or only to friends
 }
 
-export interface Seat { uid: string | null; name: string; tutor: boolean; away: boolean } // uid null = bot, name = its key
+export interface Seat { uid: string | null; name: string; tutor: boolean; away: boolean; auto?: number } // uid null = bot, name = its key. away = the app is closed. auto = how often time ran out
 export interface Said { id: number; uid: string; text: string; at: number }
 export interface Result { id: number; rows: { name: string; uid: string | null; score: number }[]; winners: number }
 export interface Table {
-  code: string; game: GameId; opts: Opts; host: string; status: 'lobby' | 'playing';
+  id: string; code: string; // the id may be known to all and only lets you watch, the code lets you sit down
+  game: GameId; opts: Opts; host: string; status: 'lobby' | 'playing';
   seats: Seat[]; state: GameState | null; due: number; // due = when the next automatic step happens
   watchers: string[]; talk: string[]; asks: string[];  // people watching, those allowed to speak, those asking to
   said: Said[]; result: Result | null;
   hold: { seat: number; name: string } | null;         // somebody left: the match waits here for a new player
+  wants: { uid: string; seat: number }[];              // people watching who ask to play, in whose place (-1 = any free one)
+  out: string[];                                       // removed by the host: the code no longer works for them
 }
 interface Info { name: Lang2; min: number; max: number; rounds: number[]; about: Lang2; team?: boolean }
 export const GAMES: Record<GameId, Info> = {
@@ -47,9 +50,9 @@ export const cleanOpts = (g: GameId, o: Partial<Opts> | undefined): Opts => ({
   rounds: GAMES[g].rounds.includes(o?.rounds as number) ? o!.rounds! : GAMES[g].rounds[1], mustBeat: o?.mustBeat !== false,
   turn: TURNS.includes(o?.turn as number) ? o!.turn! : 30, watch: o?.watch !== false, showHands: o?.showHands === true, open: o?.open === true,
 });
-export const newTable = (code: string, game: GameId, opts: Partial<Opts> | undefined, host: string, name: string): Table => ({
-  code, game, host, status: 'lobby', state: null, due: 0, result: null, opts: cleanOpts(game, opts),
-  seats: [{ uid: host, name, tutor: false, away: false }], watchers: [], talk: [], asks: [], said: [], hold: null,
+export const newTable = (code: string, game: GameId, opts: Partial<Opts> | undefined, host: string, name: string, id = ''): Table => ({
+  id, code, game, host, status: 'lobby', state: null, due: 0, result: null, opts: cleanOpts(game, opts),
+  seats: [{ uid: host, name, tutor: false, away: false }], watchers: [], talk: [], asks: [], said: [], hold: null, wants: [], out: [],
 });
 
 // ---------- One set of functions per game ----------
@@ -90,11 +93,18 @@ export function actor(s: GameState | GameView): number {
 }
 /** How long a new player may take to fill a seat before a bot carries on. */
 export const HOLD_MS = 120_000;
+/** Somebody who closed the app and already missed a turn holds up the table only this long. Everybody else always gets the full time. */
+export const ABSENT_MS = 6000;
 export function schedule(t: Table, now: number) {
   const s = t.state!, i = actor(s);
   if (t.hold) t.due = now + HOLD_MS;
   else if (i < 0) t.due = now + (isDeal(s) ? dealMs(s) : s.phase === 'trickEnd' ? 1500 : s.kind === 'rummy' || s.kind === 'marriage' ? 11_000 : 6500);
-  else t.due = now + (t.seats[i].uid === null || t.seats[i].away ? 1100 : t.opts.turn * 1000);
+  else t.due = now + (t.seats[i].uid === null ? 1100 : t.seats[i].away ? ABSENT_MS : t.opts.turn * 1000);
+}
+/** A player opened the app again. If it is their turn, they get the whole time for it. */
+export function comeBack(t: Table, uid: string, now: number): boolean {
+  const i = t.seats.findIndex(s => s.uid === uid); if (i < 0 || !t.seats[i].away) return false;
+  t.seats[i].away = false; if (t.state && !t.hold && actor(t.state) === i) schedule(t, now); return true;
 }
 export function applyAction(t: Table, seat: number, a: GameAction, now: number, rng: Rng): boolean {
   const s = t.state;
@@ -104,8 +114,8 @@ export function applyAction(t: Table, seat: number, a: GameAction, now: number, 
   if (ok && !(a.t === 'see' && s.kind === 'teenpatti' && before !== seat && phase === s.phase)) schedule(t, now);
   return ok;
 }
-/** Runs the automatic step that is due: bot move, timed-out player, or next trick / round. */
-export function runDue(t: Table, rng: Rng, now: number): { over: boolean } {
+/** Runs the automatic step that is due: bot move, timed-out player, or next trick / round. A timed-out player only loses this one move. */
+export function runDue(t: Table, rng: Rng, now: number, here: (uid: string) => boolean = () => true): { over: boolean } {
   const s = t.state!, i = actor(s), g = E[t.game];
   if (t.hold) { t.hold = null; schedule(t, now); return { over: false }; } // nobody came: the bot takes over
   if (i < 0) {
@@ -113,8 +123,8 @@ export function runDue(t: Table, rng: Rng, now: number): { over: boolean } {
     if (s.phase === 'over') { finish(t, now); return { over: true }; }
     schedule(t, now);
   } else {
-    const human = t.seats[i].uid !== null;
-    if (human) t.seats[i].away = true;
+    const seat = t.seats[i], human = seat.uid !== null;
+    if (human) { seat.away = !here(seat.uid!); seat.auto = (seat.auto ?? 0) + 1; }
     // An absent Teen Patti player folds, so a bot never spends their points
     const a: GameAction = human && s.kind === 'teenpatti' ? (s.phase === 'side' ? { t: 'reply', ok: false } : { t: 'fold' }) : g.bot(g.view(s, i), rng);
     if (!applyAction(t, i, a, now, rng)) throw new Error(`bot made an illegal move: ${JSON.stringify(a)}`);

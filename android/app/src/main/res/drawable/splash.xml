@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The P stands still here in the size and place where the opening in index.html starts to move it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="288dp" android:height="288dp"><shape><solid android:color="#00000000" /></shape></item>
+    <item android:width="114dp" android:height="150dp" android:gravity="center" android:drawable="@drawable/splash_p" />
+</layer-list>

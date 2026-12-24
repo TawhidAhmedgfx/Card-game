@@ -28,6 +28,7 @@
         </activity>
         <service android:name=".NotifyService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
         <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service android:name=".Check" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Updater$Done" android:exported="false" />
         <receiver android:name=".Wake" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
