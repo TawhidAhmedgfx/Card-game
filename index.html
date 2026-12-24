@@ -18,17 +18,18 @@ html { background: #100c16; }
 .wp > .ec { opacity: 0; } .wp > .st { left: 78%; top: -4%; width: 34%; opacity: 0; }
 .wink > .eo { animation: eo 2.4s infinite both; } .wink > .ec { animation: ec 2.4s infinite both; } .wink > .st { animation: st 2.4s infinite both; }
 @keyframes eo { 0%, 26% { transform: none; opacity: 1; } 31% { transform: scaleY(.1); opacity: 1; } 32%, 48% { transform: scaleY(.1); opacity: 0; } 49% { transform: scaleY(.1); opacity: 1; } 54%, to { transform: none; } }
-@keyframes ec { 0%, 31% { opacity: 0; } 32%, 48% { opacity: 1; } 49%, to { opacity: 0; } }
-@keyframes st { 0%, 32% { transform: scale(0) rotate(-50deg); opacity: 1; } 40% { transform: scale(1.15) rotate(8deg); opacity: 1; } 47% { transform: scale(.95); opacity: 1; } 54%, to { transform: scale(0) rotate(50deg); opacity: 1; } }
+@keyframes ec { 0%, 31% { opacity: .01; } 32%, 48% { opacity: 1; } 49%, to { opacity: 0; } }
+@keyframes st { 0%, 32% { transform: scale(.02) rotate(-50deg); opacity: .01; } 33% { opacity: 1; } 40% { transform: scale(1.15) rotate(8deg); opacity: 1; } 47% { transform: scale(.95); opacity: 1; } 54%, to { transform: scale(0) rotate(50deg); opacity: 1; } }
+/* Nothing starts at exactly 0: a browser draws invisible parts late, and on a slow phone they would then be missing for a moment. */
 #splash { position: fixed; inset: 0; z-index: 999; overflow: hidden; background: #100c16; transition: opacity .2s ease-in; }
 #splash::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 42% at 50% 50%, #3d1030, transparent 78%); animation: glow0 .5s ease-out both; } @keyframes glow0 { from { opacity: 0; } }
 #splash.out { opacity: 0; pointer-events: none; }
 #splash .lock { position: absolute; left: 50%; top: 50%; width: 256px; height: 88px; margin: -44px 0 0 -128px; }
-#splash .wp { position: absolute; left: 71px; top: -31px; animation: hop 2s both; transform-origin: 50% 100%; }
+#splash .wp { position: absolute; z-index: 1; left: 71px; top: -31px; animation: hop 2s both; transform-origin: 50% 100%; }
 #splash .wp > * { animation-duration: 2s; animation-iteration-count: 1; }
 @keyframes hop { 0% { transform: none; } 5% { transform: scale(1.09, .88); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 13% { transform: translateY(-34px) scale(.95, 1.06); animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 21% { transform: scale(1.08, .9); } 26% { transform: none; } 33%, 46% { transform: rotate(7deg) scale(1.04); } 52% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .3, 1); } 63% { transform: translate(-100px, -31px) scale(.57); } 68%, to { transform: translate(-94.5px, -31px) scale(.587); } }
 #splash .lax { position: absolute; left: 75px; top: 0; width: 181px; height: 70px; } #splash .lax svg { position: absolute; inset: 0; width: 181px; height: 70px; overflow: visible; fill: #fff; animation: letter .42s calc(1.06s + var(--i) * .07s) cubic-bezier(.25, 1.5, .45, 1) both; }
-@keyframes letter { from { transform: translateX(-46px) scale(.1) rotate(-35deg); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes letter { from { transform: translateX(calc(min(var(--i), 1) * -46px)) scale(.1) rotate(-35deg); opacity: .01; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #splash .wp, #splash .lax svg, .wink > * { animation: none !important; } #splash .wp { transform: translate(-94.5px, -31px) scale(.587); } }
 </style>
 </head>

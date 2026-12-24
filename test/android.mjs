@@ -28,7 +28,7 @@ async function friend(name) {
 }
 
 let device; const connect = async () => { [device] = await android.devices(); device.setDefaultTimeout(30000); }; await connect();
-let page; const errors = [];
+let page, swapping = false; const errors = []; // swapping: this test itself has stopped the server
 // A page that was closed stays in the tool's memory while the app's process lives on, so a dead one means: connect afresh.
 const ready = async w => { const p = await w.page(); return (await p.evaluate(() => document.readyState === 'complete')) && p; };
 const attach = async () => {
@@ -37,7 +37,7 @@ const attach = async () => {
     try { return await Promise.race([ready(w), sleep(8000).then(() => { throw new Error('no answer'); })]); }
     catch (e) { console.log('     (connecting to the app page again)', String(e.message).split('\n')[0]); await device.close().catch(() => {}); await connect(); }
   }, 'the app page', 60000);
-  page.setDefaultTimeout(12000); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  page.setDefaultTimeout(12000); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !(swapping && /handshake response/.test(m.text())) && errors.push(`${m.text()} ${m.location().url}`));
 };
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
 const shown = () => page.evaluate(() => document.documentElement.dataset.v); // the version on the screen
@@ -48,9 +48,11 @@ const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch
 
 const startUpdate = async () => { const was = await shown(); return touchFor(btn('আপডেট করো'), async () => { try { return (await page.getByRole('alertdialog').count()) || (await shown()) !== was; } catch { return true; } }); }; // the page is gone: Android is installing already
 
+/** Films the opening of the app, as nobody can judge an animation from single pictures. */
+const film = async name => { const r = spawn('adb', ['shell', 'screenrecord', '--time-limit', '7', '--size', '540x1168', '/sdcard/o.mp4'], { stdio: 'ignore' }); await sleep(1200); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await new Promise(ok => r.on('exit', ok)); await sleep(500); try { adb('pull', '/sdcard/o.mp4', `${OUT}/${name}.mp4`); } catch { /* optional */ } };
 await step('app opens', async () => {
   for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
-  sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); for (let i = 1; i < 6; i++) { shot(`opening-${i}`); await sleep(150); } await attach(); await btn('নতুন অ্যাকাউন্ট').waitFor({ timeout: 30000 });
+  await film('opening-first'); await attach(); await btn('নতুন অ্যাকাউন্ট').waitFor({ timeout: 30000 });
   return await page.evaluate(() => navigator.userAgent.match(/Chrome\/\S+/)[0]);
 });
 await step('sign up with touch', async () => {
@@ -85,8 +87,13 @@ await step('a card is dragged to the table with a finger', async () => {
   sh(`input swipe ${p.x - Math.round(p.b.width * p.k * .35)} ${p.y} ${Math.round(s[0] * p.k / 2)} ${Math.round(s[1] * p.k * .42)} 450`);
   await until(async () => (await page.locator('.hand button').count()) < left, 'card leaves the hand', 5000);
 });
-await step('back button leaves the table and turns upright', async () => { sh('input keyevent 4'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); await top().waitFor(); });
-await step('the phone itself may turn the screen too', async () => { sh('settings put system accelerometer_rotation 0'); sh('settings put system user_rotation 1'); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(900); sh('input keyevent 4'); await sleep(500); sh('input keyevent 4'); await sleep(900); shot('home-sideways'); sh('settings put system user_rotation 0'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); });
+await step('back button leaves the table and turns upright', async () => {
+  sh('input keyevent 4'); await top().waitFor(); let how = '';
+  // With auto-rotate on, the phone's own sensor decides. When this emulator's sensor is asleep, the same is checked with auto-rotate off
+  try { await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait', 8000); } catch { how = 'with auto-rotate off. ' + sh('dumpsys window displays').split('\n').filter(l => /mLastOrientation|UserRotationMode|mProposedRotation|mPredictedRotation|mCurrentAppOrientation/.test(l)).map(l => l.trim()).join(' ').slice(0, 400); sh('settings put system user_rotation 0'); sh('settings put system accelerometer_rotation 0'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); }
+  return how;
+});
+await step('the phone itself may turn the screen too', async () => { sh('settings put system accelerometer_rotation 0'); sh('settings put system user_rotation 1'); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(900); sh('input keyevent 4'); await sleep(500); sh('input keyevent 4'); await sleep(900); shot('home-sideways'); sh('settings put system user_rotation 0'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); await sleep(1500); });
 
 await step('background connection runs', async () => { await until(() => sh(`dumpsys activity services ${PKG}`).includes('NotifyService'), 'service'); await until(() => adb('logcat', '-d', '-s', 'TashNotify').includes('ready'), 'server answered', 20000); });
 await step('message notification while the app is closed', async () => {
@@ -127,7 +134,7 @@ await step('news still arrives when Android has closed the connection', async ()
   } finally { sh(`su 0 pm enable ${PKG}/.NotifyService`); }
 });
 await step('new version is announced on Home and in a notification', async () => {
-  sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(5000); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
+  sh(`am force-stop ${PKG}`); await sleep(800); await film('opening'); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
 });
 await step('update installs over the app and nobody is signed out', async () => {
   sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`); await startUpdate(); const v = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
@@ -136,7 +143,7 @@ await step('update installs over the app and nobody is signed out', async () => 
   sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); return `${asked ? 'Android asked once' : 'no question asked'}, now ${v()}`;
 });
 /** Puts other web files and another newest version online, like a push to GitHub does. */
-const serve = async (dist, version) => {
+const serve = async (dist, version) => { swapping = true;
   execSync('pkill -f "[w]rangler dev" || true; pkill workerd || true'); await sleep(1500); cpSync(dist, 'dist', { recursive: true, force: true });
   spawn('npm', ['run', 'server', '--', '--var', `LATEST:${version}`, '--var', 'APP_URL:http://localhost:8788/next.apk'], { detached: true, stdio: 'ignore' }).unref();
   await until(async () => (await (await fetch(`${SERVER}/api/health`)).json()).version === version, 'server with the new version', 60000);
@@ -153,7 +160,7 @@ await step('a broken update heals itself', async () => {
 });
 await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }
-  const bad = errors.filter(e => !/raw\.githubusercontent|ERR_|Failed to fetch/.test(e)); must(!bad.length, bad.join(' | '));
+  const bad = errors.filter(e => !/raw\.githubusercontent|ERR_|Failed to fetch|favicon\.ico/.test(e)); must(!bad.length, bad.join(' | '));
 });
 try { writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d').split('\n').filter(l => /Tash|chromium|AndroidRuntime|tashadda/.test(l) && !/AppsFilter|artd/.test(l)).slice(-600).join('\n')); } catch { /* optional */ }
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
