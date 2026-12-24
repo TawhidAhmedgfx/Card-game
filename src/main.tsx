@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import { applyPrefs, back, connect, endPractice, findServer, get, leaveArena, openTarget, set, useStore, watch, type Page } from './store';
+import { applyPrefs, back, connect, endPractice, findServer, get, hook, leaveArena, openTarget, set, useStore, watch, type Page } from './store';
 import { onBack, saidReady, tableMode } from './native';
 import { endSplash, hurrySplash } from './splash';
 import { UpdateScreen, greetNew } from './Update';
@@ -22,24 +22,23 @@ import { Solitaire } from './Solitaire';
 import { CardSettings, Settings } from './Settings';
 import { TableScreen } from './Table';
 import { CallScreen } from './Call';
-import { JhorPage } from './jhor/Jhor';
 
 /** The 3D game is a file of its own, fetched only when somebody plays it. */
-const Match = lazy(() => import('./jhor/Match'));
+const DeadZone = lazy(() => import('./dz/Dz'));
 
 /** A shared link may carry a table code: /?t=4821 */
 let linkCode = /^\d{4,5}$/.exec(new URLSearchParams(location.search).get('t') ?? '')?.[0] ?? '';
 if (linkCode) history.replaceState(null, '', '/');
 function Screen({ p }: { p: Page }) {
   switch (p.k) {
-    case 'cards': return <CardRoom />; case 'jhor': return <JhorPage />; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
+    case 'cards': return <CardRoom />; case 'dz': return null; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
     case 'chat': return <Chat conv={p.id} />; case 'group': return <GroupPage id={p.id} />; case 'newGroup': return <NewGroup />;
     case 'settings': return <Settings />; case 'cardSettings': return <CardSettings />; case 'notes': return <Notes />; case 'find': return <Find />;
     case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />;
   }
 }
 function App() {
-  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), table = (!!room && tableOpen) || !!arena;
+  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz', table = (!!room && tableOpen) || dz;
   const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
   useEffect(() => { loadArt(); saidReady(); endSplash(); greetNew(); }, []);
   useEffect(() => { if (calls) hurrySplash(); }, [calls]);
@@ -48,7 +47,7 @@ function App() {
     <>
       <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : ready ? <Main /> : <div className="grid h-full place-items-center p-8 text-center"><div><img src="/icon-192.png" alt="" className="mx-auto mb-5 size-24 rounded-[26px]" /><Logo h={52} /><p className="mt-1 text-mute">{link === 'off' ? t('e_net') : t('connecting')}</p></div></div>}</div>
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
-      {arena ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#0b0912]" />}><Match key={'url' in arena ? arena.url : arena.practice.id} how={arena} /></Suspense> : table && <TableScreen room={room!} />}
+      {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
       {code && ready && !table && <CodeSheet first={code} onClose={() => { linkCode = ''; setCode(''); }} />}
       <CallScreen /><UpdateScreen /><Toast />
@@ -61,7 +60,7 @@ function Toast() {
 }
 onBack(() => {
   const s = get();
-  if (s.person) set({ person: null }); else if (s.arena) s.arenaDone ? leaveArena() : set({ leaving: !s.leaving }); else if (s.tableOpen) s.practice ? endPractice() : set({ tableOpen: false }); else if (s.stack.length) back(); else if (s.token && s.tab !== 'home') set({ tab: 'home' }); else return false;
+  if (s.person) set({ person: null }); else if (hook.back?.()) return true; else if (s.arena) s.arenaDone ? leaveArena() : set({ leaving: !s.leaving }); else if (s.tableOpen) s.practice ? endPractice() : set({ tableOpen: false }); else if (s.stack.length) back(); else if (s.token && s.tab !== 'home') set({ tab: 'home' }); else return false;
   return true;
 });
 class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {

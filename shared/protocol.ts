@@ -1,12 +1,12 @@
 import type { Card } from './cards';
-import type { FightDo, FightInfo, FightView } from './jhor/lobby';
+import type { BoardRow, Card as DzCard, DzDo, FightDo, FightInfo, FightView, Mine } from './dz/lobby';
 import type { GameAction, GameId, GameView, Opts, Said, Table } from './table';
 
 /** Ways to reach each other. Everybody may close them for themselves, the owner of the app for all. */
 export type Way = 'video' | 'voice' | 'chat';
 /** What the owner has closed for everybody, for now. */
-export type Off = Record<Way | 'posts' | 'games', boolean>;
-export const ALL_ON: Off = { video: false, voice: false, chat: false, posts: false, games: false };
+export type Off = Record<Way | 'posts' | 'games' | 'zone', boolean>;
+export const ALL_ON: Off = { video: false, voice: false, chat: false, posts: false, games: false, zone: false };
 export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | 'jhor' | null; admin: boolean; joined: number; no: Way[] }
 /** friend = both agreed, in = they asked you, out = you asked them, blocked = you blocked them */
 export type Rel = 'friend' | 'in' | 'out' | 'blocked';
@@ -66,7 +66,7 @@ export type ToServer =
   | { t: 'invite'; uid: string } | { t: 'share'; convs: string[] } | { t: 'askPlay'; seat: number } | { t: 'letPlay'; uid: string; ok: boolean; seat?: number }
   | { t: 'act'; a: GameAction } | { t: 'tutor'; on: boolean } | { t: 'react'; e: string } | { t: 'say'; text: string }
   | { t: 'askTalk' } | { t: 'allowTalk'; uid: string; ok: boolean }
-  | FightDo
+  | FightDo | DzDo
   // calls
   | { t: 'call'; to: string; video: boolean } | { t: 'accept'; id: string } | { t: 'hangup'; id: string }
   | { t: 'voice'; ch: string | null; mic: boolean; cam: boolean } | { t: 'rtc'; to: string; data: unknown }
@@ -85,7 +85,7 @@ export type ToClient =
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }
   | { t: 'read'; conv: string; uid: string; id: number } | { t: 'typing'; conv: string; uid: string }
   | { t: 'rooms'; rooms: RoomInfo[]; users: User[] } | { t: 'room'; room: RoomView | null; now: number; users?: User[] }
-  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] }
+  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] } | { t: 'fightSay'; uid: string; text?: string; emo?: number } | { t: 'dz'; me?: Mine; who?: DzCard } | { t: 'dzBoard'; all: boolean; list: BoardRow[]; users: User[] }
   | { t: 'react'; seat: number; uid: string; e: string } | { t: 'said'; said: Said }
   | { t: 'match'; match: Match; stats: Stat[] }
   | { t: 'call'; call: Call | null; ended?: string; user?: User }

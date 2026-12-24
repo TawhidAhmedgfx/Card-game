@@ -1,47 +1,59 @@
 import { DurableObject } from 'cloudflare:workers';
-import { HZ } from '../../shared/jhor/data';
-import { Battle, packAll, type Row, type Setup, type Tell, type Told } from '../../shared/jhor/battle';
+import { TICK } from '../../shared/dz/config';
+import { Match, type Row, type Setup, type Tell } from '../../shared/dz/match';
+import { pack, pick, unpack } from '../../shared/dz/wire';
+import { World, type Head } from '../../shared/dz/world';
 
-interface Env { HUB: DurableObjectNamespace<import('./index').Hub> }
+interface Env { HUB: DurableObjectNamespace<import('./index').Hub>; ASSETS: Fetcher }
 export interface Opening extends Setup { tickets: Record<string, number>; chat: boolean }
-interface Line { slot: number; n: number; since: number }
-const LOST_MS = 25_000;
-/** One running match of ঝড়. It lives beside the Hub, so twenty people shooting never slow down a card table or a chat. */
+interface Line { slot: number; n: number; since: number; eye: number; mates: Set<number> }
+const LOST_MS = 45_000;
+let world: Promise<World> | null = null;
+/** The town as the referee knows it: walls, floors, doors. The same file the phones use. A match changes doors and glass, so each gets its own copy. */
+async function town(env: Env) {
+  const r = await env.ASSETS.fetch(new Request('https://plaxo/dz/world.bin.gz')); if (!r.ok || !r.body) throw new Error(`world ${r.status}`); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Head; return new World(head, b, 4 + n);
+}
+void world;
+/** One running match of Dead Zone. It lives beside the Hub, so fifty people shooting never slow down a card table or a chat. */
 export class Arena extends DurableObject<Env> {
-  private b: Battle | null = null; private set: Opening | null = null; private lines = new Map<WebSocket, Line>(); private box: Told[] = []; private own = new Map<number, Told[]>(); private timer: ReturnType<typeof setInterval> | null = null; private seen = new Map<number, number>(); private ended = 0; private born = 0;
-  open(o: Opening) {
-    if (this.b) return; const now = Date.now(); this.set = o; this.born = now;
-    this.b = new Battle({ id: o.id, mode: o.mode, map: o.map, seed: o.seed, players: o.players }, now, (m, slot) => { if (slot === undefined) this.box.push(m); else { const l = this.own.get(slot) ?? []; l.push(m); this.own.set(slot, l); } });
-    for (const p of o.players) this.seen.set(p.slot, now); this.timer = setInterval(() => void this.beat(), 1000 / HZ);
+  private m: Match | null = null; private set: Opening | null = null; private lines = new Map<WebSocket, Line>(); private timer: ReturnType<typeof setInterval> | null = null; private seen = new Map<number, number>(); private ended = 0; private n = 0; private heard = 0; private opening: Promise<void> | null = null;
+  open(o: Opening) { return this.opening ??= this.start(o); }
+  private async start(o: Opening) {
+    const w = await town(this.env), now = Date.now(); this.set = o; this.m = new Match({ id: o.id, seed: o.seed, rules: o.rules, seats: o.seats }, w, now);
+    for (const s of o.seats) if (!s.bot) this.seen.set(s.slot, now + 40_000); this.timer = setInterval(() => void this.beat(), 1000 / TICK);
   }
   /** The owner of the app or the host ends it early. */
-  stop() { this.b?.finish(); }
+  stop() { this.m?.finish(Date.now(), -1); }
   /** Somebody left the room, or was removed. */
-  leave(uid: string) { const f = this.b?.all.find(x => x.uid === uid); if (!f) return; this.b!.leave(f.slot, Date.now()); for (const [w, l] of this.lines) if (l.slot === f.slot) { this.lines.delete(w); try { w.send('{"gone":1}'); w.close(1000); } catch { /* gone */ } } }
+  leave(uid: string) { const f = this.m?.all.find(x => x.uid === uid); if (!f) return; this.m!.leave(f.slot, Date.now()); for (const [w, l] of this.lines) if (l.slot === f.slot) { this.lines.delete(w); try { w.send('{"gone":"left"}'); w.close(1000); } catch { /* gone */ } } }
   quiet(off: boolean) { if (this.set) this.set.chat = !off; }
+  /** for the load test: messages heard so far */
+  count() { return { heard: this.heard, lines: this.lines.size, alive: this.m?.all.filter(f => !f.dead).length ?? 0, over: !!this.m?.over }; }
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
-    const [a, w] = Object.values(new WebSocketPair()), slot = this.set?.tickets[new URL(req.url).searchParams.get('k') ?? '']; w.accept();
-    if (!this.b || this.ended || slot === undefined || !this.b.at(slot)?.here) { w.send('{"gone":1}'); w.close(1000); return new Response(null, { status: 101, webSocket: a }); }
+    await this.opening; const [a, w] = Object.values(new WebSocketPair()), slot = this.set?.tickets[new URL(req.url).searchParams.get('k') ?? '']; w.accept(); w.binaryType = 'arraybuffer'; const f = slot === undefined ? null : this.m?.at(slot);
+    if (!this.m || this.ended || slot === undefined || !f?.here) { w.send(`{"gone":"${this.ended ? 'over' : 'no'}"}`); w.close(1000); return new Response(null, { status: 101, webSocket: a }); }
     for (const [old, l] of this.lines) if (l.slot === slot) { this.lines.delete(old); try { old.close(1000); } catch { /* gone */ } }
-    this.lines.set(w, { slot, n: 0, since: Date.now() }); this.seen.set(slot, Date.now()); w.send(JSON.stringify({ start: this.b.start(Date.now()), slot }));
+    const now = Date.now(); this.lines.set(w, { slot, n: 0, since: now, eye: slot, mates: new Set(this.m.all.filter(q => q.team === f.team && q.slot !== slot).map(q => q.slot)) }); this.seen.set(slot, now); w.send(JSON.stringify({ hello: this.m.hello(slot, now), time: now }));
     w.addEventListener('message', e => this.hear(w, e.data)); const bye = () => { this.lines.delete(w); }; w.addEventListener('close', bye); w.addEventListener('error', bye);
     return new Response(null, { status: 101, webSocket: a });
   }
   private hear(w: WebSocket, d: unknown) {
-    const l = this.lines.get(w), now = Date.now(); if (!l || !this.b || typeof d !== 'string' || d.length > 9000) return; this.seen.set(l.slot, now);
-    if (now - l.since > 5000) { l.since = now; l.n = 0; } if (++l.n > 160) return void w.close(1008, 'too fast'); // twelve a second is normal
-    let m: Tell[]; try { m = JSON.parse(d); } catch { return; } if (!Array.isArray(m)) return;
-    for (const x of m.slice(0, 80)) { if (!Array.isArray(x)) continue; try { if (x[0] === 'c') { if (this.set!.chat) this.b.chat(l.slot, x[1], !!x[2]); } else this.b.tell(l.slot, x, now); } catch (e) { console.error('arena', e); } }
+    const l = this.lines.get(w), now = Date.now(), m = this.m; if (!l || !m || !(d instanceof ArrayBuffer) || d.byteLength > 16_000) return; this.seen.set(l.slot, now); this.heard++;
+    if (now - l.since > 5000) { l.since = now; l.n = 0; } if (++l.n > 90) return void w.close(1008, 'too fast'); // eight a second is the most a phone sends
+    const x = unpack(d); if (!x) return; if (x.poses.length < 140) for (const p of x.poses) if (Number.isFinite(p.x + p.y + p.z)) m.pose(l.slot, p, now);
+    for (const t of x.tells.slice(0, 120)) { if (t[0] === 'ping?') { try { w.send(pack(now, [], [['pong']])); } catch { /* gone */ } continue; } if (t[0] === 'eye') { const e = Number(t[1]); if (m.at(l.slot)?.dead && m.at(e)) l.eye = e; continue; } if (t[0] === 'say' && !this.set!.chat) continue; try { m.tell(l.slot, t, now); } catch (e) { console.error('arena', t[0], e); } }
   }
   private async beat() {
-    const b = this.b; if (!b) return; const now = Date.now();
-    try { b.tick(now); } catch (e) { console.error('arena tick', e); }
-    if (!b.over) for (const f of b.all) if (f.here && now - (this.seen.get(f.slot) ?? now) > LOST_MS) b.leave(f.slot, now);
-    const all = this.box, pose = b.over ? null : packAll(b.all, now), text = all.length ? JSON.stringify({ e: all }) : ''; this.box = [];
-    for (const [w, l] of this.lines) { const mine = this.own.get(l.slot); try { if (mine) w.send(JSON.stringify({ e: [...all, ...mine] })); else if (text) w.send(text); if (pose) w.send(pose); } catch { this.lines.delete(w); } } this.own.clear();
-    if (b.over && !this.ended) { this.ended = now; const rows: Row[] = b.over; try { await this.env.HUB.get(this.env.HUB.idFromName('main')).fightDone(this.set!.id, rows); } catch (e) { console.error('arena result', e); } }
-    if (this.ended && now - this.ended > 4000) { if (this.timer) clearInterval(this.timer); this.timer = null; for (const w of this.lines.keys()) try { w.close(1000); } catch { /* gone */ } this.lines.clear(); }
+    const m = this.m; if (!m) return; const now = Date.now(); this.n++;
+    if (!m.over) { try { m.tick(now); } catch (e) { console.error('arena tick', e); } for (const f of m.all) if (!f.bot && f.here && now - (this.seen.get(f.slot) ?? now) > LOST_MS) m.leave(f.slot, now); }
+    const box = m.box; m.box = []; const poses = m.over ? [] : m.poses();
+    for (const [w, l] of this.lines) {
+      const me = m.at(l.slot)!; if (!me.dead) l.eye = l.slot; const e = m.at(l.eye) ?? me, tells: Tell[] = []; for (const b of box) { const to = b.to; if (to === undefined || to === l.slot || (typeof to === 'object' && Math.hypot(to.x - e.x, to.z - e.z) < to.r)) tells.push(b.m); }
+      const p = poses.length ? pick(poses, { x: e.x, y: e.y, z: e.z, slot: l.slot }, l.mates, this.n, e.y > 60) : []; if (!p.length && !tells.length && this.n % 8) continue; try { w.send(pack(now, p, tells)); } catch { this.lines.delete(w); }
+    }
+    if (m.over && !this.ended) { this.ended = now; const rows: Row[] = m.over; try { await this.env.HUB.get(this.env.HUB.idFromName('main')).fightDone(this.set!.id, rows); } catch (e) { console.error('arena result', e); } }
+    if (this.ended && now - this.ended > 5000) { if (this.timer) clearInterval(this.timer); this.timer = null; for (const w of this.lines.keys()) try { w.close(1000); } catch { /* gone */ } this.lines.clear(); this.m = null; }
   }
 }

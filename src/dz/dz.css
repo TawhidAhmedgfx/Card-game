@@ -1,0 +1,14 @@
+/* Dead Zone has its own look: river-mud dark, turmeric yellow, crystal teal. Corners are cut like tin plate, not rounded like the card tables. */
+[data-dz] { --bg: #14191a; --s1: #1e2526; --s2: #2b3435; --line: #3b4647; --ink: #f6f1e4; --mute: #a9b0a6; --acc: #ffc531; --on: #221700; --hot: #ff6a3c; --r: 8px; --rk: 8px; --teal: #36d6c3; --bad: #ff5a48; color-scheme: dark; background: var(--bg); color: var(--ink); }
+[data-dz] .cut { clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+[data-dz] .plate { background: rgb(16 20 20 / .58); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); }
+[data-dz] .shade { text-shadow: 0 1px 2px rgb(0 0 0 / .75), 0 0 1px rgb(0 0 0 / .6); }
+[data-dz] .dzb { position: absolute; display: grid; place-items: center; border-radius: 999px; color: #fff; background: rgb(14 18 18 / .40); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .38); touch-action: none; -webkit-tap-highlight-color: transparent; }
+[data-dz] .dzb svg { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .7)); }
+[data-dz] .dzb[data-on], [data-dz] .dzb.on { background: rgb(255 197 49 / .55); box-shadow: inset 0 0 0 1.5px #ffe39a; }
+[data-dz] .dzb.fire { background: radial-gradient(circle at 50% 42%, rgb(255 90 60 / .55), rgb(120 24 10 / .5)); box-shadow: inset 0 0 0 2px rgb(255 214 190 / .75); }
+[data-dz] .dzb.off { opacity: .45 !important; }
+[data-dz] .take { animation: dz-in .16s ease-out; } @keyframes dz-in { from { opacity: 0; transform: translateX(8px); } }
+[data-dz] .say { animation: dz-say .2s ease-out; } @keyframes dz-say { from { opacity: 0; transform: translateY(-6px); } }
+[data-dz] input[type='range'] { width: 100%; }
+@media (prefers-reduced-motion: reduce) { [data-dz] .take, [data-dz] .say { animation: none; } }

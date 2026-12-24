@@ -14,7 +14,7 @@ const list = (): Plugin => ({
   transformIndexHtml: html => html.replace('src="/p-wink.webp"', () => `decoding="sync" src="data:image/webp;base64,${readFileSync('public/p-wink.webp').toString('base64')}"`),
   closeBundle() {
     writeFileSync('dist/get.html', readFileSync('dist/get.html', 'utf8').replaceAll('__SERVER__', app.server));
-    const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).filter(f => !/dist\/(files\.json|get\.html)$/.test(f.replaceAll('\\', '/'))).sort();
+    const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).filter(f => !/dist\/(files\.json|get\.html|_headers)$/.test(f.replaceAll('\\', '/'))).sort();
     writeFileSync('dist/files.json', JSON.stringify({ version: pkg.version, shell: app.shell, files: Object.fromEntries(files.map(f => { const d = readFileSync(f); return [f.replaceAll('\\', '/').slice(4), [createHash('sha256').update(d).digest('hex'), d.length]]; })) }));
   },
 });
@@ -25,6 +25,7 @@ const deadzone = (): Plugin => {
   return {
     name: 'dead-zone',
     configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'files.json') return void r.end(files()); if (!existsSync(`dzpack/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`dzpack/${n}`)); }); },
+    generateBundle(_, b) { for (const k of Object.keys(b)) if (k.includes('basis_transcoder')) delete b[k]; },  // the pack brings its own
     closeBundle() { cpSync('dzpack', 'dist/dz', { recursive: true, filter: f => !f.endsWith('people.json') }); writeFileSync('dist/dz/files.json', files()); },
   };
 };

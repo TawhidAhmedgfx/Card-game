@@ -7,8 +7,7 @@ import { sfx } from './sound';
 import { Avatar, Icon, Logo, Pick, Stack, cx } from './ui';
 import { GameArt, PLAYS, gameName } from './Games';
 import { FeedList } from './Feed';
-import { JhorMark, jhorName } from './jhor/Jhor';
-import { art, w } from './jhor/words';
+import { cover, DzMark, dzName } from './dz/Mark';
 import { Friends } from './Friends';
 import { Inbox } from './Chat';
 import { Me } from './Me';
@@ -32,7 +31,7 @@ export function Main() {
       {link !== 'on' && <p role="status" className="top fixed inset-x-0 top-0 z-30 flex items-center justify-center gap-2 bg-s2 pb-1.5 text-sm font-semibold [--pt:6px]"><WifiOff size={16} />{t('offline')}</p>}
       <div className="dock bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 [--pb:12px]">
         <div className="pointer-events-auto mx-auto max-w-md">
-          {fight && !arena && s2 !== 'jhor' && <button aria-label={jhorName()} onClick={() => go({ k: 'jhor' })} className="rk mb-2 flex min-h-13 w-full items-center gap-3 bg-acc px-5 font-bold text-on"><Swords size={20} /><span className="flex-1 text-left">{jhorName()}, {w('room')} {num(fight.code)}</span><ChevronRight size={20} /></button>}
+          {fight && !arena && s2 !== 'dz' && <button aria-label={dzName()} onClick={() => go({ k: 'dz' })} className="rk mb-2 flex min-h-13 w-full items-center gap-3 bg-acc px-5 font-bold text-on"><Swords size={20} /><span className="flex-1 text-left">{t('roomN', num(fight.code))}</span><ChevronRight size={20} /></button>}
           {room && !tableOpen && <button aria-label={t('backToTable')} onClick={() => set({ tableOpen: true })} className="rk mb-2 flex min-h-13 w-full items-center gap-3 bg-good px-5 font-bold text-[#04130c]"><Play size={20} fill="currentColor" /><span className="flex-1 text-left">{t('backToTable')}</span><ChevronRight size={20} /></button>}
           <nav className="glass flex items-center rounded-[28px] px-1.5 py-1">
             <Tab id="home" icon={House} label={t('home')} /><Tab id="friends" icon={Users} label={t('friends')} badge={requests} />
@@ -54,7 +53,7 @@ function HomeTab() {
       <UpdateCard /><BatteryCard />
       <section aria-label={t('gamesHere')} className="grid grid-cols-2 gap-3">
         <button aria-label={t('cards')} onClick={() => { sfx('open', 0.7); go({ k: 'cards' }); }} className="tapp r relative overflow-hidden text-left text-white"><GameArt id="callbridge" up className="h-46 w-full" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-10 pb-3" style={{ background: 'linear-gradient(transparent, rgb(3 24 16 / .9) 75%)' }}><span className="title block text-[1.4rem]">{t('cards')}</span><span className="block text-[13px] leading-tight text-white/80">{t('cardsNote', num(PLAYS.length))}</span></span>{s.rooms.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.rooms.length)}</span>}</button>
-        <button aria-label={jhorName()} onClick={() => { sfx('open', 0.7); go({ k: 'jhor' }); }} className="tapp r relative overflow-hidden text-left text-white"><img src={art('hero')} alt="" draggable={false} className="h-46 w-full object-cover object-[54%_10%]" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-12 pb-3" style={{ background: 'linear-gradient(transparent, rgb(24 6 18 / .92) 75%)' }}><JhorMark size={34} /><span className="mt-1 block text-[13px] leading-tight text-white/85">{w('tag')}</span></span>{s.fights.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.fights.length)}</span>}</button>
+        <button aria-label={dzName()} onClick={() => { sfx('open', 0.7); go({ k: 'dz' }); }} className="tapp r relative overflow-hidden text-left text-white"><img src={cover} alt="" draggable={false} className="h-46 w-full object-cover object-[50%_30%]" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-12 pb-3" style={{ background: 'linear-gradient(transparent, rgb(20 25 26 / .92) 75%)' }}><DzMark size={25} /><span className="mt-1 block text-[13px] leading-tight text-white/85">{t('dzNote')}</span></span>{s.fights.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.fights.length)}</span>}</button>
       </section>
       <section className="box mt-3 px-3.5 pt-3">
         <div className="flex items-center gap-3"><button aria-label={t('profile')} onClick={() => set({ tab: 'me' })}><Avatar u={me} size={44} /></button><button onClick={() => go({ k: 'compose', kind: 'text' })} className="min-h-11 min-w-0 flex-1 truncate rounded-full bg-s2 px-4.5 text-left text-mute">{t('write', first)}</button></div>

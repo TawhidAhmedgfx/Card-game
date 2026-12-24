@@ -1,4 +1,4 @@
-import { isFightCode } from '../shared/jhor/lobby';
+import { isFightCode } from '../shared/dz/lobby';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CheckCheck, Copy, Gamepad2, Image as ImageIcon, Info, Keyboard, Mic, Pause, PencilLine, Phone, PhoneMissed, Play, SendHorizontal, Smile, Trash2, Users } from 'lucide-react';
 import { dmId, isGroup, type Msg } from '../shared/protocol';

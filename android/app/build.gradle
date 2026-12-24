@@ -23,7 +23,7 @@ android {
     androidResources { noCompress 'webp', 'wav', 'mp3', 'woff2' }
 }
 // The finished web files travel inside the app
-def pack = tasks.register('packWeb', Sync) { from '../../dist'; into layout.buildDirectory.dir('web/www') }
+def pack = tasks.register('packWeb', Sync) { from('../../dist') { exclude 'dz/**', '_headers' }; into layout.buildDirectory.dir('web/www') }
 android.sourceSets.main.assets.srcDir layout.buildDirectory.dir('web')
 tasks.named('preBuild') { dependsOn pack }
 

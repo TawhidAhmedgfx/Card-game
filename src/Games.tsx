@@ -1,8 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Bot, Eye, Hash, KeyRound, Play, Settings as Gear, Timer, User, Users } from 'lucide-react';
 import { L } from '../shared/cards';
-import { NAME as JHOR } from '../shared/jhor/data';
-import { art } from './jhor/words';
+import { cover } from './dz/Mark';
 import { GAMES, TURNS, cleanOpts, type GameId, type Opts } from '../shared/table';
 import type { PlayId, RoomInfo } from '../shared/protocol';
 import { createRoom, go, joinRoom, set, startPractice, toast, useStore, watchRoom } from './store';
@@ -13,7 +12,7 @@ import { Rules } from './rules';
 import { CodeSheet } from './Share';
 
 export const PLAYS: CardId[] = ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge', 'solitaire'];
-export const gameName = (id: PlayId) => pick(id === 'jhor' ? JHOR : id === 'solitaire' ? L('সলিটেয়ার', 'Solitaire') : GAMES[id].name);
+export const gameName = (id: PlayId) => pick(id === 'jhor' ? L('ডেড জোন', 'Dead Zone') : id === 'solitaire' ? L('সলিটেয়ার', 'Solitaire') : GAMES[id].name);
 type CardId = Exclude<PlayId, 'jhor'>;
 const about = (id: CardId) => (id === 'solitaire' ? t('soloAbout') : pick(GAMES[id].about));
 const headcount = (id: CardId) => (id === 'solitaire' ? t('solo') : t('players', num(GAMES[id].min === GAMES[id].max ? GAMES[id].min : `${GAMES[id].min}-${GAMES[id].max}`)));
@@ -29,7 +28,7 @@ const ART: Record<CardId, { a: string; b: string; w: number; cards: [number, num
   solitaire: { a: '#7d74ff', b: '#241b66', w: 17, cards: [[-1, -36, -6, 0], [11, -36, 8, 0], [-1, -12, -10, 0], [24, -12, 2, 0], [36, -12, 14, 0], [-1, 12, -6, 0], [51, 12, 6, 0], [-1, 36, -10, 0], [10, 36, 0, 0], [48, 36, 11, 0]] },
 };
 /** up = leave room for a name at the bottom */
-export function GameArt({ id, className, up }: { id: PlayId; className?: string; up?: boolean }) { return id === 'jhor' ? <span aria-hidden className={cx('relative block overflow-hidden', className)}><img src={art('hero')} alt="" draggable={false} className="size-full object-cover object-[52%_20%]" /></span> : <CardArt id={id} className={className} up={up} />; }
+export function GameArt({ id, className, up }: { id: PlayId; className?: string; up?: boolean }) { return id === 'jhor' ? <span aria-hidden className={cx('relative block overflow-hidden', className)}><img src={cover} alt="" draggable={false} className="size-full object-cover object-[50%_30%]" /></span> : <CardArt id={id} className={className} up={up} />; }
 function CardArt({ id, className, up }: { id: CardId; className?: string; up?: boolean }) {
   const back = useStore(s => s.prefs.back), { a, b, w, cards } = ART[id], u = `min(100cqw, ${id === 'solitaire' ? 175 : 125}cqh)`;
   return (

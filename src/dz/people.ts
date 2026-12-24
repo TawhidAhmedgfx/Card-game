@@ -2,16 +2,17 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, 
 import { open, texture } from './pack';
 import { B, Body, N, Pose, REST } from './motion';
 import { Q } from './quality';
+import { wear } from './wear';
 
 /** Real people: clothes, heads, hair and gear share one skeleton per sex, so everything can be combined. */
 type Lod = { i: number; g: [start: number, count: number][] };
 type Part = { n: string; sex: 0 | 1; k: 'body' | 'head' | 'hair' | 'gear'; t: string; v: number; p: number; nr: number; u: number; j: number; w: number; lod: Lod[] };
-type Look = { sex: 0 | 1; face: string; hair: number; skin: number; top: string; topColor: number; bottom: string; bottomColor: number; gear?: string[]; zombie?: number };
+type Look = { sex: 0 | 1; face: string; hair: number; skin: number; top: string; topColor: number; bottom: string; bottomColor: number; gear?: string[]; own?: string[]; zombie?: number };
 export type { Look };
 let parts: Map<string, Part> | null = null, tones = new Map<string, number[]>(), data: { at: number; buf: ArrayBuffer }; const geos = new Map<string, BufferGeometry>(), pics = new Map<string, Promise<Texture | null>>();
 export const PEOPLE = () => parts!;
 export async function loadPeople() {
-  if (parts) return; const { head, at, buf } = await open<{ parts: Part[]; tex: { n: string; tone: number[] }[] }>('people.bin.gz'); data = { at, buf }; parts = new Map(head.parts.map(p => [`${p.k}:${p.n}`, p])); tones = new Map(head.tex.map(t => [t.n, t.tone]));
+  if (parts) return; const { head, at, buf } = await open<{ parts: Part[]; tex: { n: string; tone: number[] }[] }>('people.bin.gz'); data = { at, buf }; parts = new Map(head.parts.map(p => [`${p.k}:${p.n}`, p])); tones = new Map(head.tex.map(t => [t.n, t.tone])); tones.set('b-fshirt', [0.55, 0.29, 0.18]);  // measured with some of the pink cloth in it
 }
 /** The points of a part belong to all its uses; only the list of triangles differs. */
 function geometry(p: Part, lod: number, from = 0, to = 9) {
@@ -28,6 +29,8 @@ const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`peo
 
 /** fetches the pictures of these people before they are shown */
 export const preload = (l: Look[]) => { const t = new Set<string>(); for (const k of l) for (const n of [`body:${k.top}`, `body:${k.bottom}`, `head:${k.face}`, `hair:${k.face}`, ...(k.gear ?? []).map(g => `gear:${g}`)]) { const p = parts!.get(n); if (p) { t.add(`${p.t}.c`); if (Q.normals && p.k !== 'hair') t.add(`${p.t}.n`); } } return Promise.all([...t].map(picture)); };
+/** how bright the cloth of a picture is (top, trousers); with it any cloth can be dyed in any colour */
+const CLOTH: Record<string, [number, number]> = { tee: [0.016, 0.113], panjabi: [0.594, 0.464], camo: [0.042, 0.04], tactical: [0.008, 0.006], vest: [0.026, 0.024], shirt: [0.276, 0.094], sando: [0.024, 0.46], uniform: [0.096, 0.052], heavy: [0.013, 0.012], jacket: [0.042, 0.035], office: [0.295, 0.021], fkameez: [0.12, 0.076], ftank: [0.244, 0.01], fcamo: [0.079, 0.066], ftee: [0.215, 0.053], fjacket: [0.017, 0.039], fhoodie: [0.011, 0.029], fcoat: [0.106, 0.007], fshirt: [0.019, 0.061] };
 export const SKINS = [0xe0ac86, 0xc98f66, 0xb07850, 0x96603d, 0x7a4a2e, 0x5a3521], HAIRS = [0x0f0c0a, 0x2a1a12, 0x4a2c1a, 0x6b6660, 0x7a2b18];
 const SEG: [number, number, number, number, number][] = [ // body places that can be hurt and bandaged: bone, bone below, from, to, how thick
   [B.head, B.head, 0, 0, 0.13], [B.spine1, B.spine2, -0.6, 1.2, 0.2], [B.armL, B.foreL, 0.38, 0.78, 0.1], [B.armR, B.foreR, 0.38, 0.78, 0.1], [B.foreL, B.handL, 0.2, 0.72, 0.09], [B.foreR, B.handR, 0.2, 0.72, 0.09], [B.thighL, B.calfL, 0.3, 0.66, 0.14], [B.thighR, B.calfR, 0.3, 0.66, 0.14], [B.calfL, B.footL, 0.2, 0.62, 0.12], [B.calfR, B.footR, 0.2, 0.62, 0.12]];
@@ -38,7 +41,7 @@ function segments(sex: 0 | 1) {
   for (const [i, j, f, t, d] of SEG) { const a = P(i), b = i === j ? a.clone().add(new Vector3(0, 0.2, 0)) : P(j), x = i === j ? a.clone().add(new Vector3(0, 0.125, 0.0)) : a.clone().lerp(b, f), y = i === j ? a.clone().add(new Vector3(0, 0.165, 0)) : a.clone().lerp(b, t); s.a.push(new Vector4(x.x, x.y, x.z, d)); s.b.push(new Vector4(y.x, y.y, y.z, 0)); }
   return s;
 }
-type Uni = { uSkin: IUniform<Color>; uTone: IUniform<Color>; uTop: IUniform<Color>; uLow: IUniform<Color>; uHair: IUniform<Color>; uZed: IUniform<number>; uWet: IUniform<number>; uHurt: IUniform<number[]>; uA: IUniform<Vector4[]>; uB: IUniform<Vector4[]>; uFade: IUniform<number>; uLit: IUniform<Vector4> };
+type Uni = { uSkin: IUniform<Color>; uTone: IUniform<Color>; uTop: IUniform<Color>; uLow: IUniform<Color>; uHair: IUniform<Color>; uZed: IUniform<number>; uWet: IUniform<number>; uHurt: IUniform<number[]>; uA: IUniform<Vector4[]>; uB: IUniform<Vector4[]>; uFade: IUniform<number>; uLit: IUniform<Vector4>; uMed: IUniform<Vector4> };
 /** Clothes and skin take any colour; wounds, bandages, dirt and the dead skin of zombies are painted in the shader, so no extra pictures are needed. */
 function dress(m: MeshStandardMaterial | MeshLambertMaterial, kind: Part['k'], u: Uni, hurt: boolean) {
   m.onBeforeCompile = s => {
@@ -46,14 +49,14 @@ function dress(m: MeshStandardMaterial | MeshLambertMaterial, kind: Part['k'], u
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRest;').replace('#include <begin_vertex>', `vec3 transformed = position; vRest = vec4(position * 2.2, 0.);\n#ifdef PIECE\nvRest.w = floor(piece * 32767. / 8000. + .5);\n#endif`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(normal);').replace('#include <common>', '#include <common>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec4 vRest; uniform vec3 uSkin, uTone, uTop, uLow, uHair; uniform float uZed, uWet, uFade; uniform vec4 uLit; uniform float uHurt[${SEG.length}]; uniform vec4 uA[${SEG.length}], uB[${SEG.length}];
+varying vec4 vRest; uniform vec3 uSkin, uTone, uTop, uLow, uHair; uniform vec4 uMed; uniform float uZed, uWet, uFade; uniform vec4 uLit; uniform float uHurt[${SEG.length}]; uniform vec4 uA[${SEG.length}], uB[${SEG.length}];
 float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float gRough = .9;`)
       .replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); vec3 C = tx.rgb; float skin = 0.;
 ${kind === 'hair' ? 'if (tx.a < .42) discard; C = mix(C * uHair * 9., C, .25); gRough = .62;' : ''}
 ${kind === 'head' ? `skin = tx.a; float lum = dot(C, vec3(.3, .59, .11)); C = mix(mix(C, uHair * (lum * 5. + .25), .7 * (1. - smoothstep(.02, .10, lum))), C / uTone * uSkin, skin); gRough = mix(.75, .52, skin);` : ''}
-${kind === 'body' ? `skin = tx.a; vec3 tint = vRest.w > 1.5 && vRest.w < 2.5 ? uLow : vRest.w < .5 ? uTop : vec3(1.); C = mix(C * tint, C / uTone * uSkin, skin); gRough = mix(.92, .55, skin);` : ''}
+${kind === 'body' ? `skin = tx.a; bool lo = vRest.w > 1.5 && vRest.w < 2.5; vec3 cl = C; if (lo || vRest.w < .5) { float md = lo ? uMed.y : uMed.x; vec3 g = mix(vec3(dot(C, vec3(.3, .59, .11))), C, uMed.z) / md; cl = (lo ? uLow : uTop) * min(mix(vec3(1.), g, clamp(md * 22., .3, 1.)), vec3(2.2)) * uMed.w; } C = mix(cl, C / uTone * uSkin, skin); gRough = mix(.92, .55, skin);` : ''}
 ${kind === 'gear' ? 'gRough = .8; C *= uTop;' : ''}
 #ifdef ZED
 { float a = n3(vRest.xyz * 9.), b = n3(vRest.xyz * 27.); float g = dot(C, vec3(.3, .59, .11)); C = mix(C, vec3(.50, .56, .44) * g * (1. - .5 * smoothstep(.5, .8, a)), max(skin * .85, .25)); C = mix(C, vec3(.10, .012, .01), smoothstep(.56, .7, a * .7 + b * .3 + (vRest.y > 1. && vRest.z > 0. ? .06 : 0.)) * .85); C *= .65 + .5 * b; }
@@ -78,16 +81,17 @@ class Rig extends Skeleton {
 }
 const ONE = new Matrix4();
 export class Person extends Group {
-  body: Body; pose = new Pose(); rig: Rig; look: Look; lod = 0; u: Uni; private meshes: { m: SkinnedMesh; p: Part; from: number; to: number }[] = []; private hurtOn = false; dead = false;
+  body: Body; pose = new Pose(); rig: Rig; look: Look; lod = 0; u: Uni; private meshes: { m: SkinnedMesh; p: Part; from: number; to: number }[] = []; private cloth: SkinnedMesh[] = []; private hurtOn = false; dead = false;
   constructor(look: Look) {
     super(); this.look = look; this.body = new Body(look.sex); this.rig = new Rig(this.body); const c = (n: number) => new Color(n), s = segments(look.sex);
-    this.u = { uSkin: { value: c(SKINS[look.skin] ?? SKINS[2]!) }, uTone: { value: c(0xffffff) }, uTop: { value: c(look.topColor) }, uLow: { value: c(look.bottomColor) }, uHair: { value: c(HAIRS[look.hair] ?? HAIRS[0]!) }, uZed: { value: look.zombie ? 1 : 0 }, uWet: { value: 0 }, uHurt: { value: Array<number>(SEG.length).fill(0) }, uA: { value: s.a }, uB: { value: s.b }, uFade: { value: 1 }, uLit: { value: new Vector4(1, 1, 0.05, 0) } };
+    this.u = { uSkin: { value: c(SKINS[look.skin] ?? SKINS[2]!) }, uTone: { value: c(0xffffff) }, uTop: { value: c(look.topColor) }, uLow: { value: c(look.bottomColor) }, uHair: { value: c(HAIRS[look.hair] ?? HAIRS[0]!) }, uZed: { value: look.zombie ? 1 : 0 }, uWet: { value: 0 }, uHurt: { value: Array<number>(SEG.length).fill(0) }, uA: { value: s.a }, uB: { value: s.b }, uFade: { value: 1 }, uLit: { value: new Vector4(1, 1, 0.05, 0) }, uMed: { value: new Vector4(0.3, 0.3, 0.2, 0.6) } };
     const add = (key: string, from = 0, to = 9) => this.add1(key, from, to); if (look.top === look.bottom) add(`body:${look.top}`); else { add(`body:${look.top}`, 0, 1); add(`body:${look.bottom}`, 2, 3); }
     add(`head:${look.face}`); if (parts!.has(`hair:${look.face}`)) add(`hair:${look.face}`); for (const g of look.gear ?? []) add(`gear:${g}`);
+    for (const id of look.own ?? []) { const { g, m } = wear(id, look.sex, look.bottomColor, ['panjabi', 'fkameez', 'fcoat'].includes(look.top), this.u), x = new SkinnedMesh(g, m); x.bindMode = DetachedBindMode; x.bind(this.rig, ONE); x.castShadow = Q.shadows > 0; x.receiveShadow = true; x.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6); x.matrixAutoUpdate = false; this.cloth.push(x); this.add(x); }
   }
   private add1(key: string, from: number, to: number) {
     const p = parts!.get(key); if (!p) { console.error('no part', key); return null; }
-    const tone = tones.get(p.t), u: Uni = { ...this.u, uTone: { value: new Color().fromArray(tone && tone[0]! > 0.02 ? tone : [0.6, 0.4, 0.3]) } }; if (p.k === 'gear') u.uTop = { value: new Color(0xffffff) };
+    const tone = tones.get(p.t), u: Uni = { ...this.u, uTone: { value: new Color().fromArray(tone && tone[0]! > 0.02 ? tone : [0.6, 0.4, 0.3]) } }; if (p.k === 'body') u.uMed = { value: new Vector4(...(CLOTH[p.n] ?? [0.3, 0.3]), ...(p.n.endsWith('camo') ? [1, 0.3] : [0.2, 0.62]) as [number, number]) }; if (p.k === 'gear') u.uTop = { value: new Color(0xffffff) };
     const mat = Q.pbr ? new MeshStandardMaterial({ roughness: 0.9, metalness: 0, normalScale: new Vector2(0.9, 0.9) }) : new MeshLambertMaterial(); mat.side = p.k === 'hair' || p.k === 'gear' ? DoubleSide : FrontSide; mat.visible = false; dress(mat, p.k, u, false); mat.userData = { u, kind: p.k };
     void Promise.all([picture(`${p.t}.c`), Q.normals && p.k !== 'hair' ? picture(`${p.t}.n`) : null]).then(([c, n]) => { mat.map = c; mat.normalMap = n; mat.visible = true; mat.needsUpdate = true; });
     const g = geometry(p, 0, from, to); if (p.k === 'body' && !g.getAttribute('piece')) piece(g);
@@ -111,7 +115,7 @@ export class Person extends Group {
   /** writes the pose into the picture of the bones; call after the pose has been solved */
   show() { this.body.fill(this.rig.boneMatrices!); this.rig.boneTexture!.needsUpdate = true; }
   bone(i: number, out: Vector3) { return out.set(this.body.wp[i * 3]!, this.body.wp[i * 3 + 1]!, this.body.wp[i * 3 + 2]!); }
-  free() { for (const x of this.meshes) (x.m.material as Material).dispose(); this.rig.boneTexture?.dispose(); this.removeFromParent(); }
+  free() { for (const x of this.meshes) (x.m.material as Material).dispose(); for (const x of this.cloth) (x.material as Material).dispose(); this.rig.boneTexture?.dispose(); this.removeFromParent(); }
 }
 function piece(g: BufferGeometry) {
   const p = g.getAttribute('position') as BufferAttribute; let a = (p.array as { piece?: BufferAttribute } & ArrayLike<number>).piece;

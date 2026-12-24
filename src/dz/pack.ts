@@ -55,3 +55,7 @@ export async function texture(n: string, skip = 0): Promise<Texture> {
   if (skip && t.mipmaps && t.mipmaps.length > skip + 3) { t.mipmaps = t.mipmaps.slice(skip); const m = t.mipmaps[0]!; t.image.width = m.width; t.image.height = m.height; }
   t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+
+const urls = new Map<string, Promise<string>>();
+/** a picture of the pack for an <img> or a background */
+export const blobUrl = (n: string) => { let u = urls.get(n); if (!u) { u = raw(n).then(b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }))); u.catch(() => urls.delete(n)); urls.set(n, u); } return u; };
