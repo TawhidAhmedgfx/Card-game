@@ -29,7 +29,7 @@ function Door() {
   const s = useStore(x => x), [sheet, setSheet] = useState<'make' | 'practice' | 'code' | null>(null), [mode, setMode] = useState<Mode>('solo'), [map, setMap] = useState<MapId>('outpost'), [open, setOpen] = useState(false), b = best();
   return (
     <PageView title={jhorName()} className="pt-0!">
-      <div className="-mx-5 mb-5 overflow-hidden"><div className="relative h-[min(76vw,400px)]"><img src={art('hero')} alt="" draggable={false} className="size-full object-cover object-[50%_12%]" /><div className="absolute inset-0" style={{ background: 'linear-gradient(transparent 46%, var(--bg) 98%)' }} />
+      <div className="-mx-5 mb-5 overflow-hidden sm:mx-0 sm:rounded-3xl"><div className="relative h-[min(76vw,400px,62vh)]"><img src={art('hero')} alt="" draggable={false} className="size-full object-cover object-[50%_12%]" /><div className="absolute inset-0" style={{ background: 'linear-gradient(transparent 46%, var(--bg) 98%)' }} />
         <div className="absolute inset-x-5 bottom-1"><JhorMark size={74} /><p className="mt-1 text-[17px] font-semibold">{w('tag')}, {w('upTo')}</p></div></div></div>
       <div className="space-y-7">
         <div className="grid gap-2.5"><Btn className="min-h-14 w-full text-lg" onClick={() => (s.token ? setSheet('make') : toast(t('e_net'), { bad: true }))}><Users size={21} />{w('play')}</Btn>
