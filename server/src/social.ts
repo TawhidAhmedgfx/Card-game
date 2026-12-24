@@ -4,7 +4,7 @@ import { GAMES } from '../../shared/table';
 import { LIKES, isGroup, type AdminInfo, type Comment, type Group, type Info, type Match, type Nick, type Note, type Post, type Rel, type Row, type ToServer, type User } from '../../shared/protocol';
 import { clean, cleanCode, id, type Hub } from './index';
 
-const PAGE = 12, PLAYS = [...Object.keys(GAMES), 'solitaire'];
+const PAGE = 12, PLAYS = [...Object.keys(GAMES), 'solitaire', 'jhor'];
 const L = (bnText: string, en: string): Lang2 => ({ bn: bnText, en });
 const list = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter(y => typeof y === 'string'))].slice(0, 60) : []);
 export const TABLES = `
@@ -250,13 +250,13 @@ export class Social {
   // ---------- The owner of the app ----------
   adminInfo(uid: string): AdminInfo {
     const h = this.hub, n = (q: string) => this.rows<{ n: number }>(q)[0].n;
-    return { open: h.openSignup, code: h.code ?? '', people: n('SELECT COUNT(*) AS n FROM users'), online: h.awake().length, posts: n('SELECT COUNT(*) AS n FROM posts'), size: this.sql.databaseSize, banned: this.rows('SELECT * FROM users WHERE banned=1').map(r => h.user(r)), rooms: h.roomList(uid), off: h.off,
+    return { open: h.openSignup, code: h.code ?? '', people: n('SELECT COUNT(*) AS n FROM users'), online: h.awake().length, posts: n('SELECT COUNT(*) AS n FROM posts'), size: this.sql.databaseSize, banned: this.rows('SELECT * FROM users WHERE banned=1').map(r => h.user(r)), rooms: h.roomList(uid), fights: h.fights.list(uid), off: h.off,
       reports: this.rows<{ post: number; n: number }>('SELECT post, COUNT(*) AS n FROM reports GROUP BY post ORDER BY n DESC LIMIT 30').flatMap(r => { const p = this.rows('SELECT * FROM posts WHERE id=?', r.post)[0]; return p ? [{ post: this.toPost(p, uid), n: r.n }] : []; }) };
   }
   async admin(uid: string, m: ToServer, reply: (x: any) => void) {
     const h = this.hub;
     switch (m.t) {
-      case 'ban': { const u = h.getUser(String(m.uid)); if (!u || u.id === uid || u.admin) return; this.sql.exec('UPDATE users SET banned=? WHERE id=?', m.on ? 1 : 0, u.id); if (m.on) { h.leaveRoom(u.id); await h.endCalls(u.id); this.sql.exec('DELETE FROM sessions WHERE uid=?', u.id); h.kickOut(u.id, 'banned'); } break; }
+      case 'ban': { const u = h.getUser(String(m.uid)); if (!u || u.id === uid || u.admin) return; this.sql.exec('UPDATE users SET banned=? WHERE id=?', m.on ? 1 : 0, u.id); if (m.on) { h.leaveRoom(u.id); await h.fights.leave(u.id); await h.endCalls(u.id); this.sql.exec('DELETE FROM sessions WHERE uid=?', u.id); h.kickOut(u.id, 'banned'); } break; }
       case 'removeUser': if (m.uid !== uid && h.getUser(String(m.uid))) await h.removeUser(String(m.uid)); break;
       case 'signup': { const code = cleanCode(m.code); if (!m.open && code.length < 4) return reply({ t: 'err', code: 'code_short' }); h.openSignup = !!m.open; h.keep('closed', m.open ? null : 1); if (code.length >= 4) { h.code = code; h.keep('code', code); } break; }
       case 'news': { const text = String(m.text ?? '').trim().slice(0, 300); if (text) for (const u of this.rows<{ id: string }>('SELECT id FROM users WHERE banned=0')) this.note(u.id, 'news', uid, String(Date.now()), text, L(text, text)); break; }

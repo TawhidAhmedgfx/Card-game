@@ -1,6 +1,8 @@
 import { useState, type CSSProperties } from 'react';
 import { Bot, Eye, Hash, KeyRound, Play, Settings as Gear, Timer, User, Users } from 'lucide-react';
 import { L } from '../shared/cards';
+import { NAME as JHOR } from '../shared/jhor/data';
+import { art } from './jhor/words';
 import { GAMES, TURNS, cleanOpts, type GameId, type Opts } from '../shared/table';
 import type { PlayId, RoomInfo } from '../shared/protocol';
 import { createRoom, go, joinRoom, set, startPractice, toast, useStore, watchRoom } from './store';
@@ -10,13 +12,14 @@ import { Btn, Chip, Head, Icon, PageView, Pick, Sheet, Stack, Switch, backSrc, c
 import { Rules } from './rules';
 import { CodeSheet } from './Share';
 
-export const PLAYS: PlayId[] = ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge', 'solitaire'];
-export const gameName = (id: PlayId) => pick(id === 'solitaire' ? L('সলিটেয়ার', 'Solitaire') : GAMES[id].name);
-const about = (id: PlayId) => (id === 'solitaire' ? t('soloAbout') : pick(GAMES[id].about));
-const headcount = (id: PlayId) => (id === 'solitaire' ? t('solo') : t('players', num(GAMES[id].min === GAMES[id].max ? GAMES[id].min : `${GAMES[id].min}-${GAMES[id].max}`)));
+export const PLAYS: CardId[] = ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge', 'solitaire'];
+export const gameName = (id: PlayId) => pick(id === 'jhor' ? JHOR : id === 'solitaire' ? L('সলিটেয়ার', 'Solitaire') : GAMES[id].name);
+type CardId = Exclude<PlayId, 'jhor'>;
+const about = (id: CardId) => (id === 'solitaire' ? t('soloAbout') : pick(GAMES[id].about));
+const headcount = (id: CardId) => (id === 'solitaire' ? t('solo') : t('players', num(GAMES[id].min === GAMES[id].max ? GAMES[id].min : `${GAMES[id].min}-${GAMES[id].max}`)));
 
 // One picture per game, made from our own cards: [card, x, y, turn], in parts of the box. -1 = face down
-const ART: Record<PlayId, { a: string; b: string; w: number; cards: [number, number, number, number][] }> = {
+const ART: Record<CardId, { a: string; b: string; w: number; cards: [number, number, number, number][] }> = {
   callbridge: { a: '#18a06a', b: '#053c2b', w: 29, cards: [[9, -26, 8, -24], [10, -9, 0, -8], [11, 9, 0, 8], [12, 26, 8, 24]] },
   twentynine: { a: '#e8475f', b: '#5b0a20', w: 32, cards: [[-1, -25, 4, -16], [22, 0, -1, 0], [20, 25, 5, 15]] },
   marriage: { a: '#c84bd6', b: '#46105a', w: 33, cards: [[24, -20, 4, -13], [23, 4, 0, 3], [25, 27, 7, 19]] },
@@ -26,7 +29,8 @@ const ART: Record<PlayId, { a: string; b: string; w: number; cards: [number, num
   solitaire: { a: '#7d74ff', b: '#241b66', w: 17, cards: [[-1, -36, -6, 0], [11, -36, 8, 0], [-1, -12, -10, 0], [24, -12, 2, 0], [36, -12, 14, 0], [-1, 12, -6, 0], [51, 12, 6, 0], [-1, 36, -10, 0], [10, 36, 0, 0], [48, 36, 11, 0]] },
 };
 /** up = leave room for a name at the bottom */
-export function GameArt({ id, className, up }: { id: PlayId; className?: string; up?: boolean }) {
+export function GameArt({ id, className, up }: { id: PlayId; className?: string; up?: boolean }) { return id === 'jhor' ? <span aria-hidden className={cx('relative block overflow-hidden', className)}><img src={art('hero')} alt="" draggable={false} className="size-full object-cover object-[52%_20%]" /></span> : <CardArt id={id} className={className} up={up} />; }
+function CardArt({ id, className, up }: { id: CardId; className?: string; up?: boolean }) {
   const back = useStore(s => s.prefs.back), { a, b, w, cards } = ART[id], u = `min(100cqw, ${id === 'solitaire' ? 175 : 125}cqh)`;
   return (
     <span aria-hidden className={cx('relative block overflow-hidden', className)} style={{ containerType: 'size', background: `radial-gradient(95% 90% at 50% 18%, ${a}, ${b} 92%)` }}>
@@ -59,7 +63,7 @@ export function CardRoom() {
     </PageView>
   );
 }
-export function GamePage({ id }: { id: PlayId }) {
+export function GamePage({ id }: { id: CardId }) {
   const rooms = useStore(s => s.rooms), token = useStore(s => s.token), here = rooms.filter(r => r.game === id), [sheet, setSheet] = useState<'play' | 'practice' | null>(null), g = id === 'solitaire' ? null : GAMES[id];
   return (
     <PageView title={gameName(id)}>

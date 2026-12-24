@@ -36,7 +36,7 @@ footer { margin-top: 26px; font-size: 14px; color: #ab9fb9; }
 <footer>Made by Tawhid Ahmed</footer>
 </main>
 <script>
-  var code = (/[?&]t=(\d{4})\b/.exec(location.search) || [])[1], byId = function (x) { return document.getElementById(x); };
+  var code = (/[?&]t=(\d{4,5})\b/.exec(location.search) || [])[1], byId = function (x) { return document.getElementById(x); };
   if (code) { byId('code').hidden = false; byId('code').lastChild.textContent = code.replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); byId('web').href = '/?t=' + code; }
   // An iPhone cannot open the Android file, so there the browser version comes first
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { byId('android').hidden = true; byId('steps').hidden = true; byId('web').className = 'main'; byId('web').textContent = 'Plaxo খোলো'; }

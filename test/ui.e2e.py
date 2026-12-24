@@ -150,10 +150,10 @@ with sync_playwright() as pw:
             if legal.count():
                 if not seen and p is A:
                     seen = True; ok('real match gives only an idea, no card is marked', A.locator('.hand .tip').count() == 0); shot(A, 'turn'); shot(D, 'watching'); shot(C, 'portrait')
-                try: x = legal.first.bounding_box(timeout=800)
+                try: x = legal.first.evaluate("(b)=>{const r=b.getBoundingClientRect();for(let d=6;d<r.width;d+=4)if(document.elementFromPoint(r.x+d,r.y+34)?.closest('button')===b)return [r.x+d+3,r.y+34]}", timeout=800)  # cards at the ends of the fan are tilted
                 except Exception: continue
                 if not x: continue
-                v = p.viewport_size; p.mouse.move(x['x'] + 9, x['y'] + 25); p.mouse.down(); p.mouse.move(v['width'] / 2, v['height'] * .42, steps=4); p.mouse.up(); played[p] += 1
+                v = p.viewport_size; p.mouse.move(*x); p.mouse.down(); p.mouse.move(v['width'] / 2, v['height'] * .42, steps=4); p.mouse.up(); played[p] += 1
         A.wait_for_timeout(120)
     ok(f'full match played by dragging ({[played[p] for p in played]})', all(n == 13 for n in played.values()))
     until('winner screen comes up for players and watcher', lambda: all(p.get_by_role('dialog', name='ম্যাচ শেষ').count() for p in P)); A.wait_for_timeout(2700); shot(A, 'win'); shot(C, 'win_portrait'); shot(D, 'win_watch')
@@ -216,6 +216,7 @@ with sync_playwright() as pw:
     for size in ((320, 568), (360, 740), (393, 852), (412, 915), (480, 1040), (800, 1200), (640, 320), (740, 360), (915, 412)):
         C.set_viewport_size({'width': size[0], 'height': size[1]}); tab(C, 'হোম'); look('home'); shot(C, f'home_{size[0]}') if size[0] in (320, 740) else None
         for label, name in (('সেটিংস', 'settings'), ('নোটিফিকেশন', 'notes'), ('মানুষ খোঁজো', 'find'), ('চ্যালেঞ্জ', 'challenge'), ('জয়', 'win')): b(C, label, True).click(); C.wait_for_timeout(200); look(name); back(C)
+        b(C, 'ঝড়').first.click(); C.wait_for_timeout(200); look('jhor'); shot(C, f'jhor_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'বন্ধুদের সাথে খেলো').click(); C.wait_for_timeout(260); look('jhor new'); d = C.get_by_role('dialog'); b(d, 'স্কোয়াড').click(); b(d, 'রুম বানাও').click(); C.locator('[data-code]').wait_for(); look('jhor room'); shot(C, f'jroom_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'বের হও').click(); C.locator('[data-code]').wait_for(state='detached'); b(top(C), 'প্র্যাকটিস').click(); C.wait_for_timeout(260); look('jhor practice'); b(C, 'বন্ধ করো').click(); back(C)
         C.locator('nav').get_by_role('button', name='তাসঘর').click(); C.wait_for_timeout(150); look('cards'); shot(C, f'cards_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'টেবিল কোড বানাও').click(); C.wait_for_timeout(260); look('pick'); b(C, 'বন্ধ করো').click(); b(top(C), 'ম্যারেজ', True).click(); look('game'); b(top(C), 'টেবিল কোড বানাও').click(); look('new table'); b(C, 'বন্ধ করো').click(); b(top(C), 'বটের সাথে প্র্যাকটিস').click(); look('practice'); b(C, 'বন্ধ করো').click(); back(C); b(top(C), 'তাস খেলার সেটিংস').click(); look('card settings'); back(C); back(C)
         tab(C, 'বন্ধুরা'); look('friends'); b(C, 'লিডারবোর্ড').click(); C.wait_for_timeout(200); look('board'); C.get_by_role('button', name='বন্ধুরা', exact=True).first.click(); C.get_by_role('listitem').first.get_by_role('button').first.click(); C.wait_for_timeout(200); look('person'); b(C, 'বন্ধ করো').click()
         tab(C, 'ইনবক্স'); look('inbox'); C.locator('.body').get_by_role('button', name='তাসের আড্ডা').click(); look('chat'); shot(C, f'chat_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'গ্রুপ', True).click(); look('group'); back(C); back(C); tab(C, 'প্রোফাইল'); look('me')

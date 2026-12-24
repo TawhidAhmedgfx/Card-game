@@ -95,6 +95,13 @@ await step('back button leaves the table and turns upright', async () => {
 });
 await step('the phone itself may turn the screen too', async () => { sh('settings put system accelerometer_rotation 0'); sh('settings put system user_rotation 1'); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(900); sh('input keyevent 4'); await sleep(500); sh('input keyevent 4'); await sleep(900); shot('home-sideways'); sh('settings put system user_rotation 0'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); await sleep(1500); });
 
+await step('the 3D game opens, flies and closes', async () => {
+  await btn('ঝড়').first().click(); await touch(btn('প্র্যাকটিস')); await btn('প্র্যাকটিস শুরু').click(); const t0 = Date.now(); await page.waitForFunction(() => globalThis.__jhor?.ready, null, { timeout: 90000 }); const took = Date.now() - t0;
+  await until(() => page.evaluate(() => innerWidth > innerHeight), 'sideways'); await sleep(2500); shot('jhor');
+  const y = () => page.evaluate(() => __jhor.inside.mover.p[1]), up = async () => { const p = await box(page.locator('[data-k=jump]')); spawn('adb', ['shell', `input swipe ${p.x} ${p.y} ${p.x} ${p.y} 2500`]); for (let i = 0; i < 12; i++) { await sleep(250); if (await y() > 2) return true; } return false; };
+  let flew = await up(); if (!flew) flew = await up(); shot('jhor-fly'); must(flew, 'the jet button does not lift: ' + await y()); const s = await page.evaluate(() => { const i = __jhor.inside, c = i.gl.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); return `${__jhor.hud.fps} frames a second, ${innerWidth}x${innerHeight}, ${e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''}`; });
+  sh('input keyevent 4'); await btn('ছেড়ে দাও').waitFor(); await btn('ছেড়ে দাও').click(); await page.locator('[data-jhor]').waitFor({ state: 'detached' }); await until(() => page.evaluate(() => innerWidth < innerHeight), 'upright again'); await btn('ফিরে যাও').last().click(); await sleep(600); return `ready after ${took} ms, ${s}`;
+});
 await step('background connection runs', async () => { await until(() => sh(`dumpsys activity services ${PKG}`).includes('NotifyService'), 'service'); await until(() => adb('logcat', '-d', '-s', 'TashNotify').includes('ready'), 'server answered', 20000); });
 await step('message notification while the app is closed', async () => {
   sh('input keyevent 3'); await sleep(2500); pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'khelbi naki dost', cid: 'x1' });

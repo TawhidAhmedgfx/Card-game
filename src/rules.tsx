@@ -2,7 +2,7 @@ import { L, type Lang2 } from '../shared/cards';
 import type { PlayId } from '../shared/protocol';
 import { pick } from './i18n';
 
-const R: Record<PlayId, [Lang2, Lang2][]> = {
+const R: Record<Exclude<PlayId, 'jhor'>, [Lang2, Lang2][]> = {
   callbridge: [
     [L('লক্ষ্য', 'Goal'), L('৪ জন, প্রত্যেকে ১৩টা তাস। যত পিট তুলবে বলেছ, কমপক্ষে তত পিট তুলতে হবে।', 'Four players, 13 cards each. Take at least as many tricks as you called.')],
     [L('তাস ফেলা', 'Playing a card'), L('তাস চেপে ধরে টেনে টেবিলের মাঝখানে ছেড়ে দাও।', 'Hold a card, drag it to the middle of the table and let go.')],
@@ -61,4 +61,4 @@ const R: Record<PlayId, [Lang2, Lang2][]> = {
     [L('আটকে গেলে', 'Stuck?'), L('হিন্ট চাপো। প্রতিটা খেলাই মেলানো সম্ভব।', 'Tap hint. Every deal can be solved.')],
   ],
 };
-export const Rules = ({ game }: { game: PlayId }) => <dl className="space-y-3">{R[game].map(([a, b], i) => <div key={i}><dt className="font-semibold">{pick(a)}</dt><dd className="leading-snug text-mute">{pick(b)}</dd></div>)}</dl>;
+export const Rules = ({ game }: { game: Exclude<PlayId, 'jhor'> }) => <dl className="space-y-3">{R[game].map(([a, b], i) => <div key={i}><dt className="font-semibold">{pick(a)}</dt><dd className="leading-snug text-mute">{pick(b)}</dd></div>)}</dl>;

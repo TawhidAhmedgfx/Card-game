@@ -1,4 +1,5 @@
 import type { Card } from './cards';
+import type { FightDo, FightInfo, FightView } from './jhor/lobby';
 import type { GameAction, GameId, GameView, Opts, Said, Table } from './table';
 
 /** Ways to reach each other. Everybody may close them for themselves, the owner of the app for all. */
@@ -6,7 +7,7 @@ export type Way = 'video' | 'voice' | 'chat';
 /** What the owner has closed for everybody, for now. */
 export type Off = Record<Way | 'posts' | 'games', boolean>;
 export const ALL_ON: Off = { video: false, voice: false, chat: false, posts: false, games: false };
-export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | null; admin: boolean; joined: number; no: Way[] }
+export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | 'jhor' | null; admin: boolean; joined: number; no: Way[] }
 /** friend = both agreed, in = they asked you, out = you asked them, blocked = you blocked them */
 export type Rel = 'friend' | 'in' | 'out' | 'blocked';
 /** text holds: a message; image "file|width|height"; voice "file|seconds"; info = something that happened in a group, as JSON */
@@ -14,11 +15,11 @@ export interface Msg { id: number; conv: string; from: string; text: string; kin
 export interface Info { k: 'made' | 'add' | 'left' | 'kick' | 'ban' | 'name' | 'photo' | 'nick' | 'admin'; uid?: string; name?: string }
 export interface Group { id: string; name: string; photo: number; owner: string; members: { uid: string; admin: boolean }[]; banned: string[] }
 export interface Nick { conv: string; uid: string; name: string }
-export interface Stat { uid: string; game: GameId; played: number; won: number; points: number; best: number }
-export interface Match { id: number; game: GameId; at: number; winners: number; rows: { name: string; uid: string | null; score: number }[] }
+export interface Stat { uid: string; game: GameId | 'jhor'; played: number; won: number; points: number; best: number }
+export interface Match { id: number; game: GameId | 'jhor'; at: number; winners: number; rows: { name: string; uid: string | null; score: number; kills?: number; dmg?: number }[] }
 export interface Row { uid: string; won: number; played: number }
 
-export type PlayId = GameId | 'solitaire';
+export type PlayId = GameId | 'solitaire' | 'jhor';
 export interface Post {
   id: number; uid: string; at: number; text: string; pub: boolean; image: { id: string; w: number; h: number } | null;
   kind: 'text' | 'win' | 'challenge'; game: PlayId | null; win: { rows: Match['rows']; winners: number } | { moves: number; secs: number } | null;
@@ -37,7 +38,7 @@ export interface Call { id: string; from: string; to: string; video: boolean; li
 /** Choices the server needs to know about. Everything else stays on the phone. */
 export interface Account { lang: 'bn' | 'en'; msgs: boolean; calls: boolean; games: boolean; social: boolean; showOnline: boolean; video: boolean; voice: boolean; chat: boolean }
 export const ACCOUNT: Account = { lang: 'bn', msgs: true, calls: true, games: true, social: true, showOnline: true, video: true, voice: true, chat: true };
-export interface AdminInfo { open: boolean; code: string; people: number; online: number; posts: number; size: number; banned: User[]; reports: { post: Post; n: number }[]; rooms: RoomInfo[]; off: Off }
+export interface AdminInfo { open: boolean; code: string; people: number; online: number; posts: number; size: number; banned: User[]; reports: { post: Post; n: number }[]; rooms: RoomInfo[]; fights?: FightInfo[]; off: Off }
 
 /** Conversation id: "g:..." for a group (the very first one is "adda"), or the two member ids in a fixed order. */
 export const isGroup = (conv: string) => conv === 'adda' || conv.startsWith('g:');
@@ -65,6 +66,7 @@ export type ToServer =
   | { t: 'invite'; uid: string } | { t: 'share'; convs: string[] } | { t: 'askPlay'; seat: number } | { t: 'letPlay'; uid: string; ok: boolean; seat?: number }
   | { t: 'act'; a: GameAction } | { t: 'tutor'; on: boolean } | { t: 'react'; e: string } | { t: 'say'; text: string }
   | { t: 'askTalk' } | { t: 'allowTalk'; uid: string; ok: boolean }
+  | FightDo
   // calls
   | { t: 'call'; to: string; video: boolean } | { t: 'accept'; id: string } | { t: 'hangup'; id: string }
   | { t: 'voice'; ch: string | null; mic: boolean; cam: boolean } | { t: 'rtc'; to: string; data: unknown }
@@ -83,6 +85,7 @@ export type ToClient =
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }
   | { t: 'read'; conv: string; uid: string; id: number } | { t: 'typing'; conv: string; uid: string }
   | { t: 'rooms'; rooms: RoomInfo[]; users: User[] } | { t: 'room'; room: RoomView | null; now: number; users?: User[] }
+  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] }
   | { t: 'react'; seat: number; uid: string; e: string } | { t: 'said'; said: Said }
   | { t: 'match'; match: Match; stats: Stat[] }
   | { t: 'call'; call: Call | null; ended?: string; user?: User }

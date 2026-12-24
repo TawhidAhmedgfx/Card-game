@@ -1,3 +1,4 @@
+import { isFightCode } from '../shared/jhor/lobby';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, CheckCheck, Copy, Gamepad2, Image as ImageIcon, Info, Keyboard, Mic, Pause, PencilLine, Phone, PhoneMissed, Play, SendHorizontal, Smile, Trash2, Users } from 'lucide-react';
 import { dmId, isGroup, type Msg } from '../shared/protocol';
@@ -117,7 +118,7 @@ function Bubble({ m, prev, next, mine, group, state, onMenu }: { m: Msg; prev?: 
     : <div className={cx('flex max-w-[82%] items-end gap-2', mine ? 'self-end' : 'self-start', joined ? 'mt-0.5' : 'mt-2.5')}>
       {group && !mine && <span className="w-7 shrink-0">{end && <Avatar u={from} size={28} />}</span>}
       <div className="min-w-0" {...press}>{group && !mine && !joined && <p className="mb-0.5 ml-3 truncate text-[13px] font-semibold text-mute">{nameIn(s, m.conv, m.from)}</p>}
-        {m.kind === 'invite' ? <div className="r w-56 max-w-full bg-s2 p-4"><p className="flex items-center gap-2.5 leading-tight font-bold"><Gamepad2 size={22} className="shrink-0 text-acc" />{t('inviteCard')}</p><p className="mt-0.5 mb-3 text-sm text-mute">{t('code')} {num(m.text)}</p><Btn className="min-h-10 w-full" onClick={() => joinRoom(m.text)}>{t('takeSeat')}</Btn></div>
+        {m.kind === 'invite' ? <div className="r w-56 max-w-full bg-s2 p-4"><p className="flex items-center gap-2.5 leading-tight font-bold"><Gamepad2 size={22} className="shrink-0 text-acc" />{t('inviteCard')}</p><p className="mt-0.5 mb-3 text-sm text-mute">{isFightCode(m.text) ? t('roomN', num(m.text)) : `${t('code')} ${num(m.text)}`}</p><Btn className="min-h-10 w-full" onClick={() => joinRoom(m.text)}>{t(isFightCode(m.text) ? 'comeIn' : 'takeSeat')}</Btn></div>
           : m.kind === 'image' ? <button aria-label={t('savePic')} onClick={() => setFull(true)} className={cx('block overflow-hidden rounded-[20px] bg-s2', mine && 'ml-auto', state === 'wait' && 'opacity-60')}><img src={fileUrl(file!)} alt="" draggable={false} className="block object-cover" style={{ width: w, height: Math.max(90, Math.min(320, (w * +b) / +a || 230)) }} /></button>
           : m.kind === 'voice' ? <div className={cx('w-fit', mine && 'ml-auto', state === 'wait' && 'opacity-60')}><Voice src={fileUrl(file!)} secs={+a || 1} mine={mine} /></div>
           : <p className={cx('w-fit px-4 py-2.5 leading-snug wrap-anywhere whitespace-pre-wrap', mine ? 'ml-auto bg-acc text-on' : 'bg-s2', 'rounded-[20px]', mine ? cx(joined && 'rounded-tr-md', !end && 'rounded-br-md') : cx(joined && 'rounded-tl-md', !end && 'rounded-bl-md'))}>{m.text}</p>}
