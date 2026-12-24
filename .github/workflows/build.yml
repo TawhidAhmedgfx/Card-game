@@ -65,7 +65,7 @@ jobs:
           adb shell content call --uri content://media --method scan_volume --arg external_primary || true
           adb install -r -g app-now.apk
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -2
-          sleep 8; timeout 1100 node test/android.mjs out 2>&1 | tee out/result.txt
+          sleep 8; ONLY="${{ contains(github.event.head_commit.message, '[dead zone only]') && 'Dead Zone' || '' }}" timeout 1100 node test/android.mjs out 2>&1 | tee out/result.txt
           exit ${PIPESTATUS[0]}
       - name: Hand over the result
         if: always()

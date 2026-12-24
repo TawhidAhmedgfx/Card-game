@@ -1,13 +1,12 @@
-import { BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DoubleSide, DynamicDrawUsage, FloatType, Frustum, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RedFormat, ShaderChunk, ShaderMaterial, Sphere, Vector3, type Material, type PerspectiveCamera, type Scene, type Texture, UniformsLib, UniformsUtils } from 'three';
+import { BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DoubleSide, DynamicDrawUsage, FloatType, Frustum, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RedFormat, ShaderChunk, ShaderMaterial, Sphere, Vector3, type Material, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer, UniformsLib, UniformsUtils } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import layers from '../../shared/dz/layers.json'; import { WATER, type World } from '../../shared/dz/world'; import { open, texture } from './pack'; import { Q } from './quality'; import { PARS, U, NOISE } from './look';
+import layers from '../../shared/dz/layers.json'; import { WATER, type World } from '../../shared/dz/world'; import { open, texture, usable } from './pack'; import { Q } from './quality'; import { PARS, U, NOISE } from './look';
 export const LAY: Record<string, number> = Object.fromEntries(layers.map((l, i) => [l.n, i]));
 type Span = [at: number, len: number]; type Geo = { v: Span; n: number; i: [number, number, number]; j: [number, number, number]; k: [number, number, number]; lo: number[]; hi: number[] };
 type THead = { chunks: (Geo & { x: number; z: number; g: number })[]; props: (Geo & { name: string; s: number })[]; placed: { n: number; f: Span; u: Span; b: Span }; wires: Span; trees: Span; lamps: Span };
 const metal = layers.map(l => ['tin', 'pmetal', 'shutter'].includes(l.n) ? 0.3 : l.n === 'glass' ? 0.1 : 0);
-let tCol: Texture | null = null, tNor: Texture | null = null; const mats: Material[] = [];
-export async function loadSurfaces() { tCol ??= await texture('town-color.ktx2', Q.texSkip); if (Q.normals) tNor ??= await texture('town-normal.ktx2', Q.texSkip); return { tCol, tNor }; }
-export const surfaces = () => ({ tCol: tCol!, tNor });
+let tCol: Texture | null = null, tNor: Texture | null = null, pCol: Texture | null = null, pNor: Texture | null = null; const mats: Material[] = [];
+export async function loadSurfaces(gl: WebGLRenderer) { pCol ??= await texture('town-color.ktx2', Q.texSkip); tCol = usable(gl, pCol); if (Q.normals) { pNor ??= await texture('town-normal.ktx2', Q.texSkip); tNor = usable(gl, pNor); } }
 /** The skin of everything built. inst: things placed many times carry their own light. */
 export function townMaterial(inst: boolean) {
   const n = Q.normals && !!tNor, m = Q.pbr ? new MeshStandardMaterial({ roughness: 1, metalness: 0 }) : new MeshLambertMaterial(); m.name = inst ? 'things' : 'town'; mats.push(m);
@@ -29,7 +28,7 @@ const zero = new Matrix4();
 export class Town {
   root = new Group(); still: Mesh[] = []; private chunks: { m: Mesh; g: number; x: number; z: number; r: number; d: [number, number, number, number]; lod: number }[] = []; private things: { m: InstancedMesh; r: number; far: number; big: boolean; list: Int32Array }[] = []; private f!: Float32Array; private b!: Uint8Array; private last = new Vector3(1e9, 0, 0); private dir = new Vector3(); private fr = new Frustum(); private M = new Matrix4(); trees!: Float32Array; lamps!: Float32Array; private grid = new Map<number, number[]>(); private wires: Mesh | null = null; private mat!: Material; private mat2!: Material;
   async load(step?: (k: number) => void) {
-    await loadSurfaces(); await MeshoptDecoder.ready; const { head: h, at, buf } = await open<THead>('town.bin.gz'), sub = (s: [number, number] | number[]) => new Uint8Array(buf, at + s[0]!, s[1]!), arr = (s: Span) => buf.slice(at + s[0], at + s[0] + s[1]); this.mat = townMaterial(false); this.mat2 = townMaterial(true); this.mat2.side = DoubleSide; step?.(0.2);
+    await MeshoptDecoder.ready; const { head: h, at, buf } = await open<THead>('town.bin.gz'), sub = (s: [number, number] | number[]) => new Uint8Array(buf, at + s[0]!, s[1]!), arr = (s: Span) => buf.slice(at + s[0], at + s[0] + s[1]); this.mat = townMaterial(false); this.mat2 = townMaterial(true); this.mat2.side = DoubleSide; step?.(0.2);
     const make = (c: Geo) => {
       const n = c.n, V = new Uint8Array(n * 24); MeshoptDecoder.decodeVertexBuffer(V, n, 24, sub(c.v)); const v16 = new Int16Array(V.buffer), p = new Int16Array(n * 4), u = new Int16Array(n * 2), nn = new Int8Array(n * 4), t = new Uint8Array(n * 4), l = new Uint8Array(n * 4), v8 = new Int8Array(V.buffer);
       for (let i = 0; i < n; i++) { const a = i * 12, b = i * 24; p[i * 4] = v16[a]!; p[i * 4 + 1] = v16[a + 1]!; p[i * 4 + 2] = v16[a + 2]!; p[i * 4 + 3] = v16[a + 3]!; nn[i * 4] = v8[b + 8]!; nn[i * 4 + 1] = v8[b + 9]!; nn[i * 4 + 2] = v8[b + 10]!; u[i * 2] = v16[a + 6]!; u[i * 2 + 1] = v16[a + 7]!; for (let k = 0; k < 4; k++) { t[i * 4 + k] = V[b + 16 + k]!; l[i * 4 + k] = V[b + 20 + k]!; } }

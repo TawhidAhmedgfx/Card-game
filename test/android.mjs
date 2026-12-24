@@ -6,12 +6,16 @@ import { cpSync, writeFileSync } from 'node:fs';
 const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
 const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }));
-let fails = 0, n = 0;
+// ONLY="Dead Zone" runs just that step after the sign-up. Such a short run never counts as passed
+const ONLY = process.env.ONLY; let fails = 0, n = 0;
 async function step(name, f) {
+  if (ONLY && n >= 2 && !name.includes(ONLY)) return;
   try { const v = await f(); console.log('ok  ', name, v ?? ''); } catch (e) { fails++; console.log('FAIL', name, String(e.message ?? e).split('\n')[0], String(e.stderr ?? '').slice(0, 300)); }
   try { shot(`${String(++n).padStart(2, '0')}-${name.replace(/[^a-z]+/gi, '-').slice(0, 40)}`); } catch { /* the picture is optional */ }
 }
 const until = async (f, what, ms = 15000) => { const end = Date.now() + ms; for (;;) { try { const v = await f(); if (v) return v; } catch { /* again */ } if (Date.now() > end) throw new Error(`timed out: ${what}`); await sleep(300); } };
+/** how much of the 3D picture is plain grey or black, and how many colours it has */
+const PAINTED = "(()=>{const g=__dz,c=g.gl.getContext();g.gl.setRenderTarget(null);g.gl.render(g.scene,g.cam);const W=c.drawingBufferWidth,H=c.drawingBufferHeight,p=new Uint8Array(W*H*4);c.readPixels(0,0,W,H,c.RGBA,c.UNSIGNED_BYTE,p);let k=0,q=new Set();for(let i=0;i<p.length;i+=4){const a=p[i],b=p[i+1],d=p[i+2];q.add(a>>2<<12|b>>2<<6|d>>2);if((a===b&&b===d)||a+b+d<18)k++}return [Math.round(k/(W*H)*100),q.size]})()";
 const must = (x, what) => { if (!x) throw new Error(what); };
 /** Finds something on the phone's own screens (picker, notifications) and taps it. */
 const nodes = () => { try { sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1'); } catch { return []; } return [...sh('cat /sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(m => m[0]).map(x => ({ x, text: /text="([^"]*)"/.exec(x)?.[1] ?? '', desc: /content-desc="([^"]*)"/.exec(x)?.[1] ?? '', id: /resource-id="([^"]*)"/.exec(x)?.[1] ?? '', b: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x).slice(1).map(Number) })); };
@@ -102,10 +106,12 @@ await step('the phone itself may turn the screen too', async () => { sh('setting
 
 await step('Dead Zone: fetches its files, opens a match, falls and closes', async () => {
   await page.evaluate(() => localStorage.setItem('dz-settings', JSON.stringify({ picked: true, preset: 'low', own: { res: .35, view: 150 } }))); // this machine draws with its processor
+  const notes = []; page.on('console', m => (/^Dead Zone/.test(m.text()) || (m.type() === 'warning' && /GL/.test(m.text()))) && notes.length < 12 && notes.push(m.text().slice(0, 300)));
   await btn('ডেড জোন').first().click(); const t0 = Date.now(); await btn('নামানো শুরু').click(); await btn('একা খেলো').waitFor({ timeout: 120000 }); const files = Date.now() - t0;
   await until(() => page.evaluate(() => innerWidth > innerHeight), 'sideways'); await sleep(4000); shot('dz-square'); await btn('একা খেলো').click(); await btn('শুরু করো').last().click(); const t1 = Date.now(); const phase = (...l) => page.waitForFunction(l => l.includes(globalThis.__dz?.hud.phase), l, { timeout: 240000, polling: 500 });
   await phase('ship', 'sky', 'play'); const took = Date.now() - t1; await sleep(1500); shot('dz-ship'); if (await btn('বাদ দাও').count()) await btn('বাদ দাও').dispatchEvent('pointerdown'); await phase('play'); await sleep(3000); shot('dz-fall'); const y = () => page.evaluate(() => __dz.me.y), y0 = await y(); await until(async () => (await y()) < y0 - 5, 'falling', 40000);
   await page.evaluate(() => { const g = __dz, m = g.link.match.at(0), y = g.w.land(62, 31); Object.assign(g.me.b, { x: 62, z: 31, y, vy: 0, ground: true }); Object.assign(m, { x: 62, z: 31, y, f: 0, at: 0, past: [] }); g.hud.fall = g.hud.chute = false; }); await sleep(7000); shot('dz-town');
+  const seen = await page.evaluate(PAINTED), kinds = await page.evaluate(() => { const c = __dz.gl.getContext(); return `${c.getSupportedExtensions().filter(x => /compressed/.test(x)).join(' ')}, error ${c.getError()}`; }); console.log('     ', notes.join(' | '), seen, kinds); must(seen[0] < 30 && seen[1] > 600, `the town is not painted: ${seen}`);
   const s = await page.evaluate(() => { const g = __dz.gl, c = g.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'), n = performance.memory?.usedJSHeapSize; return `${__dz.hud.fps} frames a second, ${innerWidth}x${innerHeight}, ${Math.round((n ?? 0) / 1e6)} MB of memory, ${e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''}`; });
   sh('input keyevent 4'); const out = page.locator('[data-dz]').getByRole('button', { name: 'বের হও' }).last(); await out.waitFor({ timeout: 40000 }); await out.evaluate(e => e.click()); await btn('একা খেলো').waitFor({ timeout: 60000 }); await sleep(1000); sh('input keyevent 4'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'upright again', 30000); await sleep(600); return `files after ${files} ms, match after ${took} ms, ${s}`;
 });
@@ -177,4 +183,4 @@ await step('no errors', async () => {
   const bad = errors.filter(e => !/raw\.githubusercontent|ERR_|Failed to fetch|favicon\.ico/.test(e)); must(!bad.length, bad.join(' | '));
 });
 try { writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d').split('\n').filter(l => /Tash|chromium|AndroidRuntime|tashadda/.test(l) && !/AppsFilter|artd/.test(l)).slice(-600).join('\n')); } catch { /* optional */ }
-console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
+console.log(fails ? `\n${fails} FAILED` : ONLY ? '\nONLY A PART WAS RUN' : '\nALL PASSED'); process.exit(fails || ONLY ? 1 : 0);
