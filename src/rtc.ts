@@ -60,7 +60,7 @@ class Voice {
   }
   private open(id: string, first: boolean): Peer {
     const pc = new RTCPeerConnection({ iceServers: get().ice, ...(this.forceRelay && { iceTransportPolicy: 'relay' as const }) }), stream = new MediaStream(), el = new Audio();
-    el.autoplay = true; el.srcObject = stream;
+    el.autoplay = true; el.srcObject = stream; el.muted = this.isDeaf(id); el.volume = this.volume;
     const p: Peer = { pc, stream, el, first, wait: [], relay: false, next: 0, heard: 0 };
     this.peers.set(id, p);
     p.late = setTimeout(() => { if (pc.connectionState !== 'connected') this.useRelay(id, p, true); }, DIRECT_MS);
@@ -83,6 +83,11 @@ class Voice {
     }
     return p;
   }
+  /** people I do not want to hear, and how loud the others are */
+  private deaf = new Set<string>(); private volume = 1; private isDeaf(sid: string) { const u = get().members.find(m => m.sid === sid)?.uid; return !!u && this.deaf.has(u); }
+  hears(uid: string) { return !this.deaf.has(uid); }
+  hear(uid: string, on: boolean) { if (on) this.deaf.delete(uid); else this.deaf.add(uid); for (const [id, p] of this.peers) p.el.muted = this.isDeaf(id); }
+  loud(v: number) { this.volume = Math.max(0, Math.min(1, v)); for (const p of this.peers.values()) p.el.volume = this.volume; }
   private async offer(id: string, p: Peer) { try { await p.pc.setLocalDescription(); say({ t: 'rtc', to: id, data: { sdp: p.pc.localDescription } }); } catch (e) { console.error(e); } }
   async signal(id: string, d: { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit; relay?: boolean }) {
     if (!get().voiceCh) return;
@@ -129,10 +134,10 @@ class Voice {
   /** Sound that arrived through the server: [8-char sender id][packet]. */
   bytes(b: Uint8Array) {
     const p = this.peers.get(new TextDecoder().decode(b.subarray(0, 8)));
-    if (!p?.relay) return;
+    if (!p?.relay || p.el.muted) return;
     const a = audio(), pcm = decode(b.subarray(8)), buf = a.createBuffer(1, pcm.length, 16000), out = buf.getChannelData(0);
     for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
-    const s = a.createBufferSource(); s.buffer = buf; s.connect(a.destination);
+    const s = a.createBufferSource(); s.buffer = buf; const g = a.createGain(); g.gain.value = this.volume; s.connect(g).connect(a.destination);
     if (p.next < a.currentTime + 0.02 || p.next > a.currentTime + 0.9) p.next = a.currentTime + 0.16; // small cushion against jitter
     s.start(p.next); p.next += buf.duration; p.heard = Date.now();
   }

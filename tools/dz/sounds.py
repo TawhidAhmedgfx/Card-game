@@ -111,6 +111,7 @@ put('rain',loop(filt(S('398739',.2,12.2),180)*.7+filt(S('398737',2,14),400)[:int
 b=np.zeros(int(22*SR)); 
 for at,k,a,z,g in ((0,'414710',.2,7,.7),(5.5,'427085',2,12,.55),(14.5,'414710',.2,7,.5),(3.2,'398080',.1,4.3,.35),(17.0,'418337',0,1.7,.3),(9.5,'391841',2.2,5,.16),(12.8,'391841',12.6,14.5,.12)): x=fade(filt(S(k,a,z),350,9000),.3,.5)*g; i=int(at*SR); x=x[:len(b)-i]; b[i:i+len(x)]+=x
 put('birds',loop(b+filt(noise(22),300,1500)*.006,1.0),.5,.06,56); t=np.arange(int(4*SR))/SR; put('zone',loop(sat(np.sin(2*np.pi*55*t)+.6*np.sin(2*np.pi*110.5*t)+.3*np.sin(2*np.pi*221*t)*(1+np.sin(2*np.pi*7*t)),1.6)+filt(noise(4),900,4200)*.12*(1+.6*np.sin(2*np.pi*3*t)),.5),.5,.12,48)
+put('engine',loop(filt(sat(S('378339',1.0,6.6),2.2),45,5200),.5),.7,.2,72); put('engine2',loop(filt(sat(S('378347',5.2,9.2,.86),2.4),55,4600),.5),.7,.2,72); put('enginestart',fade(mix((0,filt(sat(S('378341',1.4,4.6),2.0),50,6000))),.01,.8),.75,.18)
 h=lambda g: mix((0,thump(75,42,.22,.06)*g),(.0,filt(noise(.1),40,160)*g*.4)); put('heart',mix((0.02,h(1)),(.3,h(.7)),dur=1.0),.8,.2,48)
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'music.py')).read())
 # ---- pack ----

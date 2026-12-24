@@ -6,14 +6,14 @@ Play and hang out in one place: card games, a 3D battle game, a feed, friends, g
 
 **Games in the card room:** Call Bridge, 29, Marriage, Rummy, Teen Patti, Bridge and Solitaire. All of them can be practised with bots and a tutor.
 
-**ঝড় (Jhor):** a third-person 3D jetpack battle for up to 20 people. Solo, duo or squad, six guns, bombs and mines, three arenas, team revive for tokens, and practice against bots that get harder every minute.
+**ডেড জোন (Dead Zone):** a 3D battle royale in Nadipur, an invented Bangladeshi town of one square kilometre. Up to 50 fighters (bots fill up), alone, in twos, fours or tens, six missions, eight people to play, custom rooms, levels, ranks and seasons, and practice without the internet. Its 38 MB of files are fetched when it is opened for the first time.
 
 | Folder | What it is |
 |---|---|
 | `shared/` | Game rules, bots, tutors and the message list. Used by the app and the server |
 | `src/` | The app (React, Vite, Tailwind) |
-| `shared/jhor/`, `src/jhor/` | ঝড়. `battle.ts` is the referee (server and practice use the same one), `maps.ts` the arenas, `game.ts` one match on the phone. Built with three.js and Rapier, loaded only when somebody plays |
-| `server/` | Cloudflare Worker with two kinds of Durable Objects: the Hub for everything, and one Arena per match of ঝড় (`arena.ts`, its rooms are in `jhor.ts`). `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
+| `shared/dz/`, `src/dz/`, `dzpack/`, `tools/dz/` | Dead Zone. `match.ts` is the referee (server and practice use the same one), `world.ts` walls and floors, `config.ts` every number of the game, `game.ts` one match on the phone, `ai.ts` guards, zombies and bots. `dzpack/` holds the big files, made by the scripts in `tools/dz/`. More: `docs/dead-zone.md` |
+| `server/` | Cloudflare Worker with two kinds of Durable Objects: the Hub for everything, and one Arena per match of Dead Zone (`arena.ts`, its rooms and profiles are in `dz.ts`). `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
 | `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates |
 | `app.json` | Server address, newest version, and the oldest Android part it works with (`shell`). Installed apps read it, so the server can move without a new install |
 
@@ -23,7 +23,7 @@ npm install
 npm run build
 npm run server      # then open http://localhost:8787
 ```
-Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`, with a fresh one `python test/jhor.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1>` check that old data survives.
+Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1 or 2.2>` check that old data survives. How many people a match can carry: `test/load.mjs`.
 
 ## Release an update
 Raise `version` in `package.json` and `app.json` (the same number) and push to the branch `next`. GitHub tests everything on an emulator (result: branch `ci-out`). Nothing goes online yet. Then:
@@ -35,11 +35,11 @@ How the first way works: the build lists every file with its SHA-256 in `files.j
 
 An update never deletes accounts, chats or scores, as long as the APK is signed with the same key.
 
-## What ঝড় costs on the free Cloudflare plan
-The free plan has 100,000 requests a day, and 20 messages from phones count as one. A match with 6 people uses about 13,000 an hour, one with 20 people about 43,000. When the day's limit is used up, the server answers again after 6 in the morning (Bangladesh time). Practice uses nothing.
+## What Dead Zone costs on the free Cloudflare plan
+Measured with simulated phones: one person sends about 300 messages a minute, and 20 messages count as one request, so one person playing for one hour uses about 900 of the 100,000 requests a day. That is enough for about 100 person-hours a day, for example 20 people for 5 hours or a full match of 50 people for 2 hours, with room left for the rest of the app. A match with 50 people uses about 13% of one processor core and 6 KB a second for each phone. When the day's limit is used up, the server answers again after 6 in the morning (Bangladesh time). Practice uses nothing. The owner can turn Dead Zone off for everybody in the admin panel.
 
 ## Add a card game
 Add its rules in `shared/`, list it in `shared/table.ts`, then its picture in `src/Games.tsx`, its view in `src/Play.tsx` and its text in `src/rules.tsx`.
 
 ## Credits
-Card faces: English pattern deck (SVG supplied by Tawhid). Sounds: cut and layered from Tawhid's own effects library, packed in `src/audio/*.sfx`. Music: written for this app, played with the FluidR3 sound font. Fonts: Anek Bangla and Fredoka (OFL). 3D: three.js (MIT), Rapier (Apache-2.0). Icons: Lucide (ISC). Plaxo character and logo: drawn for this app.
+Every source and licence: [CREDITS.md](CREDITS.md).

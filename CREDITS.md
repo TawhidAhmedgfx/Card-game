@@ -1,0 +1,174 @@
+# Credits
+
+Every file in Plaxo that was not made for it, where it comes from and under which licence. Nothing here is copied from another game.
+
+## Dead Zone
+
+| What | Source | Licence |
+|---|---|---|
+| Bodies, faces and most clothes of the people | [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) (Male_Adult_05, Male_Adult_08, Male_Adult_09, Male_Adult_12, Male_Adult_15, Male_Adult_17, Male_Adult_10, Male_Adult_02, Male_Adult_07, Military_Male_02, Military_Male_04, Police_Male_01, Police_Male_02, Police_Male_04, Police_Male_06, Wood_Male_01, Sports_Male_04, Medical_Male_03, Gardener_Male_01, Female_Adult_03, Female_Adult_06, Female_Adult_07, Female_Adult_08, Female_Adult_09, Female_Adult_12, Female_Adult_01, Sports_Female_02, Security_Female_01, Military_Female_01) | MIT, © Microsoft |
+| Motions (walk, run, swim, reload and others) | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), with animations by [Quaternius](https://quaternius.com) | CC0 |
+| 3D engine | [three.js](https://threejs.org) | MIT |
+| Picture format decoder (`dzpack/basis/`) | [Basis Universal](https://github.com/BinomialLLC/basis_universal), as shipped with three.js | Apache-2.0 |
+| Making small meshes | [meshoptimizer](https://github.com/zeux/meshoptimizer) (tool only) | MIT |
+| Voices of the guards and of the quick words | Made by us with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its voice `bn_BD-google-medium`, which was trained on [OpenSLR 37](https://www.openslr.org/37/) by Google | Voice data: CC BY-SA 4.0 |
+| Bangla letters on signs and buttons | [Anek Bangla](https://github.com/EkType/Anek) | OFL 1.1 |
+| Icons of the buttons | [Lucide](https://lucide.dev) | ISC |
+| Some effects | Tawhid's own sound collection | his |
+
+**Made for Dead Zone by us:** the town Nadipur with all houses, shops, vehicles, signs and posters, the map, the weapons and their names, all things to pick up, trees, grass and leaves, lungi, saree, gamcha and sash, the ship and the parachute, the cover, logo and lobby picture, all music, the hum of the zone and the layers under every shot, and every line of the game itself.
+
+### Surfaces (all CC0, read from the [MatSynth](https://huggingface.co/datasets/gvecchio/MatSynth) collection, then recoloured and cut)
+
+| Material | Made by | Link |
+|---|---|---|
+| acg_bamboo_001_a | ambientCG | https://www.ambientcg.com/view?id=Bamboo001A |
+| acg_bark_012 | ambientCG | https://www.ambientcg.com/view?id=Bark012 |
+| acg_fabric_030 | ambientCG | https://www.ambientcg.com/view?id=Fabric030 |
+| acg_fabric_061 | ambientCG | https://www.ambientcg.com/view?id=Fabric061 |
+| acg_marble_012 | ambientCG | https://www.ambientcg.com/view?id=Marble012 |
+| acg_painted_plaster_006 | ambientCG | https://www.ambientcg.com/view?id=PaintedPlaster006 |
+| acg_painted_plaster_010 | ambientCG | https://www.ambientcg.com/view?id=PaintedPlaster010 |
+| acg_wicker_010_a | ambientCG | https://www.ambientcg.com/view?id=Wicker010A |
+| acg_wood_049 | ambientCG | https://www.ambientcg.com/view?id=Wood049 |
+| cgbc_rusty_corrugated_metal_panel_001 | cgbookcase | https://www.cgbookcase.com/textures/rusty-corrugated-metal-panel-01 |
+| ms_concrete_036__moss_002 | MatSynth |  |
+| ms_gravel_022__grass_002 | MatSynth |  |
+| ms_gravel_030__grass_001 | MatSynth |  |
+| ms_ground_0007__grass_path_3 | MatSynth |  |
+| ms_ground_0021__grass_002 | MatSynth |  |
+| ms_ground_012__grass_path_2 | MatSynth |  |
+| ms_ground_026__grass_003 | MatSynth |  |
+| ms_ground_050__grass_004 | MatSynth |  |
+| ms_ground_067__grass_001 | MatSynth |  |
+| st_bamboo_fence_001 | ShareTextures | https://www.sharetexture.com/ |
+| th_asphalt_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/asphalt_02 |
+| th_bark_willow_002 | Poly Haven (Charlotte Baglioni) | https://polyhaven.com/a/bark_willow_02 |
+| th_blue_painted_planks | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/blue_painted_planks |
+| th_brick_wall_006 | Poly Haven (Jan Burghardt) | https://polyhaven.com/a/brick_wall_006 |
+| th_concrete_layers_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/concrete_layers_02 |
+| th_corrugated_iron | Poly Haven (Dimitrios Savva, Jandre van Heerden) | https://polyhaven.com/a/corrugated_iron |
+| th_dirty_concrete | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/dirty_concrete |
+| th_floor_tiles_006 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/floor_tiles_06 |
+| th_green_metal_rust | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/green_metal_rust |
+| th_grey_plaster_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/grey_plaster_02 |
+| th_painted_metal_shutter | Poly Haven (Dario Barresi, Rico Cilliers, Charlotte Baglioni) | https://polyhaven.com/a/painted_metal_shutter |
+| th_red_brick_plaster_patch_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/red_brick_plaster_patch_02 |
+| th_roof_009 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/roof_09 |
+| th_rough_plaster_broken | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/rough_plaster_broken |
+| th_rusty_metal_sheet | Poly Haven (Amal Kumar) | https://polyhaven.com/a/rusty_metal_sheet |
+| th_scuffed_cement | Poly Haven (Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/scuffed_cement |
+| th_short_bricks_floor | Poly Haven (Dimitrios Savva) | https://polyhaven.com/a/short_bricks_floor |
+| th_square_floor_patern_001 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/square_floor_patern_01 |
+| th_thatch_roof_angled | Poly Haven (Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/thatch_roof_angled |
+| th_wall_bricks_plaster | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/wall_bricks_plaster |
+| th_weathered_brown_planks | Poly Haven (Dimitrios Savva, Rico Cilliers) | https://polyhaven.com/a/weathered_brown_planks |
+| th_white_plaster_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/white_plaster_02 |
+| th_wood_peeling_paint_weathered | Poly Haven (Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/wood_peeling_paint_weathered |
+| th_yellow_plaster | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/yellow_plaster |
+
+### Sound recordings (all CC0, from [Freesound](https://freesound.org) by way of [FSD50K](https://zenodo.org/records/4060432), cut and layered in `tools/dz/sounds.py`)
+
+| Freesound | Title | Recorded by |
+|---|---|---|
+| [14060](https://freesound.org/s/14060/) | 7.wav | adcbicycle |
+| [149177](https://freesound.org/s/149177/) | shot and reload | deathnsorrow |
+| [157890](https://freesound.org/s/157890/) | Angry Growl | Matvej |
+| [159706](https://freesound.org/s/159706/) | Mossberg 500A - 1  shot and echo | AnthonyChan0 |
+| [173608](https://freesound.org/s/173608/) | 015.wav | gevaroy |
+| [182431](https://freesound.org/s/182431/) | Explosive 1 v2 [DOD 130303].flac | qubodup |
+| [186951](https://freesound.org/s/186951/) | cannon_boom7.wav | ReadeOnly |
+| [193759](https://freesound.org/s/193759/) | Zombie | nanity05 |
+| [195876](https://freesound.org/s/195876/) | 130723_Brela_HarborJump_R_4824.wav | blaukreuz |
+| [196718](https://freesound.org/s/196718/) | SZ_Zombies_04.wav | PaulMorek |
+| [196720](https://freesound.org/s/196720/) | SZ_Zombies_02.wav | PaulMorek |
+| [196721](https://freesound.org/s/196721/) | SZ_Zombies_01.wav | PaulMorek |
+| [196723](https://freesound.org/s/196723/) | SZ_Zombies_05.wav | PaulMorek |
+| [207824](https://freesound.org/s/207824/) | Thump.wav | Macif |
+| [218894](https://freesound.org/s/218894/) | human grunts 2 | Halgrimm |
+| [218895](https://freesound.org/s/218895/) | human grunts 3 | Halgrimm |
+| [232442](https://freesound.org/s/232442/) | Traindoor open.WAV | Sandermotions |
+| [234303](https://freesound.org/s/234303/) | Slidingdoor open 3 times.WAV | Sandermotions |
+| [237974](https://freesound.org/s/237974/) | Large Rocket Engine | Zovex |
+| [244976](https://freesound.org/s/244976/) | Wing Flap (Flag Flapping) 4a | ani_music |
+| [244978](https://freesound.org/s/244978/) | Wing Flap (Flag Flapping) 2a | ani_music |
+| [253734](https://freesound.org/s/253734/) | Shotgun Fire and Cock Sound for Gaming | Kodack |
+| [256603](https://freesound.org/s/256603/) | Male Grunts | Kodack |
+| [257875](https://freesound.org/s/257875/) | mp40 1 shot.wav | eCo77 |
+| [259553](https://freesound.org/s/259553/) | small metal object fall  | nicktermer |
+| [262278](https://freesound.org/s/262278/) | Warning Siren / War Siren  - Trondheim Norway.mp3 | Ubehag |
+| [267920](https://freesound.org/s/267920/) | bike_thump2.wav | ChemiCatz |
+| [320345](https://freesound.org/s/320345/) | Dino Hiss Dragon Roar | syrvive |
+| [371839](https://freesound.org/s/371839/) | J7_fire extinguisher.mp3 | Iamgiorgio |
+| [377337](https://freesound.org/s/377337/) | Zombie Breathing Groan | xSylviaMoonx |
+| [381569](https://freesound.org/s/381569/) | Silenced Gunshot 3.wav | morganpurkis |
+| [386114](https://freesound.org/s/386114/) | Anvil - Lokomo 125 kg - Hammer on 3mm steel 1 time short v2 | ldezem |
+| [386379](https://freesound.org/s/386379/) | Torch - Ignite flame on | ldezem |
+| [386440](https://freesound.org/s/386440/) | Water splash & drops 2 | giddster |
+| [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus |
+| [388329](https://freesound.org/s/388329/) | Explosion.wav | morganpurkis |
+| [388478](https://freesound.org/s/388478/) | Zip Unzip bigger bag.wav | bbrocer |
+| [389658](https://freesound.org/s/389658/) | Footsteps; running; wood; sneakers; consistently close.wav | TylerAM |
+| [389659](https://freesound.org/s/389659/) | Footsteps; running; empty stairway; sneakers; distant.wav | TylerAM |
+| [389692](https://freesound.org/s/389692/) | Tiny Hammer on Stone.wav | meggiepie |
+| [389695](https://freesound.org/s/389695/) | Door Open Far.wav | suspensiondigital |
+| [389793](https://freesound.org/s/389793/) | Breaking Glass Window.wav | krnash |
+| [391841](https://freesound.org/s/391841/) | crows squawking | LimitSnap_Creations |
+| [394754](https://freesound.org/s/394754/) | Fireplace.wav | jovanovich |
+| [394784](https://freesound.org/s/394784/) | Shaking Pill Bottles.mp3 | galoomayeepos |
+| [394859](https://freesound.org/s/394859/) | tlf-walking_running_gravel_02.wav | islandan |
+| [395207](https://freesound.org/s/395207/) | cricketsDSC741.wav | AGC66 |
+| [395264](https://freesound.org/s/395264/) | Sword Movement Single 3 | deleted_user_6479820 |
+| [395265](https://freesound.org/s/395265/) | Sword Movement Single 2 | deleted_user_6479820 |
+| [395356](https://freesound.org/s/395356/) | Hand 2 | ihitokage |
+| [395357](https://freesound.org/s/395357/) | Hand 1 | ihitokage |
+| [395361](https://freesound.org/s/395361/) | Hit 1 | ihitokage |
+| [395368](https://freesound.org/s/395368/) | Swish 5 | ihitokage |
+| [395564](https://freesound.org/s/395564/) | Running in forest/grass.MP3 | SoundsForHim |
+| [396799](https://freesound.org/s/396799/) | Male Death 2 | scorpion67890 |
+| [398080](https://freesound.org/s/398080/) | TuHú2.wav | SieuAmThanh |
+| [398407](https://freesound.org/s/398407/) | Tablets being shaken in a tub | Caitlin_100 |
+| [398737](https://freesound.org/s/398737/) | rain - gutter - direct.wav | Anthousai |
+| [398739](https://freesound.org/s/398739/) | rain - garage - back door.wav | Anthousai |
+| [399626](https://freesound.org/s/399626/) | Male grunt.MP3 | SoundsForHim |
+| [400504](https://freesound.org/s/400504/) | very noisey apple eating 1 | swordofkings128 |
+| [401619](https://freesound.org/s/401619/) | Bottle Smash | Roxis_Boy |
+| [402402](https://freesound.org/s/402402/) | splatter.wav | MattLeschuck |
+| [404561](https://freesound.org/s/404561/) | AssaultRifle2.wav | SuperPhat |
+| [404562](https://freesound.org/s/404562/) | AssaultRifle1.wav | SuperPhat |
+| [406276](https://freesound.org/s/406276/) | hit - wooden 06.wav | Anthousai |
+| [413272](https://freesound.org/s/413272/) | Door Close | Timmeh515 |
+| [413274](https://freesound.org/s/413274/) | Door Slam | Timmeh515 |
+| [414710](https://freesound.org/s/414710/) | Morning birds | fauzansensei |
+| [418337](https://freesound.org/s/418337/) | Tu Hú 1.wav | SieuAmThanh |
+| [421134](https://freesound.org/s/421134/) | Footstep_Metal_1.wav | GiocoSound |
+| [422419](https://freesound.org/s/422419/) | Jump end.wav | BehanSean |
+| [422751](https://freesound.org/s/422751/) | Landing_Forest_1.wav | KieranKeegan |
+| [422859](https://freesound.org/s/422859/) | WindBlowing.wav | ciaranm758 |
+| [423929](https://freesound.org/s/423929/) | Severe Warning Alarm | MisbeDAVE |
+| [426229](https://freesound.org/s/426229/) | zombie breath | derjuli |
+| [427085](https://freesound.org/s/427085/) | Forest Birds singing | Maxyspb |
+| [427089](https://freesound.org/s/427089/) | fridge open shut | dr19 |
+| [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath |
+| [428569](https://freesound.org/s/428569/) | pulling adhesive tape.wav | ddaedalus |
+| [428938](https://freesound.org/s/428938/) | PIPOCA.wav | PauloSilva1 |
+| [430599](https://freesound.org/s/430599/) | Hands on a wall | Juandamb |
+| [430710](https://freesound.org/s/430710/) | sticky | Juandamb |
+| [431831](https://freesound.org/s/431831/) | Sauer 404 close shot 3.wav | moosegravy |
+| [431837](https://freesound.org/s/431837/) | Ruger rifle silenced.wav | moosegravy |
+| [431902](https://freesound.org/s/431902/) | Footsteps on concrete | callumgrgbrrgbrvb |
+| [432366](https://freesound.org/s/432366/) | Ar15-Real Recording.wav | SuperPhat |
+| [434430](https://freesound.org/s/434430/) | explosion05.wav | V-ktor |
+| [49512](https://freesound.org/s/49512/) | 357Mag.wav | Jon285 |
+| [59992](https://freesound.org/s/59992/) | Swosh Sword Swing | qubodup |
+
+## The rest of Plaxo
+
+| What | Source | Licence |
+|---|---|---|
+| Card faces | English pattern deck, SVG supplied by Tawhid | his |
+| Sounds | cut and layered from Tawhid's own collection, packed in `src/audio/*.sfx` | his |
+| Music | written for this app, played with the FluidR3 sound font | MIT |
+| Fonts | Anek Bangla, Fredoka | OFL 1.1 |
+| Icons | Lucide | ISC |
+| Plaxo character, logo, pictures | drawn for this app | ours |

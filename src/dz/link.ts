@@ -3,9 +3,12 @@ import { Match, type Pose, type Setup, type Tell } from '../../shared/dz/match';
 export type Hello = ReturnType<Match['hello']>; export interface Hooks { hello(h: Hello): void; tell(m: Tell): void; poses(at: number, l: Pose[]): void; line(ok: boolean): void; gone(why?: string): void }
 export interface Link { offline: boolean; send(m: Tell): void; pose(l: Pose[], calm: boolean): void; frame(now: number): void; now(): number; ping: number; close(): void }
 export class Local implements Link {
-  offline = true; ping = 0; match: Match; private next = 0; constructor(set: Setup, w: World, private h: Hooks, private slot = 0) { this.match = new Match(set, w, Date.now()); setTimeout(() => h.hello(structuredClone(this.match.hello(slot, Date.now()))), 0); }
-  send(m: Tell) { this.match.tell(this.slot, structuredClone(m), Date.now()); this.flush(); } pose(l: Pose[]) { const n = Date.now(); for (const p of l) this.match.pose(this.slot, p, n); }
-  frame() { const n = Date.now(); if (n >= this.next) { this.next = n + 100; this.match.tick(n); this.flush(); } } private flush() { const b = this.match.box; if (!b.length) return; this.match.box = []; for (const x of b) if (typeof x.to !== 'number' || x.to === this.slot) this.h.tell(structuredClone(x.m)); } now() { return Date.now(); } close() { /* nothing open */ }
+  offline = true; ping = 0; match: Match; private next = 0; private lost = 0; private hid = 0;
+  constructor(set: Setup, w: World, private h: Hooks, private slot = 0) { this.match = new Match(set, w, this.now()); document.addEventListener('visibilitychange', this.rest); setTimeout(() => h.hello(structuredClone(this.match.hello(slot, this.now()))), 0); }
+  /** alone, the clock stands still while the app is in the background */
+  private rest = () => { if (document.hidden) this.hid ||= Date.now(); else if (this.hid) { this.lost += Date.now() - this.hid; this.hid = 0; } }; now() { return (this.hid || Date.now()) - this.lost; }
+  send(m: Tell) { this.match.tell(this.slot, structuredClone(m), this.now()); this.flush(); } pose(l: Pose[]) { const n = this.now(); for (const p of l) this.match.pose(this.slot, p, n); }
+  frame() { const n = this.now(); if (n >= this.next) { this.next = n + 100; this.match.tick(n); this.flush(); } } private flush() { const b = this.match.box; if (!b.length) return; this.match.box = []; for (const x of b) if (typeof x.to !== 'number' || x.to === this.slot) this.h.tell(structuredClone(x.m)); } close() { document.removeEventListener('visibilitychange', this.rest); }
 }
 /** One message carries everything of the last moments. Fewer when nothing happens, more in a fight. */
 export class Online implements Link {

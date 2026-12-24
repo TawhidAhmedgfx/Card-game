@@ -47,12 +47,12 @@ def photo():
     f = io.BytesIO(); im.save(f, 'JPEG'); return f.getvalue()
 
 with sync_playwright() as pw:
-    br = pw.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'])
+    br = pw.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'])
     P = []
     for i, (w, h) in enumerate([(915, 412), (800, 360), (390, 844), (844, 390)]):
         c = br.new_context(viewport={'width': w, 'height': h}, has_touch=True, device_scale_factor=2, permissions=['microphone', 'camera']); p = c.new_page(); p.set_default_timeout(12000)
         p.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None); p.on('pageerror', lambda e: errors.append(f'crash: {e}'))
-        p.add_init_script("if(!localStorage.getItem('prefs'))localStorage.setItem('prefs',JSON.stringify({music:false}))"); p.goto(URL); P.append(p)
+        p.add_init_script('Element.prototype.requestFullscreen=async()=>{}'); p.add_init_script("if(!localStorage.getItem('prefs'))localStorage.setItem('prefs',JSON.stringify({music:false}))"); p.goto(URL); P.append(p)
     A, B, C, D = P
     for p, n in zip(P, ['Tawhid', 'Ayon', 'Rakib', 'Sadia']): signup(p, n)
     ok('four people signed up without any code')
@@ -216,12 +216,41 @@ with sync_playwright() as pw:
     for size in ((320, 568), (360, 740), (393, 852), (412, 915), (480, 1040), (800, 1200), (640, 320), (740, 360), (915, 412)):
         C.set_viewport_size({'width': size[0], 'height': size[1]}); tab(C, 'হোম'); look('home'); shot(C, f'home_{size[0]}') if size[0] in (320, 740) else None
         for label, name in (('সেটিংস', 'settings'), ('নোটিফিকেশন', 'notes'), ('মানুষ খোঁজো', 'find'), ('চ্যালেঞ্জ', 'challenge'), ('জয়', 'win')): b(C, label, True).click(); C.wait_for_timeout(200); look(name); back(C)
-        b(C, 'ঝড়').first.click(); C.wait_for_timeout(200); look('jhor'); shot(C, f'jhor_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'বন্ধুদের সাথে খেলো').click(); C.wait_for_timeout(260); look('jhor new'); d = C.get_by_role('dialog'); b(d, 'স্কোয়াড').click(); b(d, 'রুম বানাও').click(); C.locator('[data-code]').wait_for(); look('jhor room'); shot(C, f'jroom_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'বের হও').click(); C.locator('[data-code]').wait_for(state='detached'); b(top(C), 'প্র্যাকটিস').click(); C.wait_for_timeout(260); look('jhor practice'); b(C, 'বন্ধ করো').click(); back(C)
         C.locator('nav').get_by_role('button', name='তাসঘর').click(); C.wait_for_timeout(150); look('cards'); shot(C, f'cards_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'টেবিল কোড বানাও').click(); C.wait_for_timeout(260); look('pick'); b(C, 'বন্ধ করো').click(); b(top(C), 'ম্যারেজ', True).click(); look('game'); b(top(C), 'টেবিল কোড বানাও').click(); look('new table'); b(C, 'বন্ধ করো').click(); b(top(C), 'বটের সাথে প্র্যাকটিস').click(); look('practice'); b(C, 'বন্ধ করো').click(); back(C); b(top(C), 'তাস খেলার সেটিংস').click(); look('card settings'); back(C); back(C)
         tab(C, 'বন্ধুরা'); look('friends'); b(C, 'লিডারবোর্ড').click(); C.wait_for_timeout(200); look('board'); C.get_by_role('button', name='বন্ধুরা', exact=True).first.click(); C.get_by_role('listitem').first.get_by_role('button').first.click(); C.wait_for_timeout(200); look('person'); b(C, 'বন্ধ করো').click()
         tab(C, 'ইনবক্স'); look('inbox'); C.locator('.body').get_by_role('button', name='তাসের আড্ডা').click(); look('chat'); shot(C, f'chat_{size[0]}') if size[0] in (320, 740) else None; b(top(C), 'গ্রুপ', True).click(); look('group'); back(C); back(C); tab(C, 'প্রোফাইল'); look('me')
     for x in bad: print('BAD', x)
-    ok('nothing sticks out on nine screen sizes', not bad); C.set_viewport_size({'width': 390, 'height': 844})
+    ok('nothing sticks out on nine screen sizes', not bad)
+
+    # ---- Dead Zone: the files, the square with every panel on three screens, then two people in a room and a real match ----
+    SIZES = ((640, 320), (740, 360), (915, 412)); wide = {'width': 740, 'height': 360}; dz = lambda p: p.locator('[data-dz]').first; phase = lambda p, *l: p.wait_for_function('l=>l.includes(window.__dz?.hud.phase)', arg=list(l), timeout=120000, polling=400)
+    for p in (B, C): p.evaluate("localStorage.setItem('dz-settings',JSON.stringify({picked:true,preset:'low',own:{res:.35,view:150}}))"); p.set_default_timeout(120000)
+    C.set_viewport_size({'width': 390, 'height': 844}); tab(C, 'হোম'); b(C, 'ডেড জোন').first.click(); b(C, 'নামানো শুরু').wait_for(); look('dz files'); shot(C, 'dz_files'); b(C, 'নামানো শুরু').click(); b(C, 'ঘুরিয়ে দাও').wait_for(timeout=120000); ok('the files of Dead Zone arrive'); shot(C, 'dz_turn')
+    for size in SIZES:
+        C.set_viewport_size({'width': size[0], 'height': size[1]}); C.wait_for_timeout(700); look('dz square'); shot(C, f'dz_{size[0]}')
+        for name in ('চরিত্র', 'জামা', 'অস্ত্র', 'প্রোফাইল', 'একা খেলো', 'কাস্টম রুম'): b(C, name, True).first.click(); C.wait_for_timeout(350); look('dz ' + name); shot(C, f'dz_{size[0]}_{name}') if size[0] == 740 else None; C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='ফিরে যাও').first.click()
+        b(C, 'সেটিংস').first.click()
+        for name in ('কন্ট্রোল', 'সেন্সিটিভিটি', 'সাউন্ড'): C.get_by_role('tab', name=name).click(); C.wait_for_timeout(120); look('dz ' + name)
+        C.get_by_role('tab', name='বোতাম সাজাও').click(); C.wait_for_timeout(250); shot(C, f'dz_edit_{size[0]}'); C.evaluate('onShellBack()'); C.wait_for_timeout(250); ok('from the editor to the settings', C.get_by_role('tab').count() > 0); C.evaluate('onShellBack()'); C.wait_for_timeout(250); ok(f'the back button closes the panels at {size[0]}', C.get_by_role('tab').count() == 0 and dz(C).is_visible())
+    for x in bad: print('BAD', x)
+    ok('nothing sticks out in Dead Zone', not bad)
+    b(C, 'অস্ত্র', True).first.click(); C.wait_for_timeout(300); C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='ফিরে যাও').first.click(); b(C, 'জামা', True).first.click(); C.get_by_role('radio', name='নিচের জামা').click(); C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='লুঙ্গি').first.click(); C.wait_for_timeout(200); C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='সেভ করো').click()
+    until('clothes are kept', lambda: C.evaluate("JSON.parse(localStorage.getItem('dz-me')||'null')?.style.low") == '#lungi')
+    b(C, 'কাস্টম রুম').first.click(); m = C.locator('[data-dz] section[role=dialog]').last; b(m, 'ক্লাসিক').click(); m.get_by_role('switch').first.click(); b(m, 'রুম বানাও').click(); b(C, 'রুম কোড').wait_for(); code = ''.join(str('০১২৩৪৫৬৭৮৯'.index(x)) for x in b(C, 'রুম কোড').inner_text() if x in '০১২৩৪৫৬৭৮৯')
+    B.set_viewport_size(wide); tab(B, 'হোম'); b(B, 'ডেড জোন').first.click(); b(B, 'নামানো শুরু').click(); b(B, 'ডাকো').wait_for(timeout=120000); b(B, 'ডাকো').click(); b(B, 'রুমে ঢোকো').click(); B.get_by_role('dialog').last.locator('input').fill(code); b(B.get_by_role('dialog').last, 'ঢোকো', True).click(); b(B, 'রেডি হও').wait_for(); b(B, 'রেডি হও').click(); C.wait_for_timeout(500); shot(C, 'dz_room'); b(dz(C), 'শুরু করো').last.click()
+    for p in (C, B): phase(p, 'wait', 'ship', 'sky', 'play')
+    ok('both are in the match')
+    for p in (C, B): phase(p, 'ship', 'sky', 'play'); q = b(p, 'বাদ দাও'); q.dispatch_event('pointerdown') if q.count() else None
+    for p in (C, B): phase(p, 'play')
+    ok('both jump out of the ship'); C.wait_for_timeout(1500); shot(C, 'dz_fall'); b(B, 'চ্যাট').first.dispatch_event('pointerdown'); B.wait_for_timeout(300); b(B, 'চলো!').first.dispatch_event('pointerdown') if b(B, 'চলো!').count() else None
+    until('they see each other', lambda: C.evaluate("[...__dz.men.values()].some(m=>m!==__dz.me&&!m.bot&&m.kind==='man'&&m.buf.length>0&&!m.dead)"), 20)
+    b(B, 'সেটিংস').first.dispatch_event('pointerdown'); b(B, 'বের হও').evaluate('e=>e.click()'); b(B, 'বের হও').last.evaluate('e=>setTimeout(()=>e.click())'); C.get_by_text('বিজয়!').wait_for(timeout=30000); C.wait_for_timeout(2500); shot(C, 'dz_won'); ok('the winner is shown with what he earned', '+' in C.locator('[data-dz]').first.inner_text()); b(C, 'লবিতে যাও').click(); b(C, 'রুম কোড').wait_for()
+    b(C, 'প্রোফাইল', True).first.click(); C.wait_for_timeout(600); shot(C, 'dz_profile'); C.get_by_text('আগের ম্যাচ').click(); until('the win is in the profile', lambda: C.locator('[data-dz] section[role=dialog]').last.get_by_text('ক্লাসিক').count()); C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='ফিরে যাও').first.click()
+    for p in (C, B):
+        if b(p, 'বের হও').count(): b(p, 'বের হও').first.click(); p.wait_for_timeout(300)
+        b(dz(p), 'ফিরে যাও').first.click(); p.wait_for_timeout(300); p.set_viewport_size({'width': 390, 'height': 844})
+    until('back on the home page', lambda: all(p.locator('nav').is_visible() for p in (B, C)))
+    for p in (B, C): p.set_default_timeout(12000)
 
     # ---- settings: language, looks, reload keeps you logged in ----
     tab(C, 'প্রোফাইল'); b(C, 'সেটিংস').click(); b(C, 'এমারেল্ড').click(); b(C, 'English').click(); C.get_by_role('heading', name='Settings').wait_for(); ok('language switches at once')
