@@ -134,7 +134,7 @@ public class NotifyService extends Service {
                 case "ready": Log.i(TAG, "ready"); break;
                 case "logout": Store.of(this).edit().remove("token").apply(); stopSelf(); break;
                 case "unnotice": nm.cancel(m.getString("tag"), 2); break;
-                case "notice": show(this, m); break;
+                case "notice": show(this, m); if (m.has("ack") && ws != null) ws.send(new JSONObject().put("t", "got").put("ack", m.getString("ack")).toString()); break; // now the server may forget it
             }
         } catch (Exception e) { Log.w(TAG, "bad message", e); }
     }

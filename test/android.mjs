@@ -46,7 +46,7 @@ const touch = async l => { const p = await box(l); sh(`input tap ${p.x} ${p.y}`)
 /** The emulator draws without a graphics card and now and then loses a tap. Taps up to three times and says how many it took. */
 const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch(l); try { await (typeof seen === 'function' ? until(seen, 'the effect', 4000) : seen.waitFor({ timeout: 4000 })); return k; } catch { /* again */ } } throw new Error('three taps did nothing'); };
 
-const startUpdate = async () => { const was = await shown(); return touchFor(btn('আপডেট করো'), async () => (await page.getByRole('alertdialog').count()) || (await shown()) !== was); };
+const startUpdate = async () => { const was = await shown(); return touchFor(btn('আপডেট করো'), async () => { try { return (await page.getByRole('alertdialog').count()) || (await shown()) !== was; } catch { return true; } }); }; // the page is gone: Android is installing already
 
 await step('app opens', async () => {
   for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
@@ -119,8 +119,12 @@ await step('the app can be shared to other apps', async () => {
   await tab('হোম').catch(() => {}); while (await page.locator('.page').count()) { await btn('ফিরে যাও').last().click(); await sleep(400); } await tab('হোম'); await btn('সেটিংস').click(); await sleep(500); await touch(top().getByRole('button', { name: 'অ্যাপ শেয়ার করো' })); await until(() => nodes().some(k => /\/get/.test(k.text)) || sh('dumpsys activity activities').includes('ChooserActivity'), 'share window', 12000); await sleep(800); shot('share'); sh('input keyevent 4'); await sleep(900);
 });
 await step('news still arrives when Android has closed the connection', async () => {
-  sh('input keyevent 3'); await sleep(800); sh(`su 0 pm disable ${PKG}/.NotifyService`); await sleep(1500); // as if Android did not let it run pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'ghum theke otho', cid: 'x9' }); await sleep(500); sh(`cmd jobscheduler run -f ${PKG} 11`);
-  await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); const how = /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0]; sh(`su 0 pm enable ${PKG}/.NotifyService`); must(how, 'it came another way'); return how;
+  try {
+  sh('input keyevent 3'); await sleep(800); sh(`su 0 pm disable ${PKG}/.NotifyService`); await sleep(1500);
+  // as if Android did not let it run
+  pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'ghum theke otho', cid: 'x9' }); await sleep(500); sh(`cmd jobscheduler run -f ${PKG} 11`);
+  await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); const how = /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0]; must(how, 'it came another way'); return how;
+  } finally { sh(`su 0 pm enable ${PKG}/.NotifyService`); }
 });
 await step('new version is announced on Home and in a notification', async () => {
   sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(5000); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');

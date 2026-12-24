@@ -71,7 +71,7 @@ a.say({ t: 'hangup', id: r3.call.id }); await wait(200);
 console.log('ok calls');
 
 // the phone's background connection
-const phone = { log: [] }; phone.open = () => new Promise(ok => { phone.ws = new WebSocket(BASE.replace('http', 'ws') + '/ws'); phone.ws.onopen = () => phone.ws.send(JSON.stringify({ t: 'auth', token: b.token, bg: true, v: '9.9.9' })); phone.ws.onmessage = e => { if (e.data === 'pong') return; const m = JSON.parse(e.data); phone.log.push(m); if (m.t === 'ready') ok(); }; });
+const phone = { log: [] }; phone.open = () => new Promise(ok => { phone.ws = new WebSocket(BASE.replace('http', 'ws') + '/ws'); phone.ws.onopen = () => phone.ws.send(JSON.stringify({ t: 'auth', token: b.token, bg: true, v: '9.9.9' })); phone.ws.onmessage = e => { if (e.data === 'pong') return; const m = JSON.parse(e.data); phone.log.push(m); if (m.ack && !phone.dead) phone.ws.send(JSON.stringify({ t: 'got', ack: m.ack })); if (m.t === 'ready') ok(); }; });
 await phone.open(); b.say({ t: 'account', account: { lang: 'en', msgs: true, calls: true, games: false, showOnline: true } }); await wait(100);
 a.say({ t: 'msg', conv: dm, text: 'while open', cid: 'p0' }); await wait(200); assert.equal(phone.log.length, 1, 'no notice while the app is open: ' + JSON.stringify(phone.log));
 b.say({ t: 'active', on: false }); await wait(150); assert(!(await (async () => { const m = a.log.findLast(m => m.t === 'user' && m.user.id === b.uid); return m.user.online; })()), 'background connection is not online');
@@ -79,7 +79,9 @@ a.say({ t: 'msg', conv: dm, text: 'ping!', cid: 'p1' }); a.say({ t: 'call', to: 
 assert(phone.log.some(m => m.t === 'notice' && m.body === 'ping!' && m.open === 'chat:' + dm)); assert(phone.log.some(m => m.channel === 'calls' && m.body.startsWith('Calling you')));
 const rc = a.log.findLast(m => m.t === 'call' && m.call); a.say({ t: 'hangup', id: rc.call.id }); await wait(200); assert(phone.log.some(m => m.t === 'unnotice' && m.tag === 'call')); assert(phone.log.some(m => m.body === 'Missed call'));
 phone.ws.close(); await wait(200); a.say({ t: 'msg', conv: dm, text: 'phone was off', cid: 'p2' }); await wait(200); phone.log = []; await phone.open(); await wait(200);
-assert.deepEqual(phone.log.filter(m => m.t === 'notice').map(m => m.body), ['phone was off'], 'catches up once, without repeats'); phone.ws.close();
+assert.deepEqual(phone.log.filter(m => m.t === 'notice').map(m => m.body), ['phone was off'], 'catches up once, without repeats');
+phone.dead = true; a.say({ t: 'msg', conv: dm, text: 'into a dead line', cid: 'p3' }); await wait(200); phone.ws.close(); phone.dead = false; const again = async () => { phone.log = []; await phone.open(); await wait(250); const l = phone.log.filter(m => m.t === 'notice').map(m => m.body); phone.ws.close(); await wait(100); return l; }; assert.deepEqual(await again(), ['into a dead line'], 'a notice that never arrived is told again'); assert.deepEqual(await again(), []);
+await phone.open(); phone.ws.send(JSON.stringify({ t: 'got', ack: 'm:99999999' })); phone.ws.send(JSON.stringify({ t: 'got' })); await wait(80); phone.ws.close(); await wait(100); a.say({ t: 'msg', conv: dm, text: 'after a wrong ack', cid: 'p4' }); await wait(100); assert.deepEqual(await again(), ['after a wrong ack']);
 b.say({ t: 'account', account: { lang: 'bn', showOnline: false } }); b.say({ t: 'active', on: true }); await wait(200); const hid = a.log.findLast(m => m.t === 'user' && m.user.id === b.uid).user; assert(!hid.online && hid.lastSeen === 0, 'hidden status stays hidden');
 b.say({ t: 'account', account: { lang: 'bn' } }); console.log('ok phone notifications');
 

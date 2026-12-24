@@ -266,7 +266,7 @@ export class Hub extends DurableObject<Env> {
       return m.bg ? this.catchUp(ws, uid) : this.hello(ws, uid, c.sid);
     }
     if (!c.uid) return ws.close(4001, 'sign in first');
-    if (c.bg) return;
+    if (c.bg) return this.got(c.uid, (m as any).t === 'got' ? String((m as any).ack) : '');
     try { await this.handle(ws, c, c.uid, m); }
     catch (e) { console.error(e); this.send(ws, { t: 'err', code: 'failed' }); }
   }
@@ -517,20 +517,26 @@ export class Hub extends DurableObject<Env> {
 
   // ---------- Notifications: to the phone's background connection ----------
   phone(uid: string, m: ToPhone) { let sent = false; for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, m); sent = true; } return sent; }
-  notify(uid: string, channel: Channel, tag: string, open: string, title: string, body: Lang2) {
+  /** True when there is nothing left to do. A connection can be dead without the server knowing, so with an ack the phone itself has to say that the notice arrived. */
+  notify(uid: string, channel: Channel, tag: string, open: string, title: string, body: Lang2, ack?: string) {
     const a = this.accountOf(uid); let sent = false;
     if ((channel === 'messages' && !a.msgs) || (channel === 'calls' && !a.calls) || (channel === 'games' && !a.games) || (channel === 'social' && !a.social)) return true; // switched off on purpose
     if (this.basket?.uid === uid) { this.basket.list.push({ t: 'notice', channel, tag, open, title, body: body[a.lang] }); return true; }
     // Version 1 of the app only knows the first three channels
-    for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, { t: 'notice', channel: c.v || !['social', 'updates'].includes(channel) ? channel : 'games', tag, open, title, body: body[a.lang] }); sent = true; }
+    for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, { t: 'notice', channel: c.v || !['social', 'updates'].includes(channel) ? channel : 'games', tag, open, title, body: body[a.lang], ...(ack && { ack }) }); if (!ack || older(c.v || '1.0.0', '2.1.0')) sent = true; }
     return sent;
+  }
+  /** "m:12" = messages up to number 12 were shown, "u:2.1.0" = heard about that version. */
+  private got(uid: string, ack: string) {
+    if (/^m:\d+$/.test(ack)) this.sql.exec('UPDATE users SET noticed=MAX(noticed, ?) WHERE id=?', Math.min(+ack.slice(2), this.sql.exec<{ n: number | null }>('SELECT MAX(id) AS n FROM msgs').one().n ?? 0), uid);
+    else if (ack === `u:${this.latest}`) this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid);
   }
   notifyMsg(uid: string, m: Msg) {
     if (m.kind === 'call' || m.kind === 'info') return;
     const nick = this.sql.exec<{ name: string }>('SELECT name FROM nicks WHERE conv=? AND uid=?', m.conv, m.from).toArray()[0]?.name, name = nick || this.getUser(m.from)?.name || '', group = isGroup(m.conv) ? this.social.group(m.conv)?.name : null, x = m.text.slice(0, 180);
     const body: Lang2 = m.kind === 'invite' ? { bn: `খেলতে ডাকছে, টেবিল ${bn(m.text)}`, en: `Invites you to table ${m.text}` } : m.kind === 'missed' ? { bn: 'তোমাকে কল দিয়েছিল', en: 'Missed call' } : m.kind === 'image' ? { bn: 'একটা ছবি পাঠিয়েছে', en: 'Sent a picture' } : m.kind === 'voice' ? { bn: 'ভয়েস মেসেজ পাঠিয়েছে', en: 'Sent a voice message' } : { bn: x, en: x };
-    const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${group})` : name, body);
-    if (ok) this.sql.exec('UPDATE users SET noticed=MAX(noticed, ?) WHERE id=?', m.id, uid);
+    const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${group})` : name, body, `m:${m.id}`);
+    if (ok) this.got(uid, `m:${m.id}`);
   }
   catchUp(ws: WebSocket, uid: string) { this.send(ws, { t: 'ready' }); this.missed(uid, (ws.deserializeAttachment() as Conn).v); }
   /** Android may close the background connection for good. The phone then asks for its notices every quarter of an hour. */
@@ -539,7 +545,7 @@ export class Hub extends DurableObject<Env> {
   missed(uid: string, version: string) {
     // One notice per new version. Version 1 does not say its number, and is always older.
     const v = version || '1.0.0', told = this.sql.exec<{ told: string }>('SELECT told FROM users WHERE id=?', uid).one().told;
-    if (older(v, this.latest) && told !== this.latest) { this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid); this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }); }
+    if (older(v, this.latest) && told !== this.latest && this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }, `u:${this.latest}`)) this.got(uid, `u:${this.latest}`);
     if (this.online(uid)) return;
     const noticed = this.sql.exec<{ noticed: number }>('SELECT noticed FROM users WHERE id=?', uid).one().noticed;
     const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban' UNION SELECT conv FROM dms WHERE uid=?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,

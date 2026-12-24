@@ -56,6 +56,7 @@ let S: State = { ...fresh, token: read('token'), server: fixed || read('server')
 const subs = new Set<() => void>();
 export const get = () => S;
 export const set = (p: Partial<State>) => { S = { ...S, ...p }; subs.forEach(f => f()); };
+export const watch = (f: (s: State) => void) => { const g = () => f(S); subs.add(g); return () => { subs.delete(g); }; };
 export const useStore = <T,>(sel: (s: State) => T): T => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => sel(S));
 
 /** Opens a screen. If it is already open somewhere below, everything above it closes instead. */

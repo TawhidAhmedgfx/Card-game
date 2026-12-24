@@ -1,7 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import { applyPrefs, back, connect, endPractice, findServer, get, openTarget, set, useStore, type Page } from './store';
+import { applyPrefs, back, connect, endPractice, findServer, get, openTarget, set, useStore, watch, type Page } from './store';
 import { onBack, saidReady, tableMode } from './native';
 import { endSplash, hurrySplash } from './splash';
 import { UpdateScreen, greetNew } from './Update';
@@ -37,7 +37,7 @@ function Screen({ p }: { p: Page }) {
 function App() {
   const { token, ready, room, tableOpen, stack, person, link, server } = useStore(s => s), table = !!room && tableOpen;
   const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
-  useEffect(() => { loadArt(); void findServer(); connect(); saidReady(); endSplash(); greetNew(); }, []);
+  useEffect(() => { loadArt(); saidReady(); endSplash(); greetNew(); }, []);
   useEffect(() => { if (calls) hurrySplash(); }, [calls]);
   useEffect(() => { tableMode(table); }, [table]);
   return (
@@ -68,4 +68,9 @@ class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
 }
 const Root = () => <App key={useStore(s => s.prefs.lang)} />;
 document.documentElement.dataset.v = __VERSION__; applyPrefs(); wakeSound();
-if (CSS.supports('color', 'color-mix(in srgb, red, blue)')) createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>); // otherwise index.html explains
+if (CSS.supports('color', 'color-mix(in srgb, red, blue)')) { // otherwise index.html explains
+  void findServer(); connect();
+  // Drawing the first page takes a moment in which nothing else moves. It waits until the opening has nearly ended, unless somebody is calling.
+  let shown = false; const show = () => { if (!shown) { shown = true; stop(); createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>); } };
+  const stop = watch(s => { if (s.call) show(); }); setTimeout(show, Math.max(0, ((window as any).splashAt ?? 0) + 1480 - performance.now()));
+}

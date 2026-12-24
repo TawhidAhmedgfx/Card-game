@@ -88,7 +88,7 @@ export type ToClient =
   | { t: 'call'; call: Call | null; ended?: string; user?: User }
   | { t: 'voice'; ch: string; members: VoiceMember[] } | { t: 'rtc'; from: string; data: any }
   | { t: 'admin'; info: AdminInfo } | { t: 'logout'; why?: 'banned' } | { t: 'err'; code: string; name?: string } | { t: 'ok'; code: string };
-/** Sent to the phone's background connection, already in the owner's language. */
+/** Sent to the phone's background connection, already in the owner's language. The phone repeats ack as { t: 'got', ack }, so the server knows that the notice really arrived. */
 export type Channel = 'messages' | 'calls' | 'games' | 'social' | 'updates';
-export type ToPhone = { t: 'ready' } | { t: 'notice'; title: string; body: string; channel: Channel; tag: string; open: string } | { t: 'unnotice'; tag: string } | { t: 'logout' };
+export type ToPhone = { t: 'ready' } | { t: 'notice'; title: string; body: string; channel: Channel; tag: string; open: string; ack?: string } | { t: 'unnotice'; tag: string } | { t: 'logout' };
 export const REACTIONS = ['😂', '🔥', '😎', '😭', '👏', '😡', '🤔', '❤️', '😱', '🙏', '👑', '🫡'];
