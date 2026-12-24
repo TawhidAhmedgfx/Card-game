@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -18,8 +18,18 @@ const list = (): Plugin => ({
     writeFileSync('dist/files.json', JSON.stringify({ version: pkg.version, shell: app.shell, files: Object.fromEntries(files.map(f => { const d = readFileSync(f); return [f.replaceAll('\\', '/').slice(4), [createHash('sha256').update(d).digest('hex'), d.length]]; })) }));
   },
 });
+/** The large files of Dead Zone. The server offers them under /dz; they are not in the list above, so the app and its updates stay small. */
+const deadzone = (): Plugin => {
+  const names = () => readdirSync('dzpack', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).replaceAll('\\', '/').slice(7)).filter(n => n !== 'people.json').sort();
+  const files = () => { let total = 0; const all = Object.fromEntries(names().map(n => { const d = readFileSync(`dzpack/${n}`); if (!n.startsWith('basis/')) total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return JSON.stringify({ v: pkg.version, total, files: Object.fromEntries(Object.entries(all).filter(([n]) => !n.startsWith('basis/'))) }); };
+  return {
+    name: 'dead-zone',
+    configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'files.json') return void r.end(files()); if (!existsSync(`dzpack/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`dzpack/${n}`)); }); },
+    closeBundle() { cpSync('dzpack', 'dist/dz', { recursive: true, filter: f => !f.endsWith('people.json') }); writeFileSync('dist/dz/files.json', files()); },
+  };
+};
 export default defineConfig({
-  plugins: [react(), tailwind(), list()],
+  plugins: [react(), tailwind(), list(), deadzone()],
   define: { __VERSION__: JSON.stringify(pkg.version), __SERVER__: JSON.stringify(app.server) },
   build: { target: 'es2022', assetsInlineLimit: 0 },
 });
