@@ -40,10 +40,13 @@ const attach = async () => {
   page.setDefaultTimeout(12000); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 };
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
+const shown = () => page.evaluate(() => document.documentElement.dataset.v); // the version on the screen
 const box = async l => { const b = await l.boundingBox(), k = await page.evaluate(() => devicePixelRatio); return { x: Math.round((b.x + b.width / 2) * k), y: Math.round((b.y + b.height / 2) * k), b, k }; };
 const touch = async l => { const p = await box(l); sh(`input tap ${p.x} ${p.y}`); }; // a real finger, not a scripted click
 /** The emulator draws without a graphics card and now and then loses a tap. Taps up to three times and says how many it took. */
-const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch(l); try { await seen.waitFor({ timeout: 4000 }); return k; } catch { /* again */ } } throw new Error('three taps did nothing'); };
+const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch(l); try { await (typeof seen === 'function' ? until(seen, 'the effect', 4000) : seen.waitFor({ timeout: 4000 })); return k; } catch { /* again */ } } throw new Error('three taps did nothing'); };
+
+const startUpdate = async () => { const was = await shown(); return touchFor(btn('আপডেট করো'), async () => (await page.getByRole('alertdialog').count()) || (await shown()) !== was); };
 
 await step('app opens', async () => {
   for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
@@ -70,9 +73,9 @@ await step('picture is picked and cropped', async () => {
 
 await step('practice table opens upright and turns with the button', async () => {
   await tab('হোম'); await page.locator('nav').getByRole('button', { name: 'তাসঘর' }).click(); await top().getByRole('button', { name: 'কল ব্রিজ', exact: true }).click(); await sleep(500); await touch(top().getByRole('button', { name: 'বটের সাথে প্র্যাকটিস' })); await btn('প্র্যাকটিস শুরু').click(); await sleep(1200);
-  must(await page.evaluate(() => innerWidth < innerHeight), 'upright first'); shot('upright'); const taps = await touchFor(btn('মেনু'), btn('ফোন ঘোরাও')); await sleep(600); await touch(btn('ফোন ঘোরাও')); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
+  must(await page.evaluate(() => innerWidth < innerHeight), 'upright first'); shot('upright'); const taps = await touchFor(btn('মেনু'), btn('ফোন ঘোরাও')); await sleep(600); const turns = await touchFor(btn('ফোন ঘোরাও'), () => page.evaluate(() => innerWidth > innerHeight)); await sleep(1300);
   const tip = nodes().find(k => k.text === 'Got it'); if (tip) sh(`input tap ${(tip.b[0] + tip.b[2]) >> 1} ${(tip.b[1] + tip.b[3]) >> 1}`); // Android's own one-time hint
-  return `${await page.evaluate(() => `${innerWidth}x${innerHeight}`)}, menu opened on tap ${taps}`;
+  return `${await page.evaluate(() => `${innerWidth}x${innerHeight}`)}, menu opened on tap ${taps}, turned on tap ${turns}`;
 });
 await step('shuffle runs smoothly', () => page.evaluate(() => new Promise(r => { let k = 0; const from = performance.now(), f = () => { k++; performance.now() - from < 1500 ? requestAnimationFrame(f) : r(`${Math.round(k / 1.5)} frames a second on an emulator without a graphics card`); }; f(); })));
 await step('a card is dragged to the table with a finger', async () => {
@@ -123,7 +126,7 @@ await step('new version is announced on Home and in a notification', async () =>
   sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(5000); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
 });
 await step('update installs over the app and nobody is signed out', async () => {
-  sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`); await touch(btn('আপডেট করো')); const v = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
+  sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`); await startUpdate(); const v = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
   await sleep(6000); shot('updating'); const asked = nodes().find(k => /^(Update|Install)$/i.test(k.text)); if (asked) sh(`input tap ${(asked.b[0] + asked.b[2]) >> 1} ${(asked.b[1] + asked.b[3]) >> 1}`);
   await until(() => v() === '9.0.0', 'the new version', 60000); await until(() => /আপডেট হয়ে গেছে/.test(sh('dumpsys notification --noredact')), 'ready again notice', 15000); sh('cmd statusbar expand-notifications'); await sleep(1500); shot('updated-notice'); sh('cmd statusbar collapse');
   sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); return `${asked ? 'Android asked once' : 'no question asked'}, now ${v()}`;
@@ -134,15 +137,15 @@ const serve = async (dist, version) => {
   spawn('npm', ['run', 'server', '--', '--var', `LATEST:${version}`, '--var', 'APP_URL:http://localhost:8788/next.apk'], { detached: true, stdio: 'ignore' }).unref();
   await until(async () => (await (await fetch(`${SERVER}/api/health`)).json()).version === version, 'server with the new version', 60000);
 };
-const shown = () => page.evaluate(() => document.documentElement.dataset.v), native = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
+const native = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
 await step('the next update opens inside the app, without installing', async () => {
-  await serve('dist-91', '9.1.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); shot('update-card'); const t0 = Date.now(); await touch(btn('আপডেট করো')); await sleep(350); shot('updating-inside');
+  await serve('dist-91', '9.1.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); shot('update-card'); const t0 = Date.now(); await startUpdate(); await sleep(350); shot('updating-inside');
   await until(async () => { try { return (await shown()) === '9.1.0'; } catch { await attach(); return false; } }, 'version 9.1.0 on the screen', 60000); const took = Date.now() - t0; await page.locator('nav').waitFor({ timeout: 20000 }); must(native() === '9.0.0', 'nothing was installed'); await sleep(2600); shot('updated-inside');
   sh(`am force-stop ${PKG}`); await sleep(600); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(3500); await attach(); must((await shown()) === '9.1.0', 'and it stays'); await page.locator('nav').waitFor({ timeout: 20000 }); await sleep(1500); must(!(await btn('আপডেট করো').count()), 'no more update on Home');
   return `${took} ms, ${/TashWeb.*?: (\d+ files, \d+ bytes)/.exec(adb('logcat', '-d', '-s', 'TashWeb'))?.[1]}`;
 });
 await step('a broken update heals itself', async () => {
-  await serve('dist-92', '9.2.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); await touch(btn('আপডেট করো')); await until(() => /the new version did not open, going back/.test(adb('logcat', '-d', '-s', 'TashWeb')), 'giving up', 60000); await sleep(3500); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); must((await shown()) === '9.0.0', 'back on the packed version'); return 'still signed in';
+  await serve('dist-92', '9.2.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); await startUpdate(); await until(() => /the new version did not open, going back/.test(adb('logcat', '-d', '-s', 'TashWeb')), 'giving up', 60000); await sleep(3500); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); must((await shown()) === '9.0.0', 'back on the packed version'); return 'still signed in';
 });
 await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }

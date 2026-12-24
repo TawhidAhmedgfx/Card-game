@@ -212,7 +212,7 @@ with sync_playwright() as pw:
     # ---- every page on every size of phone, upright and on its side ----
     bad = []
     while C.locator('.page').count(): back(C)
-    def look(name): C.wait_for_timeout(120); x = C.evaluate(WIDE); (bad.append((size, name, x)) if x else None)
+    def look(name): C.wait_for_timeout(260); x = C.evaluate(WIDE); (bad.append((size, name, x)) if x else None)
     for size in ((320, 568), (360, 740), (393, 852), (412, 915), (480, 1040), (800, 1200), (640, 320), (740, 360), (915, 412)):
         C.set_viewport_size({'width': size[0], 'height': size[1]}); tab(C, 'হোম'); look('home'); shot(C, f'home_{size[0]}') if size[0] in (320, 740) else None
         for label, name in (('সেটিংস', 'settings'), ('নোটিফিকেশন', 'notes'), ('মানুষ খোঁজো', 'find'), ('চ্যালেঞ্জ', 'challenge'), ('জয়', 'win')): b(C, label, True).click(); C.wait_for_timeout(200); look(name); back(C)
