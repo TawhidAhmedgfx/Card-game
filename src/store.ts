@@ -40,11 +40,13 @@ const read = (k: string) => { try { return localStorage.getItem(k); } catch { re
 /** The app reads this small file from our GitHub repo, so the server can move without a new install. */
 const CONFIG = 'https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json';
 const fixed = import.meta.env.VITE_SERVER || (import.meta.env.DEV ? 'http://localhost:8787' : isApp ? '' : location.origin);
+/** Both our repo and the server know the newest version. The higher one counts. */
+const newest = (v: string) => { const n = (x: string | null) => (x ?? '0').split('.').reduce((a, b) => a * 1000 + (+b || 0), 0); if (n(v) > n(S.latest)) set({ latest: v }); };
 export async function findServer() {
   if (!isApp && fixed) return;
   try {
     const j = await (await fetch(`${CONFIG}?t=${Math.floor(Date.now() / 60_000)}`, { cache: 'no-store' })).json();
-    if (typeof j.version === 'string') set({ latest: j.version });
+    if (typeof j.version === 'string') newest(j.version);
     if (!fixed && typeof j.server === 'string' && /^https:\/\/[\w.-]+$/.test(j.server) && j.server !== S.server) { keep('server', j.server); set({ server: j.server }); connect(); }
   } catch { /* offline: use the address from last time */ }
 }
@@ -129,8 +131,8 @@ function receive(m: ToClient) {
       const msgs: State['msgs'] = {}, reads: State['reads'] = {};
       for (const x of m.msgs) (msgs[x.conv] ??= []).push(x);
       for (const r of m.reads) (reads[r.conv] ??= {})[r.uid] = r.id;
-      const wasIn = S.voiceCh, first = !S.ready;
-      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, latest: m.latest, link: 'on', ready: true, ...(!S.practice && { room: null }) });
+      newest(m.latest); const wasIn = S.voiceCh, first = !S.ready;
+      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, link: 'on', ready: true, ...(!S.practice && { room: null }) });
       if (S.call && !m.calls.includes(S.call.id)) gotCall(null, S.call.id); // ended while we were away
       if (wasIn && S.voiceCh) voice.rejoin();
       { const c = chatNow(); if (c) markRead(c); }

@@ -2,7 +2,7 @@
 # The result (unsigned app, pictures, log) goes to the branch "ci-out".
 name: Build
 on:
-  push: { branches: [main] }
+  push: { branches: [main, next] }
   workflow_dispatch:
 concurrency: { group: build, cancel-in-progress: true }
 permissions: { contents: write }
@@ -11,7 +11,7 @@ env: { WRANGLER_SEND_METRICS: "false", CI: "1" }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,10 +29,15 @@ jobs:
         run: |
           VITE_SERVER=http://localhost:8787 npm run build
           (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -15
-          npm run build
+          cp android/app/build/outputs/apk/debug/app-debug.apk app-now.apk
+          # The same again as a much newer version, to try the update inside the app
+          sed -i 's/"version": "[0-9.]*"/"version": "9.0.0"/' package.json && VITE_SERVER=http://localhost:8787 npm run build
+          (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -5
+          mkdir -p next && cp android/app/build/outputs/apk/debug/app-debug.apk next/next.apk; git checkout package.json; npm run build
       - name: Start the server and test it
         run: |
-          npm run server > out/server.txt 2>&1 &
+          npm run server -- --var LATEST:9.0.0 --var APP_URL:http://localhost:8788/next.apk > out/server.txt 2>&1 &
+          (cd next && python3 -m http.server 8788 > /dev/null 2>&1 &)
           for i in $(seq 60); do sleep 1; curl -sf localhost:8787/api/health && break; done
       - name: Emulator
         run: |
@@ -49,12 +54,12 @@ jobs:
           adb shell settings put global window_animation_scale 0 || true; adb shell settings put global transition_animation_scale 0 || true
           adb shell settings put secure immersive_mode_confirmations confirmed || true
           adb shell locksettings set-disabled true || true; adb shell input keyevent 82 || true
-          adb reverse tcp:8787 tcp:8787
+          adb reverse tcp:8787 tcp:8787; adb reverse tcp:8788 tcp:8788
           adb shell mkdir -p /sdcard/Pictures; adb push test/photo.jpg /sdcard/Pictures/photo.jpg
           adb shell content call --uri content://media --method scan_volume --arg external_primary || true
-          adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
+          adb install -r -g app-now.apk
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -2
-          sleep 8; timeout 600 node test/android.mjs out 2>&1 | tee out/result.txt
+          sleep 8; timeout 800 node test/android.mjs out 2>&1 | tee out/result.txt
           exit ${PIPESTATUS[0]}
       - name: Hand over the result
         if: always()

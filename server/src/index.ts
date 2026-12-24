@@ -5,7 +5,7 @@ import { ACCOUNT, REACTIONS, dmId, isGroup, type Account, type Call, type Channe
 import app from '../../app.json';
 import { Social, TABLES } from './social';
 
-interface Env { HUB: DurableObjectNamespace<Hub>; ASSETS: Fetcher; GROUP_CODE?: string; TURN_KEY_ID?: string; TURN_KEY_TOKEN?: string }
+interface Env { HUB: DurableObjectNamespace<Hub>; ASSETS: Fetcher; GROUP_CODE?: string; TURN_KEY_ID?: string; APP_URL?: string; LATEST?: string; TURN_KEY_TOKEN?: string }
 const APP_URL = 'https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Plaxo.apk';
 /** The account that owns the app. It got its rights when version 2 first started; a later account with this name gets nothing. */
 const OWNER = 'tawhid ahmed';
@@ -17,7 +17,7 @@ export default {
   async fetch(req, env) {
     const { pathname } = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (pathname === '/app') return Response.redirect(APP_URL, 302);
+    if (pathname === '/app') return Response.redirect(env.APP_URL ?? APP_URL, 302);
     if (pathname.startsWith('/api/') || pathname === '/ws') return env.HUB.get(env.HUB.idFromName('main')).fetch(req);
     return env.ASSETS.fetch(req);
   },
@@ -66,6 +66,8 @@ export class Hub extends DurableObject<Env> {
   ice: { list: unknown[]; until: number } = { list: [], until: 0 };
   code: string | null = null;
   openSignup = true;
+  /** The newest app. The two settings in Env exist for the emulator test. */
+  get latest() { return this.env.LATEST ?? app.version; }
   social = new Social(this);
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -121,7 +123,7 @@ export class Hub extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: a });
     }
     // open = anybody may make an account without a code
-    if (p === '/api/health') return json({ ok: true, app: 'plaxo', version: app.version, open: this.openSignup, fresh: this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length === 0, relay: !!this.env.TURN_KEY_ID });
+    if (p === '/api/health') return json({ ok: true, app: 'plaxo', version: this.latest, open: this.openSignup, fresh: this.sql.exec('SELECT 1 FROM users LIMIT 1').toArray().length === 0, relay: !!this.env.TURN_KEY_ID });
     if (p.startsWith('/api/avatar/')) {
       const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM avatars WHERE uid=?', p.slice(12)).toArray()[0];
       return row ? new Response(row.data, { headers: { ...CORS, 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=31536000, immutable' } }) : no('none', 404);
@@ -266,7 +268,7 @@ export class Hub extends DurableObject<Env> {
     this.send(ws, {
       t: 'hello', me: uid, sid, now: Date.now(), users: [...users.values()], rels, groups: so.groups(uid), nicks: so.nicks(convs), notes: so.notes(uid), msgs: convs.flatMap(c => this.history(c, Number.MAX_SAFE_INTEGER)),
       reads: convs.flatMap(c => this.sql.exec<any>('SELECT conv, uid, id FROM reads WHERE conv=?', c).toArray()), stats: this.stats(uid), matches: this.matches(uid, 80), rooms, calls: [...this.calls.values()].filter(x => x.from === uid || x.to === uid).map(x => x.id),
-      ice: await this.iceServers(), account: this.accountOf(uid), latest: app.version,
+      ice: await this.iceServers(), account: this.accountOf(uid), latest: this.latest,
     });
     const room = this.roomOf(uid) ?? this.watching(uid);
     if (room) { delete room.emptySince; this.send(ws, { t: 'room', room: this.roomView(room, uid), now: Date.now(), users: so.users(this.inside(room)) }); }
@@ -469,7 +471,7 @@ export class Hub extends DurableObject<Env> {
     this.send(ws, { t: 'ready' });
     // One notice per new version. Version 1 does not say its number, and is always older.
     const v = (ws.deserializeAttachment() as Conn).v || '1.0.0', told = this.sql.exec<{ told: string }>('SELECT told FROM users WHERE id=?', uid).one().told;
-    if (older(v, app.version) && told !== app.version) { this.sql.exec('UPDATE users SET told=? WHERE id=?', app.version, uid); this.notify(uid, 'updates', 'update', 'update', `Plaxo ${app.version}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }); }
+    if (older(v, this.latest) && told !== this.latest) { this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid); this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }); }
     if (this.online(uid)) return;
     const noticed = this.sql.exec<{ noticed: number }>('SELECT noticed FROM users WHERE id=?', uid).one().noticed;
     const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE (m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban') OR m.conv LIKE ? OR m.conv LIKE ?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,

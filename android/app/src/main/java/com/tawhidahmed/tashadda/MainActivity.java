@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -73,7 +74,7 @@ public class MainActivity extends Activity {
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         root = new FrameLayout(this);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0D0E15);
+        web.setBackgroundColor(0xFF100C16);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setHapticFeedbackEnabled(false);
         WebSettings s = web.getSettings();
@@ -176,6 +177,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, @NonNull String[] names, @NonNull int[] results) { if (code == 1 && waiting != null) { PermissionRequest r = waiting; waiting = null; grant(r); } }
     @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == Updater.ALLOW) { Updater.allowed(this); return; }
         if (code != 2 || picker == null) return;
         picker.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[] { data.getData() } : null);
         picker = null;
@@ -186,11 +188,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void table(boolean on) {
             runOnUiThread(() -> {
                 table = on;
-                setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                if (!on) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER); // the button below may have turned it
                 if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 fullScreen();
             });
         }
+        /** Turns the screen even when the phone's own auto-rotate is off. */
+        @JavascriptInterface public void rotate() {
+            runOnUiThread(() -> setRequestedOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT));
+        }
+        @JavascriptInterface public void update(String url, String version) { runOnUiThread(() -> Updater.run(MainActivity.this, url)); }
         @JavascriptInterface public void minimize() { runOnUiThread(() -> moveTaskToBack(true)); }
         @JavascriptInterface public void speak(String text, String lang) { runOnUiThread(() -> say(text, lang)); }
         @JavascriptInterface public void buzz(int ms) {
@@ -224,10 +231,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void callAudio(boolean on, boolean speaker) { runOnUiThread(() -> route(on, speaker)); }
         @JavascriptInterface public String takeOpen() { String o = target; target = ""; return o; }
         @JavascriptInterface public void clearNotices() { runOnUiThread(MainActivity.this::clear); }
-        @JavascriptInterface public String version() {
-            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; }
-        }
+        @JavascriptInterface public String version() { return MainActivity.version(MainActivity.this); }
     }
+    static String version(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
+    void js(String code) { web.evaluateJavascript(code, null); }
     private void clear() { NotificationManager m = getSystemService(NotificationManager.class); for (StatusBarNotification n : m.getActiveNotifications()) if (n.getId() == 2) m.cancel(n.getTag(), 2); }
     private void route(boolean on, boolean speaker) {
         AudioManager a = getSystemService(AudioManager.class);

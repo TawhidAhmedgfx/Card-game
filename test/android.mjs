@@ -22,7 +22,7 @@ const post = async (p, b) => { const r = await fetch(SERVER + p, { method: 'POST
 async function friend(name) {
   const { token } = await post('/api/signup', { name, pin: '1234', code: 'adda71', lang: 'bn' }), ws = new WebSocket(SERVER.replace('http', 'ws') + '/ws'), got = [];
   await new Promise(r => (ws.onopen = r)); ws.onmessage = e => { if (typeof e.data === 'string' && e.data !== 'pong') got.push(JSON.parse(e.data)); };
-  ws.send(JSON.stringify({ t: 'auth', token, active: true })); setInterval(() => ws.send('ping'), 15000);
+  ws.send(JSON.stringify({ t: 'auth', token, active: true, v: '9.0.0' })); setInterval(() => ws.send('ping'), 15000);
   const hello = await until(() => got.find(m => m.t === 'hello'), 'friend online');
   return { me: hello.me, got, users: hello.users, say: m => ws.send(JSON.stringify(m)) };
 }
@@ -40,14 +40,16 @@ await step('app opens', async () => {
   return await page.evaluate(() => navigator.userAgent.match(/Chrome\/\S+/)[0]);
 });
 await step('sign up with touch', async () => {
-  await touch(btn('নতুন অ্যাকাউন্ট')); await page.getByLabel('নাম').fill('Tawhid'); await page.getByLabel('গোপন পিন').fill('1234'); await page.getByLabel('গ্রুপ কোড').fill('adda71');
-  await btn('আড্ডায় ঢোকো').click(); await btn('প্রোফাইল', true).waitFor({ timeout: 20000 }); await sleep(1500);
+  await touch(btn('নতুন অ্যাকাউন্ট')); await page.getByLabel('নাম').fill('Tawhid'); await page.getByLabel('গোপন পিন').fill('1234'); 
+  await btn('অ্যাকাউন্ট খোলো').click(); await page.locator('nav').waitFor({ timeout: 20000 }); await sleep(1500);
 });
 const pal = await friend('Ayon');
-let me; await until(() => (me = pal.users.find(u => u.name === 'Tawhid')?.id), 'my id');
+let me; pal.say({ t: 'find', q: 'Tawhid', from: 0 }); await until(() => (me = pal.got.find(m => m.t === 'found')?.users[0]?.id), 'my id');
+const tab = name => page.locator('nav').getByRole('button', { name }).click(), top = () => page.locator('.page').last();
+await step('friend request is accepted by touch', async () => { pal.say({ t: 'friend', uid: me, do: 'add' }); await tab('বন্ধুরা'); await btn('গ্রহণ করো').waitFor(); await touch(btn('গ্রহণ করো')); await until(() => pal.got.some(m => m.t === 'rel' && m.rel === 'friend'), 'friends'); });
 await step('page keeps clear of the status bar', async () => { const v = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))); must(v > 10, `--sat ${v}`); return `${v}px`; });
 
-await step('picture chooser opens', async () => { await btn('প্রোফাইল', true).click(); await sleep(400); await touch(btn('ছবি বদলাও')); await sleep(4500); });
+await step('picture chooser opens', async () => { await tab('প্রোফাইল'); await sleep(400); await touch(btn('ছবি বদলাও')); await sleep(4500); });
 await step('picture is picked and cropped', async () => {
   const pick = k => /photo\.jpg|Photo taken/i.test(k.text + k.desc) || /icon_thumb|thumbnail|item_media/i.test(k.id);
   try { await tapNode(pick, 'the picture', 8000); } catch (e) { writeFileSync(`${OUT}/picker.txt`, nodes().map(k => `${k.id} | ${k.text} | ${k.desc} | ${k.b}`).join('\n')); throw e; }
@@ -55,8 +57,9 @@ await step('picture is picked and cropped', async () => {
   await touch(btn('এই ছবি দাও')); await until(() => page.locator('img[src*="/api/avatar/"]').first().evaluate(e => e.complete && e.naturalWidth === 512), 'saved picture');
 });
 
-await step('practice table turns the screen sideways', async () => {
-  await btn('হোম', true).click(); await btn('প্র্যাকটিস').first().click(); await btn('প্র্যাকটিস শুরু').click(); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
+await step('practice table opens upright and turns with the button', async () => {
+  await tab('হোম'); await page.locator('nav').getByRole('button', { name: 'তাসঘর' }).click(); await top().getByRole('button', { name: 'কল ব্রিজ', exact: true }).click(); await sleep(500); await touch(top().getByRole('button', { name: 'বটের সাথে প্র্যাকটিস' })); await btn('প্র্যাকটিস শুরু').click(); await sleep(1200);
+  must(await page.evaluate(() => innerWidth < innerHeight), 'upright first'); shot('upright'); await touch(btn('মেনু')); await sleep(600); await touch(btn('ফোন ঘোরাও')); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
   const tip = nodes().find(k => k.text === 'Got it'); if (tip) sh(`input tap ${(tip.b[0] + tip.b[2]) >> 1} ${(tip.b[1] + tip.b[3]) >> 1}`); // Android's own one-time hint
   return await page.evaluate(() => `${innerWidth}x${innerHeight}`);
 });
@@ -68,7 +71,8 @@ await step('a card is dragged to the table with a finger', async () => {
   sh(`input swipe ${p.x - Math.round(p.b.width * p.k * .35)} ${p.y} ${Math.round(s[0] * p.k / 2)} ${Math.round(s[1] * p.k * .42)} 450`);
   await until(async () => (await page.locator('.hand button').count()) < left, 'card leaves the hand', 5000);
 });
-await step('back button leaves the table and turns upright', async () => { sh('input keyevent 4'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); await btn('হোম', true).waitFor(); });
+await step('back button leaves the table and turns upright', async () => { sh('input keyevent 4'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); await top().waitFor(); });
+await step('the phone itself may turn the screen too', async () => { sh('settings put system accelerometer_rotation 0'); sh('settings put system user_rotation 1'); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(900); sh('input keyevent 4'); await sleep(500); sh('input keyevent 4'); await sleep(900); shot('home-sideways'); sh('settings put system user_rotation 0'); await until(() => page.evaluate(() => innerWidth < innerHeight), 'portrait'); });
 
 await step('background connection runs', async () => { await until(() => sh(`dumpsys activity services ${PKG}`).includes('NotifyService'), 'service'); await until(() => adb('logcat', '-d', '-s', 'TashNotify').includes('ready'), 'server answered', 20000); });
 await step('message notification while the app is closed', async () => {
@@ -78,8 +82,10 @@ await step('message notification while the app is closed', async () => {
 await step('tapping it opens that chat', async () => { await tapNode(k => /khelbi naki dost/.test(k.text), 'notification on screen'); await sleep(2500); await attach(); await page.getByLabel('মেসেজ লেখো').waitFor(); must(await page.getByText('khelbi naki dost').count(), 'message is shown'); });
 await step('keyboard does not cover the message box', async () => {
   await touch(page.getByLabel('মেসেজ লেখো')); await sleep(2500); const h = await page.evaluate(() => [innerHeight, screen.height, document.querySelector('textarea').getBoundingClientRect().bottom]);
-  must(h[2] <= h[0] + 1, `box at ${h[2]} of ${h[0]}`); sh('input text asteci'); await sleep(500); await touch(btn('পাঠাও')); await until(() => pal.got.some(m => m.t === 'msg' && m.msg.text === 'asteci'), 'friend got the answer'); return h.join(' ');
+  must(h[2] <= h[0] + 1, `box at ${h[2]} of ${h[0]}`); sh('input text asteci'); await sleep(500); await touch(btn('পাঠাও', true)); await until(() => pal.got.some(m => m.t === 'msg' && m.msg.text === 'asteci'), 'friend got the answer');
+  await sleep(1500); const h2 = await page.evaluate(() => [innerHeight, document.activeElement.tagName]); must(h2[0] === h[0] && h2[1] === 'TEXTAREA' && /mInputShown=true/.test(sh('dumpsys input_method')), `keyboard went away: ${h2}`); shot('keyboard-stays'); return h.join(' ');
 });
+await step('voice note is recorded on the phone and reaches the friend', async () => { await touch(btn('ভয়েস রেকর্ড')); await sleep(2600); shot('recording'); await touch(btn('পাঠাও', true)); const m = await until(() => pal.got.find(x => x.t === 'msg' && x.msg.kind === 'voice'), 'voice note'); const f = await fetch(`${SERVER}/api/file/${m.msg.text.split('|')[0]}`); must(f.ok && f.headers.get('content-type').startsWith('audio/'), 'it is a sound file'); return `${m.msg.text.split('|')[1]}s ${(await f.arrayBuffer()).byteLength} bytes`; });
 await step('still works after swiping the app away', async () => {
   sh('input keyevent 4'); await sleep(500); sh('input keyevent 187'); await sleep(2500); const s = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number); sh(`input swipe ${s[0] >> 1} ${Math.round(s[1] * .5)} ${s[0] >> 1} 50 180`); await sleep(2500); sh('input keyevent 3'); await sleep(1500);
   pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'app bondho ekhon', cid: 'x2' }); await until(() => sh('dumpsys notification --noredact').includes('app bondho ekhon'), 'notification', 25000);
@@ -94,6 +100,15 @@ await step('answering the call', async () => {
 await step('voice of the phone reaches a friend', async () => {
   const v = pal.got.filter(m => m.t === 'voice').at(-1), call = pal.got.filter(m => m.t === 'call').at(-1).call; pal.say({ t: 'voice', ch: `call:${call.id}`, mic: true, cam: false });
   await until(() => pal.got.some(m => m.t === 'rtc' && (m.data.sdp || m.data.relay)), 'phone starts the voice link', 20000); await btn('কল শেষ করো').click(); return `${v.members.length} member`;
+});
+await step('new version is announced on Home and in a notification', async () => {
+  sh('input keyevent 4'); await sleep(600); sh('input keyevent 4'); await sleep(600); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
+});
+await step('update installs over the app and nobody is signed out', async () => {
+  sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`); await touch(btn('আপডেট করো')); const v = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];
+  await sleep(6000); shot('updating'); const asked = nodes().find(k => /^(Update|Install)$/i.test(k.text)); if (asked) sh(`input tap ${(asked.b[0] + asked.b[2]) >> 1} ${(asked.b[1] + asked.b[3]) >> 1}`);
+  await until(() => v() === '9.0.0', 'the new version', 60000); await until(() => /আপডেট হয়ে গেছে/.test(sh('dumpsys notification --noredact')), 'ready again notice', 15000); sh('cmd statusbar expand-notifications'); await sleep(1500); shot('updated-notice'); sh('cmd statusbar collapse');
+  sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); return `${asked ? 'Android asked once' : 'no question asked'}, now ${v()}`;
 });
 await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }

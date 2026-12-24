@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.ConnectivityManager;
@@ -53,16 +54,23 @@ public class NotifyService extends Service {
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        m.createNotificationChannel(new NotificationChannel("messages", "Messages", NotificationManager.IMPORTANCE_HIGH));
-        m.createNotificationChannel(new NotificationChannel("games", "Game invites", NotificationManager.IMPORTANCE_HIGH));
-        NotificationChannel calls = new NotificationChannel("calls", "Calls", NotificationManager.IMPORTANCE_HIGH);
+        boolean bn = Store.of(c).getString("lang", "bn").equals("bn");
+        m.createNotificationChannel(new NotificationChannel("messages", bn ? "মেসেজ" : "Messages", NotificationManager.IMPORTANCE_HIGH));
+        m.createNotificationChannel(new NotificationChannel("games", bn ? "খেলার ডাক" : "Game invites", NotificationManager.IMPORTANCE_HIGH));
+        m.createNotificationChannel(new NotificationChannel("social", bn ? "কমেন্ট আর রিকোয়েস্ট" : "Comments and requests", NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel("updates", bn ? "নতুন আপডেট" : "New versions", NotificationManager.IMPORTANCE_HIGH));
+        NotificationChannel calls = new NotificationChannel("calls", bn ? "কল" : "Calls", NotificationManager.IMPORTANCE_HIGH);
         calls.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
         calls.enableVibration(true);
         calls.setVibrationPattern(new long[] { 0, 700, 500, 700, 500, 700 });
         m.createNotificationChannel(calls);
-        NotificationChannel quiet = new NotificationChannel("quiet", "Connection", NotificationManager.IMPORTANCE_MIN);
+        NotificationChannel quiet = new NotificationChannel("quiet", bn ? "সংযোগ" : "Connection", NotificationManager.IMPORTANCE_MIN);
         quiet.setShowBadge(false);
         m.createNotificationChannel(quiet);
+    }
+    /** Every notification carries our logo: the small sign in the status bar and the full one beside the text. */
+    static NotificationCompat.Builder look(Context c, String channel) {
+        return new NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_plaxo).setLargeIcon(BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher)).setColor(0xFFF5336B);
     }
     static PendingIntent open(Context c, String target, int code) {
         Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("open", target);
@@ -72,7 +80,7 @@ public class NotifyService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         channels(this);
-        Notification n = new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_spade).setColor(0xFF6C55FF).setContentTitle("Tash Adda")
+        Notification n = new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_plaxo).setColor(0xFFF5336B).setContentTitle("Plaxo")
             .setContentText(Store.of(this).getString("lang", "bn").equals("bn") ? "মেসেজ আর কলের জন্য যুক্ত আছে" : "Connected for messages and calls")
             .setContentIntent(open(this, "", ID)).setPriority(NotificationCompat.PRIORITY_MIN).setShowWhen(false).setOngoing(true).build();
         try { ServiceCompat.startForeground(this, ID, n, Build.VERSION.SDK_INT >= 34 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING : 0); }
@@ -105,7 +113,7 @@ public class NotifyService extends Service {
         final WebSocket[] me = new WebSocket[1];
         me[0] = ws = http.newWebSocket(new Request.Builder().url(server.replaceFirst("^http", "ws") + "/ws").build(), new WebSocketListener() {
             @Override public void onOpen(@NonNull WebSocket w, @NonNull Response r) {
-                try { w.send(new JSONObject().put("t", "auth").put("token", token).put("active", false).put("bg", true).toString()); } catch (Exception e) { Log.w(TAG, e); }
+                try { w.send(new JSONObject().put("t", "auth").put("token", token).put("active", false).put("bg", true).put("v", MainActivity.version(NotifyService.this)).toString()); } catch (Exception e) { Log.w(TAG, e); }
             }
             @Override public void onMessage(@NonNull WebSocket w, @NonNull String text) { main.post(() -> { if (w == ws) { heard = SystemClock.elapsedRealtime(); tries = 0; if (!text.equals("pong")) receive(text); } }); }
             @Override public void onClosing(@NonNull WebSocket w, int code, @NonNull String why) { w.close(1000, null); lost(w); }
@@ -131,9 +139,9 @@ public class NotifyService extends Service {
         String channel = m.getString("channel"), tag = m.getString("tag");
         boolean call = channel.equals("calls");
         PendingIntent go = open(this, m.getString("open"), tag.hashCode());
-        NotificationCompat.Builder b = new NotificationCompat.Builder(this, channel).setSmallIcon(R.drawable.ic_stat_spade).setColor(0xFF6C55FF)
+        NotificationCompat.Builder b = look(this, channel)
             .setContentTitle(m.getString("title")).setContentText(m.getString("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(m.getString("body")))
-            .setContentIntent(go).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(call ? NotificationCompat.CATEGORY_CALL : NotificationCompat.CATEGORY_MESSAGE);
+            .setContentIntent(go).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(call ? NotificationCompat.CATEGORY_CALL : channel.equals("social") ? NotificationCompat.CATEGORY_SOCIAL : NotificationCompat.CATEGORY_MESSAGE);
         if (call) b.setFullScreenIntent(go, true).setTimeoutAfter(45_000).setOngoing(true).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
         else b.setDefaults(NotificationCompat.DEFAULT_ALL);
         Notification n = b.build();

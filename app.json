@@ -1,1 +1,4 @@
-{ "server": "https://card-game.tawhid9462006.workers.dev", "version": "1.0.0" }
+{
+ "server": "https://card-game.tawhid9462006.workers.dev",
+ "version": "2.0.0"
+}

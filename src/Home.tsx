@@ -25,7 +25,7 @@ export function Main() {
     </button>
   );
   return (
-    <div className="main sides relative h-full">
+    <div className="shell sides relative h-full">
       <div ref={scroller} className="body noscroll h-full overflow-y-auto pb-32">{tab === 'home' ? <HomeTab /> : tab === 'friends' ? <Friends /> : tab === 'inbox' ? <Inbox /> : <Me />}</div>
       {link !== 'on' && <p role="status" className="top fixed inset-x-0 top-0 z-30 flex items-center justify-center gap-2 bg-s2 pb-1.5 text-sm font-semibold [--pt:6px]"><WifiOff size={16} />{t('offline')}</p>}
       <div className="dock bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 [--pb:12px]">

@@ -14,7 +14,7 @@ public class CallService extends Service {
         NotifyService.channels(this);
         boolean bn = Store.of(this).getString("lang", "bn").equals("bn");
         try {
-            ServiceCompat.startForeground(this, 3, new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_spade).setColor(0xFF6C55FF).setContentTitle(bn ? "ভয়েস চলছে" : "Voice chat is on")
+            ServiceCompat.startForeground(this, 3, new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_plaxo).setColor(0xFFF5336B).setContentTitle(bn ? "ভয়েস চলছে" : "Voice chat is on")
                 .setContentText(bn ? "ফিরে যেতে চাপো" : "Tap to go back").setContentIntent(NotifyService.open(this, "", 3)).setOngoing(true).build(), Build.VERSION.SDK_INT >= 30 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0);
         } catch (Exception e) { Log.w("TashCall", "foreground refused: " + e); stopSelf(); }
         return START_NOT_STICKY;

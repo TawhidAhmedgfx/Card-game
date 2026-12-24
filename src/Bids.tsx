@@ -53,10 +53,10 @@ function BridgeBid({ v, room, box, tip }: { v: BRView; room: RoomView; box: Box;
 
 /** What everybody at the table has to keep in mind: the bid, the trump and how far each side is. */
 export function Hud({ v, room, box }: { v: TNView | BRView | RMView; room: RoomView; box: Box }) {
-  const cls = cx('absolute z-19 flex items-center gap-2.5 rounded-2xl bg-black/45 px-3 py-1.5 text-[13px] leading-tight font-semibold backdrop-blur-md', box.wide ? 'top-[calc(var(--sat,0px)+58px)] left-2.5' : 'top-[calc(var(--sat,0px)+62px)] right-2.5'), mine = Math.max(0, v.me) % 2;
+  const cls = cx('absolute z-19 flex items-center gap-2.5 rounded-2xl bg-black/45 px-3 py-1.5 leading-tight font-semibold backdrop-blur-md', box.wide ? 'text-[13px]' : 'gap-2! px-2! text-xs', box.wide ? 'top-[calc(var(--sat,0px)+58px)] left-2.5' : 'top-[calc(var(--sat,0px)+62px)] right-2.5'), mine = Math.max(0, v.me) % 2;
   if (v.kind === 'twentynine') {
     if (!v.high || v.phase === 'bid' || v.phase === 'deal') return null; const ours = v.high.seat % 2 === mine;
-    return <div aria-label={t('trumpT')} className={cls}><span className="grid size-9 place-items-center rounded-xl bg-white text-[#14151f]">{v.trump === null ? <span className="text-xl leading-none font-bold">?</span> : <SuitMark s={v.trump} size={22} dark />}</span><span><span className="block text-white/70">{t('needPts', num(v.target))} ({t(ours ? 'usPts' : 'themPts')})</span><span className="text-[#7fd4ff]">{t('usPts')} {num(v.pts[mine])}</span><span className="ml-2 text-[#ffa9a0]">{t('themPts')} {num(v.pts[1 - mine])}</span></span></div>;
+    return <div aria-label={t('trumpT')} className={cls}><span className="grid size-9 place-items-center rounded-xl bg-white text-[#14151f]">{v.trump === null ? <span className="text-xl leading-none font-bold">?</span> : <SuitMark s={v.trump} size={22} dark />}</span><span><span className={cx('block', ours ? 'text-[#7fd4ff]' : 'text-[#ffa9a0]')}>{t('needPts', num(v.target))}</span><span className="text-[#7fd4ff]">{t('usPts')} {num(v.pts[mine])}</span><span className="ml-2 text-[#ffa9a0]">{t('themPts')} {num(v.pts[1 - mine])}</span></span></div>;
   }
   if (v.kind === 'bridge') {
     const c = v.contract; if (!c) return null; const by = c.by % 2, need = c.level + 6;
