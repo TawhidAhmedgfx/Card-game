@@ -4,7 +4,7 @@ import { dmId } from '../shared/protocol';
 import { GAMES } from '../shared/table';
 import type { RoomView } from '../shared/protocol';
 import { get, joinRoom, people, say, toast, useStore } from './store';
-import { num, pick, seatName, t } from './i18n';
+import { getLang, num, pick, seatName, t } from './i18n';
 import { shareShell } from './native';
 import { sfx } from './sound';
 import { Avatar, Btn, GroupPic, Sheet, cx } from './ui';
@@ -40,11 +40,11 @@ export function ShareRoom({ code, name: game, sitting: here, onSend, onClose }: 
 }
 /** Card tables have four digits, rooms of ঝড় five. */
 export function CodeSheet({ onClose, first = '', long }: { onClose: () => void; first?: string; long?: boolean }) {
-  const [code, setCode] = useState(first), clean = code.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/\D/g, '').slice(0, 5), on = useStore(s => s.link === 'on');
+  const [code, setCode] = useState(first), clean = code.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/\D/g, '').slice(0, 5), on = useStore(s => s.link === 'on'), title = long ? getLang() === 'en' ? 'Room code' : 'রুম কোড' : t('code');
   return (
-    <Sheet title={t('code')} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); joinRoom(clean); onClose(); }} className="space-y-4">
-        <input aria-label={t('code')} value={num(clean)} onChange={e => setCode(e.target.value)} inputMode="numeric" autoFocus className="r title h-20 w-full bg-s2 text-center text-5xl tracking-[.25em] text-ink outline-none focus:ring-2 focus:ring-acc" />
+        <input aria-label={title} value={num(clean)} onChange={e => setCode(e.target.value)} inputMode="numeric" autoFocus className="r title h-20 w-full bg-s2 text-center text-5xl tracking-[.25em] text-ink outline-none focus:ring-2 focus:ring-acc" />
         <Btn className="min-h-13 w-full text-lg" disabled={clean.length !== 5 && (long || clean.length !== 4) || !on}>{t('enter')}</Btn></form>
     </Sheet>
   );
