@@ -11,4 +11,4 @@ jobs:
         run: |
           v=v$(cat VERSION)
           gh release delete "$v" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$v" Tash-Adda.apk --target main --title "Tash Adda ${v#v}" --notes-file NOTES.md --latest
+          gh release create "$v" Plaxo.apk Tash-Adda.apk --target "$(cat COMMIT)" --title "Plaxo ${v#v}" --notes-file NOTES.md --latest
