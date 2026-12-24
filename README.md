@@ -11,8 +11,8 @@ Play and hang out in one place: card games, a feed, friends, groups, chat and ca
 | `shared/` | Game rules, bots, tutors and the message list. Used by the app and the server |
 | `src/` | The app (React, Vite, Tailwind) |
 | `server/` | Cloudflare Worker with one Durable Object. `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
-| `android/` | The Android app: shows the packed web files, keeps the notification connection, installs updates |
-| `app.json` | Server address and newest version. Installed apps read it, so the server can move without a new install |
+| `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates |
+| `app.json` | Server address, newest version, and the oldest Android part it works with (`shell`). Installed apps read it, so the server can move without a new install |
 
 ## Run it on a PC (PowerShell, in this folder)
 ```powershell
@@ -20,12 +20,15 @@ npm install
 npm run build
 npm run server      # then open http://localhost:8787
 ```
-Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>` checks that old data survives.
+Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>` and `node test/upgrade2.mjs <folder with version 2.0>` check that old data survives.
 
 ## Release an update
-1. Raise `version` in `package.json` and push to the branch `next`. GitHub builds the app and tries it on an emulator (result: branch `ci-out`). Nothing goes online yet.
-2. Sign the APK and publish it as a GitHub Release (branch `apk`).
-3. Write the same version in `app.json` and push to `main`. Cloudflare puts the server and web version online, and every phone gets an update notice.
+Raise `version` in `package.json` and `app.json` (the same number) and push to the branch `next`. GitHub tests everything on an emulator (result: branch `ci-out`). Nothing goes online yet. Then:
+
+- **Only the web files changed** (everything except `android/`): push the same commit to `main`. That is all. Every phone gets a notice, one tap on "Update" fetches the few changed files, and the app opens again in the new version. Android has nothing to install.
+- **`android/` changed too:** also set `shell` in `app.json` to the new version. Sign the APK, publish it as a GitHub Release (branch `apk`) first, then push to `main`. The same "Update" button then installs the whole app, and Android asks once.
+
+How the first way works: the build lists every file with its SHA-256 in `files.json`. `Web.java` fetches only files the phone does not have, checks each one, and shows them. A version that does not open within 15 seconds is thrown away and the app goes back by itself.
 
 An update never deletes accounts, chats or scores, as long as the APK is signed with the same key.
 

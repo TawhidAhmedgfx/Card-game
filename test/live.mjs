@@ -1,10 +1,16 @@
 // Is the live server healthy and is the download there? Touches no account. Run by .github/workflows/live.yml
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 const app = JSON.parse(readFileSync('app.json', 'utf8')), S = app.server; let bad = 0;
 const check = async (name, f) => { try { console.log('ok  ', name, (await f()) ?? ''); } catch (e) { bad++; console.log('FAIL', name, e.message); } };
 const must = (x, m) => { if (!x) throw new Error(m); };
 await check('server answers', async () => { const j = await (await fetch(`${S}/api/health`)).json(); must(j.ok && j.app === 'plaxo' && j.version === app.version, JSON.stringify(j)); return `Plaxo ${j.version}, accounts kept: ${!j.fresh}, anybody may sign up: ${j.open}`; });
 await check('web version loads', async () => { const h = await (await fetch(S)).text(), js = /\/assets\/index-[\w-]+\.js/.exec(h)?.[0]; must(js, 'no script'); const t = await (await fetch(S + js)).text(); must(t.includes('onShellUpdate'), 'old version is online'); return js; });
+await check('phones can fetch this version inside the app', async () => {
+  const j = await (await fetch(`${S}/files.json`)).json(), all = Object.entries(j.files); must(j.version === app.version && j.shell === app.shell && all.length > 80, `${j.version}, ${j.shell}, ${all.length} files`);
+  for (const [path, [sha, size]] of all) { const d = Buffer.from(await (await fetch(S + path)).arrayBuffer()); must(d.length === size && createHash('sha256').update(d).digest('hex') === sha, `${path} differs`); } return `${all.length} files, every one as listed`;
+});
+await check('the page behind a shared link', async () => { const h = await (await fetch(`${S}/get`)).text(); must(h.includes(`${S}/icon-512.png`) && h.includes('href="/app"'), 'not there'); });
 await check('wrong login is refused politely', async () => { const r = await fetch(`${S}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'nobody here', pin: '0000', code: '', lang: 'bn' }) }), j = await r.json(); must(j.error === 'login_wrong', JSON.stringify(j)); });
 await check('live connection opens and talks back', () => new Promise((ok, no) => { const t = Date.now(), w = new WebSocket(`${S.replace('http', 'ws')}/ws`); setTimeout(() => no(new Error('no answer')), 15000); w.onerror = () => no(new Error('refused')); w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: 'x', active: true })); w.onmessage = e => JSON.parse(e.data).t === 'logout' && ok(`${Date.now() - t} ms`); }));
 await check('app may call the server from the phone', async () => { const r = await fetch(`${S}/api/login`, { method: 'OPTIONS', headers: { origin: 'https://localhost', 'access-control-request-method': 'POST' } }); must(r.headers.get('access-control-allow-origin') === '*', 'blocked'); });
