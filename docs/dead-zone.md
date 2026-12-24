@@ -46,4 +46,4 @@ Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, 
 - Shooting from vehicles, more maps, shoes and gloves as separate choices.
 
 ## Testing it on the emulator
-`test/android.mjs` plays on low and medium and counts how much of the 3D picture is grey or black. Look at the pictures `dz-*.png` in branch `ci-out` too. A commit message with `[dead zone only]` on `next` runs only this part (6 minutes) and never counts as passed.
+`test/android.mjs` plays on low and medium and counts how much of the 3D picture is grey or black. Look at the pictures `dz-*.png` in branch `ci-out` too. A commit message with `[dead zone only]` on `next` runs only this part (6 minutes) and never counts as passed. The emulator draws with ANGLE, as many phones do. `[old driver]` in the message takes SwiftShader 4.0 instead: it has both faults above, and it sometimes brings the whole emulator down.
