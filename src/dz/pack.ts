@@ -1,4 +1,4 @@
-import { CompressedArrayTexture, CompressedTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type Texture, type WebGLRenderer } from 'three';
+import { CompressedArrayTexture, CompressedTexture, LinearFilter, LinearMipmapLinearFilter, LoadingManager, RepeatWrapping, type Texture, type WebGLRenderer } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
@@ -48,7 +48,8 @@ export async function open<T>(n: string): Promise<{ head: T; at: number; buf: Ar
   let b = await raw(n); if (n.endsWith('.gz')) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const k = new DataView(b).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, k))) as T, at: 4 + k, buf: b };
 }
-export function useRenderer(gl: WebGLRenderer) { ktx?.dispose(); ktx = new KTX2Loader().setTranscoderPath(`${base}/basis/`).setWorkerLimit(2).detectSupport(gl); }
+/** The decoder of the pictures comes from the shelf like everything else, so practice works without the internet. */
+export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await Promise.all([blobUrl('basis/basis_transcoder.js'), blobUrl('basis/basis_transcoder.wasm')]), m = new LoadingManager(); m.setURLModifier(u => u.endsWith('basis_transcoder.js') ? js : u.endsWith('basis_transcoder.wasm') ? wasm : u); ktx?.dispose(); ktx = new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(gl); }
 /** skip = how many of the sharpest sizes to leave out, for phones with little memory */
 export async function texture(n: string, skip = 0): Promise<Texture> {
   const b = await raw(n), t = await new Promise<CompressedTexture | CompressedArrayTexture>((ok, no) => ktx!.parse(b, x => ok(x as CompressedTexture), no));

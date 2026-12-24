@@ -24,6 +24,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (pathname === '/app') return Response.redirect(env.APP_URL ?? APP_URL, 302);
     if (/^\/arena\/[a-z0-9]{16}$/.test(pathname)) return env.ARENA.get(env.ARENA.idFromName(pathname.slice(7))).fetch(req);
+    if (pathname === '/api/dz') return Response.json(await env.ARENA.get(env.ARENA.idFromName('check')).probe());
     if (pathname.startsWith('/api/') || pathname === '/ws') return env.HUB.get(env.HUB.idFromName('main')).fetch(req);
     return env.ASSETS.fetch(req);
   },

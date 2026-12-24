@@ -3,6 +3,7 @@ import { RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { ApiError, api, toast } from './store';
 import { t } from './i18n';
 import { sfx } from './sound';
+import { openPhoto } from './media';
 import { Btn, Icon } from './ui';
 
 const OUT = 512;
@@ -17,7 +18,7 @@ export function Crop({ file, onClose, to = '/api/avatar' }: { file: File; onClos
     let on = true;
     void (async () => {
       try {
-        const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+        const b = await openPhoto(file), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k)); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height); b.close();
         if (on) setImg(c);
       } catch (e) { console.error(e); if (on) { toast(t('picBad'), { bad: true }); onClose(); } }

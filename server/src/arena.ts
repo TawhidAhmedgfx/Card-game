@@ -25,6 +25,9 @@ export class Arena extends DurableObject<Env> {
   /** Somebody left the room, or was removed. */
   leave(uid: string) { const f = this.m?.all.find(x => x.uid === uid); if (!f) return; this.m!.leave(f.slot, Date.now()); for (const [w, l] of this.lines) if (l.slot === f.slot) { this.lines.delete(w); try { w.send('{"gone":"left"}'); w.close(1000); } catch { /* gone */ } } }
   quiet(off: boolean) { if (this.set) this.set.chat = !off; }
+  private seenTown: { parts: number; doors: number; ms: number } | null = null;
+  /** can the town be opened here? Asked after a release */
+  async probe() { if (!this.seenTown) { const t = Date.now(), w = await town(this.env); this.seenTown = { parts: w.head.n, doors: w.head.doors.length, ms: Date.now() - t }; } return this.seenTown; }
   /** for the load test: messages heard so far */
   count() { return { heard: this.heard, lines: this.lines.size, alive: this.m?.all.filter(f => !f.dead).length ?? 0, over: !!this.m?.over }; }
 

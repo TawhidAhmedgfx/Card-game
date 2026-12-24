@@ -66,10 +66,10 @@ with sync_playwright() as pw:
     until('everybody is friends', lambda: all(p.locator('nav').get_by_role('button', name='বন্ধুরা').click() is None and b(p, 'মেসেজ').count() == 3 for p in P))
 
     # ---- picture: choose, zoom, drag, turn, save ----
-    tab(C, 'প্রোফাইল')
+    tab(C, 'প্রোফাইল'); C.evaluate("(()=>{const f=createImageBitmap;let n=0;window.createImageBitmap=(...a)=>++n<3?Promise.reject(new Error('late')):f(...a)})()")  # a gallery that hands the photo over late
     with C.expect_file_chooser() as fc: b(C, 'ছবি বদলাও').click()
     fc.value.set_files({'name': 'me.jpg', 'mimeType': 'image/jpeg', 'buffer': photo()})
-    crop = C.get_by_role('dialog', name='ছবি ঠিক করো'); crop.wait_for(); C.wait_for_timeout(500); shot(C, 'crop1')
+    crop = C.get_by_role('dialog', name='ছবি ঠিক করো'); crop.wait_for(); C.wait_for_timeout(1500); shot(C, 'crop1')
     C.get_by_label('জুম').evaluate("e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1.8');e.dispatchEvent(new Event('input',{bubbles:true}))}")
     C.mouse.move(195, 350); C.mouse.down(); C.mouse.move(215, 320, steps=4); C.mouse.up(); C.wait_for_timeout(200); shot(C, 'crop2')
     b(C, 'এই ছবি দাও').click(); crop.wait_for(state='detached')
@@ -225,7 +225,7 @@ with sync_playwright() as pw:
     # ---- Dead Zone: the files, the square with every panel on three screens, then two people in a room and a real match ----
     SIZES = ((640, 320), (740, 360), (915, 412)); wide = {'width': 740, 'height': 360}; dz = lambda p: p.locator('[data-dz]').first; phase = lambda p, *l: p.wait_for_function('l=>l.includes(window.__dz?.hud.phase)', arg=list(l), timeout=120000, polling=400)
     for p in (B, C): p.evaluate("localStorage.setItem('dz-settings',JSON.stringify({picked:true,preset:'low',own:{res:.35,view:150}}))"); p.set_default_timeout(120000)
-    C.set_viewport_size({'width': 390, 'height': 844}); tab(C, 'হোম'); b(C, 'ডেড জোন').first.click(); b(C, 'নামানো শুরু').wait_for(); look('dz files'); shot(C, 'dz_files'); b(C, 'নামানো শুরু').click(); b(C, 'ঘুরিয়ে দাও').wait_for(timeout=120000); ok('the files of Dead Zone arrive'); shot(C, 'dz_turn')
+    C.set_viewport_size({'width': 390, 'height': 844}); tab(C, 'হোম'); b(C, 'ডেড জোন').first.click(); b(C, 'নামানো শুরু').wait_for(); look('dz files'); shot(C, 'dz_files'); b(C, 'নামানো শুরু').click(); b(C, 'ঘুরিয়ে দাও').wait_for(timeout=120000); ok('the files of Dead Zone arrive'); more = []; C.route('**/dz/**', lambda r: (more.append(r.request.url), r.abort())); shot(C, 'dz_turn')
     for size in SIZES:
         C.set_viewport_size({'width': size[0], 'height': size[1]}); C.wait_for_timeout(700); look('dz square'); shot(C, f'dz_{size[0]}')
         for name in ('চরিত্র', 'জামা', 'অস্ত্র', 'প্রোফাইল', 'একা খেলো', 'কাস্টম রুম'): b(C, name, True).first.click(); C.wait_for_timeout(350); look('dz ' + name); shot(C, f'dz_{size[0]}_{name}') if size[0] == 740 else None; C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='ফিরে যাও').first.click()
@@ -244,12 +244,14 @@ with sync_playwright() as pw:
     for p in (C, B): phase(p, 'play')
     ok('both jump out of the ship'); C.wait_for_timeout(1500); shot(C, 'dz_fall'); b(B, 'চ্যাট').first.dispatch_event('pointerdown'); B.wait_for_timeout(300); b(B, 'চলো!').first.dispatch_event('pointerdown') if b(B, 'চলো!').count() else None
     until('they see each other', lambda: C.evaluate("[...__dz.men.values()].some(m=>m!==__dz.me&&!m.bot&&m.kind==='man'&&m.buf.length>0&&!m.dead)"), 20)
+    tab(A, 'বন্ধুরা'); A.get_by_role('listitem').filter(has_text='Rakib').get_by_role('button', name='মেসেজ').first.click(); A.wait_for_timeout(500); b(top(A), 'ভয়েস কল').click(); bar = C.get_by_role('dialog', name='ভয়েস কল'); bar.wait_for(); C.wait_for_timeout(300); shot(C, 'dz_call'); ok('a call in the match is only a small bar', bar.locator('> div').bounding_box()['height'] < 70)
+    b(bar, 'ধরো').click(); until('the call runs while the match goes on', lambda: b(bar, 'মাইক').count() and C.evaluate('__dz.hud.phase') == 'play'); b(bar, 'কল শেষ').click(); bar.wait_for(state='detached'); back(A)
     b(B, 'সেটিংস').first.dispatch_event('pointerdown'); b(B, 'বের হও').evaluate('e=>e.click()'); b(B, 'বের হও').last.evaluate('e=>setTimeout(()=>e.click())'); C.get_by_text('বিজয়!').wait_for(timeout=30000); C.wait_for_timeout(2500); shot(C, 'dz_won'); ok('the winner is shown with what he earned', '+' in C.locator('[data-dz]').first.inner_text()); b(C, 'লবিতে যাও').click(); b(C, 'রুম কোড').wait_for()
     b(C, 'প্রোফাইল', True).first.click(); C.wait_for_timeout(600); shot(C, 'dz_profile'); C.get_by_text('আগের ম্যাচ').click(); until('the win is in the profile', lambda: C.locator('[data-dz] section[role=dialog]').last.get_by_text('ক্লাসিক').count()); C.locator('[data-dz] section[role=dialog]').last.get_by_role('button', name='ফিরে যাও').first.click()
     for p in (C, B):
         if b(p, 'বের হও').count(): b(p, 'বের হও').first.click(); p.wait_for_timeout(300)
         b(dz(p), 'ফিরে যাও').first.click(); p.wait_for_timeout(300); p.set_viewport_size({'width': 390, 'height': 844})
-    until('back on the home page', lambda: all(p.locator('nav').is_visible() for p in (B, C)))
+    until('back on the home page', lambda: all(p.locator('nav').is_visible() for p in (B, C))); C.unroute('**/dz/**'); ok('after the download the game needs no more files', not more)
     for p in (B, C): p.set_default_timeout(12000)
 
     # ---- settings: language, looks, reload keeps you logged in ----

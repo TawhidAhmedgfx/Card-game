@@ -21,7 +21,7 @@ const list = (): Plugin => ({
 /** The large files of Dead Zone. The server offers them under /dz; they are not in the list above, so the app and its updates stay small. */
 const deadzone = (): Plugin => {
   const names = () => readdirSync('dzpack', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).replaceAll('\\', '/').slice(7)).filter(n => n !== 'people.json').sort();
-  const files = () => { let total = 0; const all = Object.fromEntries(names().map(n => { const d = readFileSync(`dzpack/${n}`); if (!n.startsWith('basis/')) total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return JSON.stringify({ v: pkg.version, total, files: Object.fromEntries(Object.entries(all).filter(([n]) => !n.startsWith('basis/'))) }); };
+  const files = () => { let total = 0; const all = Object.fromEntries(names().map(n => { const d = readFileSync(`dzpack/${n}`); total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return JSON.stringify({ v: pkg.version, total, files: all }); };
   return {
     name: 'dead-zone',
     configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'files.json') return void r.end(files()); if (!existsSync(`dzpack/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`dzpack/${n}`)); }); },
