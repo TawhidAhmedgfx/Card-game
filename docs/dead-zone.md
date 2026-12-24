@@ -25,6 +25,7 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 - **Light is baked** for every point of the town: sky, sun by day, sun in the evening, lamps. Real shadows only near the player.
 - **People:** Microsoft Rocketbox. One skeleton for men, one for women; clothes, heads and gear combine freely. Shoes belong to the trousers.
 - **Vehicles:** the driver's phone says where a vehicle is. Bots of the squad ride along. Nobody shoots from a vehicle.
+- **Graphics drivers are not trusted.** Two faults were seen on the Android emulator, both only in the pictures: a stack of packed pictures (`town-color.ktx2`) came out black, and tables written as constants into a shader mixed with its other values. So `pack.ts` looks at the stack before every match and unpacks it into a plain one when it is black (`localStorage 'dz-plain' = '1'` forces that), and tables go into shaders as uniforms. Never write `const float X[8] = ...` in a shader here.
 - **Zombies drop their numbers on weak phones** (fewer people drawn), never in the rules.
 - Public matches fill up with bots after 7 seconds (14 when several parties wait). The result says who was one.
 
@@ -43,3 +44,6 @@ Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, 
 ## Not done
 - First match on real phones: heat, memory, frames a second, sound by ear.
 - Shooting from vehicles, more maps, shoes and gloves as separate choices.
+
+## Testing it on the emulator
+`test/android.mjs` plays on low and medium and counts how much of the 3D picture is grey or black. Look at the pictures `dz-*.png` in branch `ci-out` too. A commit message with `[dead zone only]` on `next` runs only this part (6 minutes) and never counts as passed.
