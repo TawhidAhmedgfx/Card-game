@@ -48,7 +48,7 @@ export function TableScreen({ room }: { room: RoomView }) {
         <div className="top pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-2.5 *:pointer-events-auto [--pt:10px]">
           <div className="flex min-w-0 items-center gap-2">
             <Icon label={t('back')} className={round} onClick={() => (practice ? setPanel('quit') : set({ tableOpen: false }))}><ArrowLeft size={21} /></Icon>
-            {!box.wide && inVoice ? v && <button aria-label={t('score')} onClick={() => setPanel('score')} className="h-10.5 rounded-full bg-black/45 px-3.5 font-semibold backdrop-blur-md">{num(v.round + 1)}/{num(room.opts.rounds)}</button> : <button disabled={!v} onClick={() => setPanel('score')} className={cx('h-10.5 min-w-0 rounded-full bg-black/45 text-left backdrop-blur-md', box.wide ? 'px-4' : 'px-3')}><b className="block truncate text-[14px] leading-[1.15] font-semibold">{pick(GAMES[room.game].name)}</b><span className="block truncate text-xs leading-[1.15] text-white/65">{v ? `${t('roundOf', num(v.round + 1), num(room.opts.rounds))}${box.wide ? `, ${t('score')}` : ''}` : practice ? t('practice') : `${t('code')} ${num(room.code)}`}</span></button>}
+            {!box.wide && inVoice ? v && <button aria-label={t('score')} onClick={() => setPanel('score')} className="h-10.5 rounded-full bg-black/45 px-3.5 font-semibold backdrop-blur-md">{num(v.round + 1)}/{num(room.opts.rounds)}</button> : <button disabled={!v} onClick={() => setPanel('score')} className={cx('h-10.5 min-w-0 rounded-full bg-black/45 text-left backdrop-blur-md', box.wide ? 'px-4' : 'px-3', !v && box.w < 350 && 'hidden')}><b className="block truncate text-[14px] leading-[1.15] font-semibold">{pick(GAMES[room.game].name)}</b><span className="block truncate text-xs leading-[1.15] text-white/65">{v ? `${t('roundOf', num(v.round + 1), num(room.opts.rounds))}${box.wide ? `, ${t('score')}` : ''}` : practice ? t('practice') : room.code === room.id ? t('waiting') : box.wide ? `${t('code')} ${num(room.code)}` : `# ${num(room.code)}`}</span></button>}
             {room.watchers.length > 0 && <button aria-label={t('watchers')} onClick={() => setPanel('eyes')} className={cx('flex h-10.5 items-center gap-1.5 rounded-full bg-black/45 px-3.5 text-sm font-semibold backdrop-blur-md', !box.wide && 'absolute top-[calc(100%-2px)] left-2.5')}><Eye size={18} />{num(room.watchers.length)}</button>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -127,7 +127,7 @@ function TableChat({ room, box, onClose }: { room: RoomView; box: Box; onClose: 
 }
 
 function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[]; box: Box }) {
-  const s = useStore(x => x), practice = !!s.practice, watching = room.mySeat < 0, host = practice || room.host === s.me, g = GAMES[room.game], [ask, setAsk] = useState(false);
+  const s = useStore(x => x), practice = !!s.practice, watching = room.mySeat < 0, host = practice || room.host === s.me, g = GAMES[room.game], small = !box.wide && box.h < 640, [ask, setAsk] = useState(false);
   const chairs = practice ? room.seats.length : Math.min(g.max, Math.max(4, room.seats.length + 1)), res = room.result;
   return (
     <>
@@ -138,11 +138,11 @@ function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[];
       })}
       <div className="absolute left-1/2 z-20 flex w-[min(56%,360px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-center max-sm:w-[50%]" style={{ top: box.wide ? '49%' : '39%' }}>
         {res ? <div><p className="title text-2xl">{(() => { const w = res.rows.slice(0, res.winners), me = practice ? 'me' : s.me; return w.length === 1 && w[0].uid === me ? t('youWon') : t('xWon', w.map(r => (r.uid === me ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r))).join(t('and'))); })()}</p><p className="mt-1 text-sm leading-snug text-white/70">{res.rows.map(r => `${r.uid === (practice ? 'me' : s.me) ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r)} ${signed(r.score)}`).join(', ')}</p></div>
-          : !practice && !watching && <button aria-label={t('shareCode')} onClick={() => { sfx('tap'); setAsk(true); }} className="tapp"><span className="block text-sm text-white/65">{t('code')}</span><span data-code className="title block text-5xl tracking-[.14em]">{num(room.code)}</span></button>}
-        {!practice && !watching && <button onClick={() => { sfx('tap'); setAsk(true); }} className="tapp flex min-h-10 items-center gap-2 rounded-full bg-white px-4.5 text-[15px] font-bold text-[#14151f]"><Share2 size={17} />{t('shareCode')}</button>}
-        {host ? <Btn className="min-h-12 px-9 text-lg" onClick={again}>{t(res ? 'again' : 'start')}</Btn> : <p className="rounded-full bg-black/45 px-5 py-2.5 font-medium">{t('hostStarts', s.users[room.host]?.name ?? '')}</p>}
+          : !practice && !watching && <button aria-label={t('shareCode')} onClick={() => { sfx('tap'); setAsk(true); }} className="tapp">{!small && <span className="block text-sm text-white/65">{t('code')}</span>}<span data-code className={cx('title block tracking-[.14em]', small ? 'pt-3 text-4xl' : 'text-5xl')}>{num(room.code)}</span></button>}
+        <div className={cx('flex items-center gap-2.5', !box.wide && 'flex-col')}>{!practice && !watching && <button onClick={() => { sfx('tap'); setAsk(true); }} className={cx('tapp flex items-center gap-2 rounded-full bg-white font-bold whitespace-nowrap text-[#14151f]', box.wide ? 'min-h-12 px-5' : 'min-h-10 px-4 text-[15px]')}><Share2 size={17} />{t('shareCode')}</button>}
+          {host ? <Btn className="min-h-12 px-9 text-lg" onClick={again}>{t(res ? 'again' : 'start')}</Btn> : <p className="rounded-full bg-black/45 px-5 py-2.5 font-medium">{t('hostStarts', s.users[room.host]?.name ?? '')}</p>}</div>
         {!practice && host && room.seats.length < g.max && <button onClick={() => { sfx('tap'); say({ t: 'bot' }); }} className="tapp flex min-h-10 items-center gap-2 rounded-full bg-black/40 px-4 text-[15px] font-semibold"><Bot size={18} />{t('addBot')}</button>}
-        {!practice && room.seats.length < g.min && <p className="text-[13px] text-white/65">{g.min === 4 ? t('botsFill') : ''}</p>}
+        {!practice && !watching && !small && room.seats.length < g.min && <p className="text-[13px] text-white/65">{g.min === 4 ? t('botsFill') : ''}</p>}
       </div>
       {ask && <ShareSheet room={room} onClose={() => setAsk(false)} />}
     </>

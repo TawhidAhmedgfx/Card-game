@@ -24,6 +24,8 @@ input, textarea { outline: none; user-select: text; -webkit-user-select: text; }
 .top { padding-top: calc(max(env(safe-area-inset-top, 0px), var(--sat, 0px)) + var(--pt, 0px)); }
 .bottom { padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)) + var(--pb, 0px)); }
 .sides { padding-left: max(env(safe-area-inset-left, 0px), var(--sal, 0px)); padding-right: max(env(safe-area-inset-right, 0px), var(--sar, 0px)); }
+/* A button that stays at the foot of a sheet, over the sheet's own bottom margin */
+.foot { --f: calc(max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)) + 20px); position: sticky; bottom: calc(-1 * var(--f)); margin-bottom: calc(-1 * var(--f)); padding-bottom: var(--f); }
 .truncate { overflow-x: clip; overflow-y: visible; } /* Bengali signs reach below the line */
 .noscroll::-webkit-scrollbar { display: none; } .noscroll { scrollbar-width: none; }
 

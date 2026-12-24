@@ -44,7 +44,7 @@ export function CardRoom() {
   return (
     <PageView title={t('cards')} right={<Icon label={t('cardSettings')} onClick={() => go({ k: 'cardSettings' })} className="bg-s2"><Gear size={21} /></Icon>}>
       <div className="space-y-6">
-        {token && <div className="grid grid-cols-2 gap-3">{([[KeyRound, 'makeCode', () => setMake('pick')], [Hash, 'haveCode', () => setCode(true)]] as const).map(([I, k, run]) => <button key={k} onClick={() => { sfx('tap'); run(); }} className="tapp r flex min-h-17 min-w-0 items-center gap-3 bg-s1 px-3.5 text-left ring-1 ring-line ring-inset"><span className={cx('grid size-10 shrink-0 place-items-center rounded-full', k === 'makeCode' ? 'bg-acc text-on' : 'bg-s2')}><I size={20} /></span><span className="min-w-0 flex-1 leading-tight font-semibold">{t(k)}</span></button>)}</div>}
+        {token && <div className="grid grid-cols-2 gap-3">{([[KeyRound, 'makeCode', 'makeShort', 'makeNote', () => setMake('pick')], [Hash, 'haveCode', 'haveShort', 'haveNote', () => setCode(true)]] as const).map(([I, k, short, note, run]) => <button key={k} aria-label={t(k)} onClick={() => { sfx('tap'); run(); }} className="tapp r flex min-h-17 min-w-0 items-center gap-2.5 bg-s1 px-3 text-left ring-1 ring-line ring-inset"><span className={cx('grid size-9.5 shrink-0 place-items-center rounded-full', k === 'makeCode' ? 'bg-acc text-on' : 'bg-s2')}><I size={20} /></span><span className="min-w-0 flex-1 leading-tight"><b className="block text-[15px] font-bold whitespace-nowrap">{t(short)}</b><span className="text-[13px] text-mute">{t(note)}</span></span></button>)}</div>}
         {token && rooms.length > 0 && <section><Head more={rooms.length > 2 && !all ? t('seeAll') : undefined} onMore={() => setAll(true)}>{t('liveNow')}</Head><div className="space-y-3">{list.map(r => <LiveCard key={r.id} r={r} />)}</div></section>}
         <section><h2 className="title mb-3 text-lg">{t('pickGame')}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{PLAYS.map(g => (
@@ -84,9 +84,9 @@ export function LiveCard({ r }: { r: RoomInfo }) {
         <span className={cx('flex shrink-0 items-center gap-1.5 text-sm font-semibold', playing ? 'text-bad' : 'text-mute')}>{playing ? <><span className="live size-2 rounded-full bg-bad" />{t('live')}</> : t('waiting')}</span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <span className="flex min-w-0 flex-1 items-center gap-3 text-sm whitespace-nowrap text-mute"><Stack users={r.uids.map(u => (u ? users[u] : null))} size={28} max={3} />{playing ? <span>{t('roundOf', num(r.round), num(r.rounds))}</span> : <span className="flex items-center gap-1.5"><Users size={16} />{num(r.uids.length)}/{num(r.max)}</span>}{r.watchers > 0 && <span className="flex items-center gap-1.5"><Eye size={16} />{num(r.watchers)}</span>}</span>
+        <span className="flex min-w-fit flex-1 items-center gap-3 text-sm whitespace-nowrap text-mute"><Stack users={r.uids.map(u => (u ? users[u] : null))} size={28} max={3} />{playing ? <span>{t('roundOf', num(r.round), num(r.rounds))}</span> : <span className="flex items-center gap-1.5"><Users size={16} />{num(r.uids.length)}/{num(r.max)}</span>}{r.watchers > 0 && <span className="flex items-center gap-1.5"><Eye size={16} />{num(r.watchers)}</span>}</span>
         <span className="ml-auto flex gap-2">{mine ? <Btn className="min-h-10 px-5" onClick={() => set({ tableOpen: true })}>{t('enter')}</Btn> : <>
-          {free && <Btn kind="soft" className="min-h-10 px-4.5" onClick={() => (known ? joinRoom(r.code) : setCode(true))}>{known ? t('sit') : <><Hash size={17} />{t('code')}</>}</Btn>}
+          {free && <Btn kind="soft" className="min-h-10 px-4.5" onClick={() => (known ? joinRoom(r.code) : setCode(true))}>{known ? t('sit') : <><Hash size={17} />{t('codeShort')}</>}</Btn>}
           {r.canWatch && <Btn className="min-h-10 px-4.5" onClick={() => watchRoom(r.id)}><Eye size={18} />{t('watch')}</Btn>}</>}</span>
       </div>
       {code && <CodeSheet onClose={() => setCode(false)} />}

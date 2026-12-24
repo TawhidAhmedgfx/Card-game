@@ -7,7 +7,7 @@ import { get, joinRoom, people, say, toast, useStore } from './store';
 import { num, pick, seatName, t } from './i18n';
 import { shareShell } from './native';
 import { sfx } from './sound';
-import { Avatar, Btn, GroupPic, Pill, Sheet, cx } from './ui';
+import { Avatar, Btn, GroupPic, Sheet, cx } from './ui';
 
 export async function copy(text: string) { try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { toast(text, { long: true }); } }
 /** Opens the phone's own share window with every app that can send a text. */
@@ -30,9 +30,9 @@ export function ShareSheet({ room, onClose }: { room: RoomView; onClose: () => v
       <div className="r bg-s2 px-4 pt-3.5 pb-4 text-center"><p className="text-sm text-mute">{t('code')}</p><p className="title text-5xl tracking-[.16em]">{num(room.code)}</p><p className="mx-auto mt-1.5 max-w-72 text-sm leading-snug text-mute">{t('codeRule')}</p>
         <div className="mt-3.5 flex gap-2.5 [&_button]:min-h-11 [&_button]:flex-1 [&_button]:px-2"><Btn kind="white" onClick={() => void copy(room.code)}><Copy size={18} />{t('copy')}</Btn><Btn kind="white" onClick={() => void send(`${t('codeText', pick(GAMES[room.game].name), room.code)}\n${link(room.code)}`)}><Share2 size={18} />{t('otherApps')}</Btn></div></div>
       {ids.length ? <>
-        <div className="mt-5 mb-1 flex items-center justify-between gap-3"><h3 className="title text-lg">{t('toInbox')}</h3><Pill onClick={() => setOn(all ? [] : ids)}>{t(all ? 'pickNone' : 'pickAll')}</Pill></div>
+        <div className="mt-5 mb-1 flex items-center justify-between gap-3"><h3 className="title text-lg">{t('toInbox')}</h3><Btn kind="soft" className="min-h-10 px-4 text-[15px]" onClick={() => setOn(all ? [] : ids)}>{t(all ? 'pickNone' : 'pickAll')}</Btn></div>
         <ul className="divide-y divide-line">{pals.map(u => row(dmId(s.me, u.id), u.name, <Avatar u={u} size={42} dot />))}{groups.map(g => row(g.id, g.name, <GroupPic g={g} size={42} />))}</ul>
-        <div className="sticky bottom-0 -mx-5 bg-s1 px-5 pt-3 pb-1"><Btn className="min-h-13 w-full text-lg" disabled={!on.length} onClick={() => { if (say({ t: 'share', convs: on })) onClose(); }}><SendHorizontal size={20} />{on.length ? t('sendN', num(on.length)) : t('toInbox')}</Btn></div>
+        <div className="foot -mx-5 bg-s1 px-5 pt-3"><Btn className="min-h-13 w-full text-lg" disabled={!on.length} onClick={() => { if (say({ t: 'share', convs: on })) onClose(); }}><SendHorizontal size={20} />{on.length ? t('sendN', num(on.length)) : t('toInbox')}</Btn></div>
       </> : <p className="mt-4 text-center text-mute">{t('noFriends')}</p>}
     </Sheet>
   );
@@ -53,7 +53,7 @@ export function WantSheet({ room, onClose, onCode }: { room: RoomView; onClose: 
   const users = useStore(s => s.users), ask = (seat: number) => { if (say({ t: 'askPlay', seat })) { sfx('good', 0.6); onClose(); } }, free = room.status === 'lobby' || !!room.hold;
   const row = (i: number, who: React.ReactNode) => <li key={i}><button onClick={() => ask(i)} className="flex min-h-16 w-full items-center gap-3 text-left font-medium">{who}<span className="rk grid min-h-9 shrink-0 place-items-center bg-acc px-4 text-sm font-semibold text-on">{t('wantPlay')}</span></button></li>;
   return (
-    <Sheet title={t(free ? 'wantPlay' : 'wantWho')} onClose={onClose}><p className="mb-2 leading-snug text-mute">{t('wantNote')}</p>
+    <Sheet title={t(free ? 'wantPlay' : 'wantWho')} onClose={onClose}>{room.status === 'playing' && <p className="mb-2 leading-snug text-mute">{t('wantNote')}</p>}
       <ul className="divide-y divide-line">{free && row(-1, <><span className="grid size-11 shrink-0 place-items-center rounded-full bg-s2 text-acc"><UserPlus size={21} /></span><span className="min-w-0 flex-1">{t('wantAny')}</span></>)}
         {room.seats.map((p, i) => p.uid !== room.host && room.hold?.seat !== i && row(i, <><Avatar u={p.uid ? users[p.uid] : null} name={seatName(p)} bot={!p.uid} size={44} /><span className="min-w-0 flex-1 truncate">{p.uid ? users[p.uid]?.name ?? p.name : `${seatName(p)} (${t('bot')})`}</span></>))}</ul>
       <Btn kind="soft" className="mt-3 w-full" onClick={onCode}><Hash size={18} />{t('haveCodeSit')}</Btn></Sheet>
