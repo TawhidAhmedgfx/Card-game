@@ -89,8 +89,9 @@ async function playOut(players) {
   while (Date.now() - t < 240000) {
     for (const p of players) {
       const r = p.room; if (!r?.view) continue; const v = r.view;
+      assert(!r.seats.some(x => x.uid && x.away), `${v.kind}: a player who answers at once ran out of time in "${v.phase}"`);
       if (v.kind !== 'callbridge' && v.kind !== 'teenpatti') {
-        const key = JSON.stringify([v.round, v.phase, v.turn, v.hand, v.calls?.length, v.trick?.length, v.open]); if (actor(v) !== v.me || p.acted === key || r.hold) continue; p.acted = key; p.say({ t: 'act', a: teach(v, Math.random).action });
+        const key = JSON.stringify([v.round, v.phase, v.turn, v.hand, v.calls, v.trick?.length, v.open]); if (actor(v) !== v.me || p.acted === key || r.hold) continue; p.acted = key; p.say({ t: 'act', a: teach(v, Math.random).action });
       } else if (v.kind === 'callbridge') {
         assert.equal(v.hands, undefined); assert.equal(v.me, r.mySeat);
         if (v.turn !== v.me || p.acted === JSON.stringify([v.round, v.phase, v.hand.length])) continue;
@@ -138,8 +139,8 @@ const r2 = await playOut([a, b, c]); assert.equal(r2.reduce((x, y) => x + y.scor
 
 for (const p of [a, b, c]) p.say({ t: 'leave' }); await wait(200);
 for (const game of ['twentynine', 'bridge', 'rummy', 'marriage']) {
-  a.say({ t: 'create', game, opts: { rounds: 1, turn: 20 } }); await wait(150); b.say({ t: 'join', code: a.room.code }); c.say({ t: 'join', code: a.room.code }); await wait(150); a.say({ t: 'start' }); await wait(100);
-  const rows = await playOut([a, b, c]); assert(!JSON.stringify(b.log.filter(m => m.t === 'room')).match(/"(rest|stock)":/), 'hidden cards never leave the server'); console.log(`ok ${game}`, rows.map(r => `${r.name}:${r.score}`).join(' ')); for (const p of [a, b, c]) p.say({ t: 'leave' }); await wait(150);
+  const t0 = Date.now(); a.say({ t: 'create', game, opts: { rounds: game === 'twentynine' ? 3 : 1, turn: 20 } }); await wait(150); b.say({ t: 'join', code: a.room.code }); c.say({ t: 'join', code: a.room.code }); await wait(150); a.say({ t: 'start' }); await wait(100);
+  const rows = await playOut([a, b, c]); assert(!JSON.stringify(b.log.filter(m => m.t === 'room')).match(/"(rest|stock)":/), 'hidden cards never leave the server'); console.log(`ok ${game}`, `${Math.round((Date.now() - t0) / 1000)}s`, rows.map(r => `${r.name}:${r.score}`).join(' ')); for (const p of [a, b, c]) p.say({ t: 'leave' }); await wait(150);
 }
 
 // ---------- a player leaves for good: the match waits, somebody else goes on from there ----------

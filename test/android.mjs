@@ -42,6 +42,8 @@ const attach = async () => {
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
 const box = async l => { const b = await l.boundingBox(), k = await page.evaluate(() => devicePixelRatio); return { x: Math.round((b.x + b.width / 2) * k), y: Math.round((b.y + b.height / 2) * k), b, k }; };
 const touch = async l => { const p = await box(l); sh(`input tap ${p.x} ${p.y}`); }; // a real finger, not a scripted click
+/** The emulator draws without a graphics card and now and then loses a tap. Taps up to three times and says how many it took. */
+const touchFor = async (l, seen) => { for (let k = 1; k <= 3; k++) { await touch(l); try { await seen.waitFor({ timeout: 4000 }); return k; } catch { /* again */ } } throw new Error('three taps did nothing'); };
 
 await step('app opens', async () => {
   for (const p of ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'CAMERA']) try { sh(`pm grant ${PKG} android.permission.${p}`); } catch { /* older Android */ }
@@ -68,9 +70,9 @@ await step('picture is picked and cropped', async () => {
 
 await step('practice table opens upright and turns with the button', async () => {
   await tab('হোম'); await page.locator('nav').getByRole('button', { name: 'তাসঘর' }).click(); await top().getByRole('button', { name: 'কল ব্রিজ', exact: true }).click(); await sleep(500); await touch(top().getByRole('button', { name: 'বটের সাথে প্র্যাকটিস' })); await btn('প্র্যাকটিস শুরু').click(); await sleep(1200);
-  must(await page.evaluate(() => innerWidth < innerHeight), 'upright first'); shot('upright'); await touch(btn('মেনু')); await sleep(600); await touch(btn('ফোন ঘোরাও')); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
+  must(await page.evaluate(() => innerWidth < innerHeight), 'upright first'); shot('upright'); const taps = await touchFor(btn('মেনু'), btn('ফোন ঘোরাও')); await sleep(600); await touch(btn('ফোন ঘোরাও')); await until(() => page.evaluate(() => innerWidth > innerHeight), 'landscape'); await sleep(1300);
   const tip = nodes().find(k => k.text === 'Got it'); if (tip) sh(`input tap ${(tip.b[0] + tip.b[2]) >> 1} ${(tip.b[1] + tip.b[3]) >> 1}`); // Android's own one-time hint
-  return await page.evaluate(() => `${innerWidth}x${innerHeight}`);
+  return `${await page.evaluate(() => `${innerWidth}x${innerHeight}`)}, menu opened on tap ${taps}`;
 });
 await step('shuffle runs smoothly', () => page.evaluate(() => new Promise(r => { let k = 0; const from = performance.now(), f = () => { k++; performance.now() - from < 1500 ? requestAnimationFrame(f) : r(`${Math.round(k / 1.5)} frames a second on an emulator without a graphics card`); }; f(); })));
 await step('a card is dragged to the table with a finger', async () => {
