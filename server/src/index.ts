@@ -135,6 +135,7 @@ export class Hub extends DurableObject<Env> {
       return row ? new Response(row.data, { headers: { ...CORS, 'content-type': row.type, 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox', 'cache-control': 'private, max-age=31536000, immutable' } }) : no('none', 404);
     }
     if (req.method !== 'POST') return no('not_found', 404);
+    if (Number(req.headers.get('content-length') ?? 0) > 1_000_000) return no('bad_file', 413);
     if (p === '/api/signup' || p === '/api/login') return this.enter(req, p === '/api/signup');
     const token = (req.headers.get('authorization') ?? '').replace('Bearer ', ''), uid = await this.session(token);
     if (!uid) return no('login_again', 401);
