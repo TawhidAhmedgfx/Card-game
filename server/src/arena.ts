@@ -8,12 +8,10 @@ interface Env { HUB: DurableObjectNamespace<import('./index').Hub>; ASSETS: Fetc
 export interface Opening extends Setup { tickets: Record<string, number>; chat: boolean }
 interface Line { slot: number; n: number; since: number; eye: number; mates: Set<number> }
 const LOST_MS = 45_000;
-let world: Promise<World> | null = null;
 /** The town as the referee knows it: walls, floors, doors. The same file the phones use. A match changes doors and glass, so each gets its own copy. */
 async function town(env: Env) {
   const r = await env.ASSETS.fetch(new Request('https://plaxo/dz/world.bin.gz')); if (!r.ok || !r.body) throw new Error(`world ${r.status}`); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Head; return new World(head, b, 4 + n);
 }
-void world;
 /** One running match of Dead Zone. It lives beside the Hub, so fifty people shooting never slow down a card table or a chat. */
 export class Arena extends DurableObject<Env> {
   private m: Match | null = null; private set: Opening | null = null; private lines = new Map<WebSocket, Line>(); private timer: ReturnType<typeof setInterval> | null = null; private seen = new Map<number, number>(); private ended = 0; private n = 0; private heard = 0; private opening: Promise<void> | null = null;
@@ -53,7 +51,7 @@ export class Arena extends DurableObject<Env> {
       const me = m.at(l.slot)!; if (!me.dead) l.eye = l.slot; const e = m.at(l.eye) ?? me, tells: Tell[] = []; for (const b of box) { const to = b.to; if (to === undefined || to === l.slot || (typeof to === 'object' && Math.hypot(to.x - e.x, to.z - e.z) < to.r)) tells.push(b.m); }
       const p = poses.length ? pick(poses, { x: e.x, y: e.y, z: e.z, slot: l.slot }, l.mates, this.n, e.y > 60) : []; if (!p.length && !tells.length && this.n % 8) continue; try { w.send(pack(now, p, tells)); } catch { this.lines.delete(w); }
     }
-    if (m.over && !this.ended) { this.ended = now; const rows: Row[] = m.over; try { await this.env.HUB.get(this.env.HUB.idFromName('main')).fightDone(this.set!.id, rows); } catch (e) { console.error('arena result', e); } }
+    if (m.over && !this.ended) { this.ended = now; const rows: Row[] = m.over; try { await this.env.HUB.get(this.env.HUB.idFromName('main')).fightDone(this.set!.id, rows, this.set!.rules); } catch (e) { console.error('arena result', e); } }
     if (this.ended && now - this.ended > 5000) { if (this.timer) clearInterval(this.timer); this.timer = null; for (const w of this.lines.keys()) try { w.close(1000); } catch { /* gone */ } this.lines.clear(); this.m = null; }
   }
 }

@@ -5,6 +5,7 @@ import { ACCOUNT, ALL_ON, REACTIONS, dmId, isGroup, type Account, type Call, typ
 import app from '../../app.json';
 import { Social, TABLES } from './social';
 import { DZ_TABLES, Fights } from './dz';
+import type { Rules as FightRules } from '../../shared/dz/config';
 import type { Row as FightRow } from '../../shared/dz/match';
 import { Arena } from './arena';
 export { Arena };
@@ -93,7 +94,7 @@ export class Hub extends DurableObject<Env> {
   fights = new Fights(this);
   arena(name: string) { return this.env.ARENA.get(this.env.ARENA.idFromName(name)); }
   /** An arena reports how its match ended. */
-  async fightDone(fid: string, rows: FightRow[]) { this.fights.done(fid, rows); }
+  async fightDone(fid: string, rows: FightRow[], rules: FightRules) { this.fights.done(fid, rows, rules); }
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -230,7 +231,7 @@ export class Hub extends DurableObject<Env> {
     this.leaveRoom(uid); await this.fights.leave(uid);
     await this.endCalls(uid); this.social.forget(uid);
     this.sql.exec('DELETE FROM msgs WHERE sender=?', uid);
-    for (const q of ['users WHERE id', 'avatars WHERE uid', 'sessions WHERE uid', 'reads WHERE uid', 'stats WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
+    for (const q of ['users WHERE id', 'avatars WHERE uid', 'sessions WHERE uid', 'reads WHERE uid', 'stats WHERE uid', 'dz WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
     this.kickOut(uid);
     this.all({ t: 'gone', uid });
   }

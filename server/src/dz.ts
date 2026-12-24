@@ -33,7 +33,7 @@ export class Fights {
     switch (m.do) {
       case 'make': {
         if (h.off.games || h.off.zone) return err('off_games'); if (m.kind !== 'squad' && m.kind !== 'custom') return; h.leaveRoom(uid); await this.leave(uid);
-        let code: string; do code = String(10000 + rnd(90000)); while (this.rooms.has(code)); const rules = checkRules({ ...RULES, ...m.rules });
+        let code: string; do code = String(10000 + rnd(90000)); while (this.rooms.has(code)); const rules = checkRules({ ...RULES, ...m.rules, ...(m.kind === 'custom' && { size: 'custom' as const }) });
         const f: Fight = { id: id(8), code, host: uid, kind: m.kind, rules, open: !!m.open, status: 'lobby', players: [this.seated(uid, 0)], out: [], arena: '', tickets: {}, in: [], side: {}, since: 0, empty: 0 }; this.rooms.set(code, f); return this.show(f);
       }
       case 'join': {
@@ -113,8 +113,8 @@ export class Fights {
     }
   }
   /** An arena reports how its match ended. */
-  done(arena: string, rows: Row[]) {
-    const h = this.h, rooms = [...this.rooms.values()].filter(x => x.arena === arena), R = rooms[0]?.rules ?? RULES, winners = rows.filter(x => x.win).length, people = rows.filter(x => x.uid && h.getUser(x.uid)), now = Date.now(), range = R.mission === 'range';
+  done(arena: string, rows: Row[], R: Rules) {
+    const h = this.h, rooms = [...this.rooms.values()].filter(x => x.arena === arena), winners = rows.filter(x => x.win).length, people = rows.filter(x => x.uid && h.getUser(x.uid)), now = Date.now(), range = R.mission === 'range';
     if (!range) for (const x of people) {
       const c = this.card(x.uid!), n = c.n, hero = c.style.hero, add = (k: string, v: number) => { if (v) c.got[k] = (c.got[k] ?? 0) + v; }; n.matches++; n.wins += +x.win; n.top10 += +(x.place <= 10); n.kills += x.kills; n.deaths += +!x.win; n.heads += x.heads; n.dmg += x.dmg; n.revs += x.revs; n.pieces += x.pieces; n.zeds += x.zeds; n.foes += x.foes; n.ms += x.ms; n.topKills = Math.max(n.topKills, x.kills); c.heroes[hero] = (c.heroes[hero] ?? 0) + 1; if (x.gun) c.guns[x.gun] = (c.guns[x.gun] ?? 0) + 1;
       add('kills', x.kills); add('zeds', x.zeds); add('play', 1); add('metal', x.pieces); add('eat', x.eat); add('heads', x.heads); add('top', +(x.place <= 10)); add('save', x.revs); add('dmg', x.dmg); let more = 0; for (const g of goalsOf(c.day)) if (!c.paid.includes(g.id) && (c.got[g.id] ?? 0) >= g.need) { c.paid.push(g.id); more += g.xp; }
