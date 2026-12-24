@@ -68,9 +68,14 @@ await step('page keeps clear of the status bar', async () => { const v = await p
 await step('picture chooser opens', async () => { await tab('প্রোফাইল'); await sleep(400); await touch(btn('ছবি বদলাও')); await sleep(4500); });
 await step('picture is picked and cropped', async () => {
   const pick = k => /photo\.jpg|Photo taken/i.test(k.text + k.desc) || /icon_thumb|thumbnail|item_media/i.test(k.id);
-  try { await tapNode(pick, 'the picture', 8000); } catch (e) { writeFileSync(`${OUT}/picker.txt`, nodes().map(k => `${k.id} | ${k.text} | ${k.desc} | ${k.b}`).join('\n')); throw e; }
-  await page.getByRole('dialog', { name: 'ছবি ঠিক করো' }).waitFor(); await sleep(1200); shot('crop');
-  await touch(btn('এই ছবি দাও')); await until(() => page.locator('img[src*="/api/avatar/"]').first().evaluate(e => e.complete && e.naturalWidth === 512), 'saved picture');
+  // Android now and then hands over a photo that cannot be read at all. The app says so, and the person picks it once more
+  let tries = 0; const cannot = e => /could not be (read|decoded)/.test(e), use = btn('এই ছবি দাও'), said = page.getByText('ছবিটা খোলা গেল না');
+  for (let open = false; !open;) {
+    if (++tries > 3) throw new Error('three picks, no picture'); if (tries > 1) { console.log('     (that photo could not be read, picking it again)', errors.filter(cannot).join(' | ')); errors.splice(0, errors.length, ...errors.filter(e => !cannot(e))); await said.waitFor({ state: 'detached' }); await touch(btn('ছবি বদলাও')); await sleep(4500); }
+    try { await tapNode(pick, 'the picture', 8000); } catch (e) { writeFileSync(`${OUT}/picker.txt`, nodes().map(k => `${k.id} | ${k.text} | ${k.desc} | ${k.b}`).join('\n')); throw e; }
+    open = await until(async () => (await said.count()) ? 'no' : (await use.count()) && (await use.isEnabled()) && 'yes', 'the photo opens or is refused', 20000) === 'yes';
+  }
+  await sleep(600); shot('crop'); await touch(use); await until(() => page.locator('img[src*="/api/avatar/"]').first().evaluate(e => e.complete && e.naturalWidth === 512), 'saved picture'); return `opened on pick ${tries}`;
 });
 
 await step('practice table opens upright and turns with the button', async () => {

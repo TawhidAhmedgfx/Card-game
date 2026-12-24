@@ -21,7 +21,7 @@ export function Crop({ file, onClose, to = '/api/avatar' }: { file: File; onClos
         const b = await openPhoto(file), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k)); c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height); b.close();
         if (on) setImg(c);
-      } catch (e) { console.error(e); if (on) { toast(t('picBad'), { bad: true }); onClose(); } }
+      } catch (e) { console.error(e, file.size, file.type); if (on) { toast(t('picBad'), { bad: true }); onClose(); } }
     })();
     return () => { on = false; };
   }, [file]);
