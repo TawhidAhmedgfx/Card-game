@@ -8,7 +8,7 @@ const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 
 const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }));
 let fails = 0, n = 0;
 async function step(name, f) {
-  try { const v = await f(); console.log('ok  ', name, v ?? ''); } catch (e) { fails++; console.log('FAIL', name, String(e.message ?? e).split('\n')[0]); }
+  try { const v = await f(); console.log('ok  ', name, v ?? ''); } catch (e) { fails++; console.log('FAIL', name, String(e.message ?? e).split('\n')[0], String(e.stderr ?? '').slice(0, 300)); }
   try { shot(`${String(++n).padStart(2, '0')}-${name.replace(/[^a-z]+/gi, '-').slice(0, 40)}`); } catch { /* the picture is optional */ }
 }
 const until = async (f, what, ms = 15000) => { const end = Date.now() + ms; for (;;) { try { const v = await f(); if (v) return v; } catch { /* again */ } if (Date.now() > end) throw new Error(`timed out: ${what}`); await sleep(300); } };
@@ -119,8 +119,8 @@ await step('the app can be shared to other apps', async () => {
   await tab('হোম').catch(() => {}); while (await page.locator('.page').count()) { await btn('ফিরে যাও').last().click(); await sleep(400); } await tab('হোম'); await btn('সেটিংস').click(); await sleep(500); await touch(top().getByRole('button', { name: 'অ্যাপ শেয়ার করো' })); await until(() => nodes().some(k => /\/get/.test(k.text)) || sh('dumpsys activity activities').includes('ChooserActivity'), 'share window', 12000); await sleep(800); shot('share'); sh('input keyevent 4'); await sleep(900);
 });
 await step('news still arrives when Android has closed the connection', async () => {
-  sh('input keyevent 3'); await sleep(800); sh(`su 0 am stopservice ${PKG}/.NotifyService`); await sleep(800); pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'ghum theke otho', cid: 'x9' }); await sleep(500); sh(`cmd jobscheduler run -f ${PKG} 11`);
-  await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); return /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0] ?? 'the connection came back first';
+  sh('input keyevent 3'); await sleep(800); sh(`su 0 pm disable ${PKG}/.NotifyService`); await sleep(1500); // as if Android did not let it run pal.say({ t: 'msg', conv: [pal.me, me].sort().join(':'), text: 'ghum theke otho', cid: 'x9' }); await sleep(500); sh(`cmd jobscheduler run -f ${PKG} 11`);
+  await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); const how = /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0]; sh(`su 0 pm enable ${PKG}/.NotifyService`); must(how, 'it came another way'); return how;
 });
 await step('new version is announced on Home and in a notification', async () => {
   sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(5000); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
@@ -133,7 +133,7 @@ await step('update installs over the app and nobody is signed out', async () => 
 });
 /** Puts other web files and another newest version online, like a push to GitHub does. */
 const serve = async (dist, version) => {
-  execSync('pkill -f "wrangler dev" || true; pkill workerd || true'); await sleep(1500); cpSync(dist, 'dist', { recursive: true, force: true });
+  execSync('pkill -f "[w]rangler dev" || true; pkill workerd || true'); await sleep(1500); cpSync(dist, 'dist', { recursive: true, force: true });
   spawn('npm', ['run', 'server', '--', '--var', `LATEST:${version}`, '--var', 'APP_URL:http://localhost:8788/next.apk'], { detached: true, stdio: 'ignore' }).unref();
   await until(async () => (await (await fetch(`${SERVER}/api/health`)).json()).version === version, 'server with the new version', 60000);
 };
