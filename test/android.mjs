@@ -62,7 +62,7 @@ await step('sign up with touch', async () => {
 const pal = await friend('Ayon');
 let me; pal.say({ t: 'find', q: 'Tawhid', from: 0 }); await until(() => (me = pal.got.find(m => m.t === 'found')?.users[0]?.id), 'my id');
 const tab = name => page.locator('nav').getByRole('button', { name }).click(), top = () => page.locator('.page').last();
-await step('friend request is accepted by touch', async () => { pal.say({ t: 'friend', uid: me, do: 'add' }); await tab('বন্ধুরা'); await btn('গ্রহণ করো').waitFor(); await touch(btn('গ্রহণ করো')); await until(() => pal.got.some(m => m.t === 'rel' && m.rel === 'friend'), 'friends'); });
+await step('friend request is accepted by touch', async () => { pal.say({ t: 'friend', uid: me, do: 'add' }); await page.locator('nav').getByRole('button', { name: 'বন্ধুরা' }).click({ timeout: 60000 }); await btn('গ্রহণ করো').waitFor(); /* the emulator may stand still for a while after its start */ await touch(btn('গ্রহণ করো')); await until(() => pal.got.some(m => m.t === 'rel' && m.rel === 'friend'), 'friends'); });
 await step('page keeps clear of the status bar', async () => { const v = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))); must(v > 10, `--sat ${v}`); return `${v}px`; });
 
 await step('picture chooser opens', async () => { await tab('প্রোফাইল'); await sleep(400); await touch(btn('ছবি বদলাও')); await sleep(4500); });
