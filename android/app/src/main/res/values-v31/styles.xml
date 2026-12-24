@@ -6,6 +6,6 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:colorAccent">@color/acc</item>
         <item name="android:windowSplashScreenBackground">@color/bg</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_p</item>
     </style>
 </resources>

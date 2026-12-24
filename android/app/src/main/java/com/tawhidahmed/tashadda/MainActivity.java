@@ -36,6 +36,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.Insets;
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "localhost";
     private FrameLayout root;
     private WebView web;
+    private ImageView still;
     private boolean table;
     private String insets = "", target = "";
     private PermissionRequest waiting;
@@ -87,6 +89,11 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Files());
         web.setWebChromeClient(new Chrome());
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        // The P stands still, exactly where the page will start to move it, until the page has something to show
+        still = new ImageView(this);
+        still.setImageResource(R.drawable.splash_p); still.setScaleType(ImageView.ScaleType.CENTER_INSIDE); still.setBackgroundColor(0xFF100C16);
+        root.addView(still, new FrameLayout.LayoutParams(-1, -1));
+        root.postDelayed(this::uncover, 5000);
         setContentView(root);
         // The page draws behind the bars and keeps clear of them by itself. Only the keyboard moves it.
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, w) -> {
@@ -100,6 +107,7 @@ public class MainActivity extends Activity {
         take(getIntent());
         page();
     }
+    private void uncover() { if (still != null) { root.removeView(still); still = null; } }
     private final Runnable watch = () -> { if (Web.giveUp(this)) page(); };
     private void page() { Web.start(this); web.loadUrl("https://" + HOST + "/index.html"); root.removeCallbacks(watch); root.postDelayed(watch, 15_000); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); web.evaluateJavascript("window.onShellOpen && onShellOpen()", null); }
@@ -126,6 +134,7 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception e) { Log.w("Tash", e); }
             return true;
         }
+        @Override public void onPageCommitVisible(WebView v, String url) { uncover(); }
         @Override public void onPageFinished(WebView v, String url) { if (!insets.isEmpty()) v.evaluateJavascript(insets, null); }
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
     }

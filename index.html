@@ -21,7 +21,8 @@ html { background: #100c16; }
 @keyframes eo { 0%, 26% { transform: none; opacity: 1; } 31% { transform: scaleY(.1); opacity: 1; } 32%, 48% { transform: scaleY(.1); opacity: 0; } 49% { transform: scaleY(.1); opacity: 1; } 54%, to { transform: none; } }
 @keyframes ec { 0%, 31% { opacity: 0; } 32%, 48% { opacity: 1; } 49%, to { opacity: 0; } }
 @keyframes st { 0%, 32% { transform: scale(0) rotate(-50deg); opacity: 1; } 40% { transform: scale(1.15) rotate(8deg); opacity: 1; } 47% { transform: scale(.95); opacity: 1; } 54%, to { transform: scale(0) rotate(50deg); opacity: 1; } }
-#splash { position: fixed; inset: 0; z-index: 999; overflow: hidden; background: radial-gradient(60% 42% at 50% 50%, #3d1030, #100c16 78%) #100c16; transition: opacity .2s ease-in; }
+#splash { position: fixed; inset: 0; z-index: 999; overflow: hidden; background: #100c16; transition: opacity .2s ease-in; }
+#splash::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 42% at 50% 50%, #3d1030, transparent 78%); animation: glow0 .5s ease-out both; } @keyframes glow0 { from { opacity: 0; } }
 #splash.out { opacity: 0; pointer-events: none; }
 #splash .lock { position: absolute; left: 50%; top: 50%; width: 256px; height: 88px; margin: -44px 0 0 -128px; }
 #splash .wp { position: absolute; left: 71px; top: -31px; animation: hop 2s both; transform-origin: 50% 100%; }
