@@ -1,16 +1,17 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react';
-import { Bot, X } from 'lucide-react';
+import { ArrowLeft, Bot, Camera, ChevronRight, Users, X } from 'lucide-react';
 import { cardName, type Card } from '../shared/cards';
-import type { User } from '../shared/protocol';
+import type { Group, User } from '../shared/protocol';
 import { pick, t } from './i18n';
 import { sfx } from './sound';
-import { get, useStore, type Back, type TableArt } from './store';
+import { back, get, useStore, type Back, type TableArt } from './store';
+import { LAXO } from './laxo';
 
 export const cx = (...a: (string | false | null | undefined | 0)[]) => a.filter(Boolean).join(' ');
 export const COLORS = ['#6c55ff', '#e0425b', '#1b9e6b', '#e08a1e', '#2b7fe0', '#b0439f', '#0f8f98', '#6a7180'];
 const BOT = ['#4f6f8f', '#8a5a7c', '#5f7f5a', '#9a6b43', '#5b5f96', '#4d8080'];
 const CARDS = import.meta.glob<string>('./cards/*.webp', { eager: true, query: '?url', import: 'default' }), ART = import.meta.glob<string>('./art/*.webp', { eager: true, query: '?url', import: 'default' });
-export const cardSrc = (c: Card) => CARDS[`./cards/${String(c).padStart(2, '0')}.webp`];
+export const cardSrc = (c: Card) => CARDS[`./cards/${String(c % 52).padStart(2, "0")}.webp`];
 export const backSrc = (b: Back = get().prefs.back) => ART[`./art/back-${b}.webp`];
 export const tableSrc = (a: TableArt) => ART[`./art/table-${a}.webp`];
 /** Loads every card once at the start, so none pops in late during a game. */
@@ -37,6 +38,25 @@ export function Avatar({ u, name, bot, size = 44, dot, className }: { u?: User |
     </span>
   );
 }
+export const GroupPic = ({ g, size = 44 }: { g?: Group | null; size?: number }) => {
+  const server = useStore(s => s.server);
+  return g?.photo ? <img src={`${server}/api/avatar/${g.id}?v=${g.photo}`} alt="" draggable={false} className="block shrink-0 rounded-full bg-s2 object-cover" style={{ width: size, height: size }} />
+    : <span className="grid shrink-0 place-items-center rounded-full text-white" style={{ width: size, height: size, background: `linear-gradient(150deg, var(--acc), var(--hot))` }}><Users size={size * 0.46} /></span>;
+};
+/** The name: our mascot is the P. */
+export const Logo = ({ h = 34, className }: { h?: number; className?: string }) => (
+  <span role="img" aria-label="Plaxo" className={cx('inline-flex items-start', className)} style={{ height: h }}><img src="/p.png" alt="" draggable={false} style={{ height: h }} /><svg viewBox="0 -730 1946 750" style={{ height: h * 0.79, marginLeft: h * 0.09 }} aria-hidden><path d={LAXO} fill="currentColor" /></svg></span>
+);
+/** A screen that opens on top of the tabs. */
+export function PageView({ title, onBack, right, children, className }: { title: ReactNode; onBack?: () => void; right?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <div className="page sides noscroll fixed inset-0 z-30 overflow-y-auto bg-bg">
+      <header className="top sticky top-0 z-20 bg-bg/94 pb-2 backdrop-blur-lg [--pt:8px]"><div className="mx-auto flex max-w-2xl items-center gap-1.5 px-2"><Icon label={t('back')} onClick={onBack ?? back}><ArrowLeft size={23} /></Icon><h1 className="title min-w-0 flex-1 truncate text-[1.35rem]">{title}</h1>{right}</div></header>
+      <div className={cx('bottom mx-auto max-w-lg px-5 pt-4 [--pb:32px]', className)}>{children}</div>
+    </div>
+  );
+}
+export const PicButton = ({ onClick, label, children }: { onClick: () => void; label: string; children: ReactNode }) => <button type="button" aria-label={label} onClick={onClick} className="tapp relative block rounded-full">{children}<span className="absolute right-0 bottom-0 grid size-9 place-items-center rounded-full bg-acc text-on ring-4 ring-bg"><Camera size={18} /></span></button>;
 export function Stack({ users, size = 26, max = 4 }: { users: (User | null | undefined)[]; size?: number; max?: number }) {
   return <span className="flex">{users.slice(0, max).map((u, i) => <span key={i} className="rounded-full bg-bg p-[2px]" style={{ marginLeft: i ? -size * 0.36 : 0 }}><Avatar u={u} bot={!u} size={size} /></span>)}{users.length > max && <span className="ml-1 self-center text-xs font-semibold text-mute">+{users.length - max}</span>}</span>;
 }
@@ -56,7 +76,7 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   );
 }
 export function Pick<T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
-  return <div role="group" aria-label={label} className="flex gap-1 rounded-[calc(var(--rk)*1)] bg-s2 p-1">{options.map(([v, l]) => <button key={v} aria-pressed={v === value} onClick={() => { sfx('tap', 0.8); onChange(v); }} className={cx('rk min-h-10 flex-1 px-2 text-[15px] leading-tight font-semibold transition-colors', v === value ? 'bg-acc text-on' : 'text-mute')}>{l}</button>)}</div>;
+  return <div role="group" aria-label={label} className="flex gap-1 rounded-[calc(var(--rk)*1)] bg-s2 p-1">{options.map(([v, l]) => <button key={v} aria-pressed={v === value} onClick={() => { sfx('tap', 0.8); onChange(v); }} className={cx('rk min-h-10 min-w-0 flex-1 px-1.5 text-[15px] leading-tight font-semibold wrap-anywhere transition-colors', v === value ? 'bg-acc text-on' : 'text-mute')}>{l}</button>)}</div>;
 }
 export const Switch = ({ on, onChange, label, note, icon }: { on: boolean; onChange: (v: boolean) => void; label: string; note?: string; icon?: ReactNode }) => (
   <button role="switch" aria-checked={on} onClick={() => { sfx(on ? 'off' : 'on', 0.6); onChange(!on); }} className="flex min-h-14 w-full items-center gap-3.5 py-2.5 text-left">
@@ -64,5 +84,7 @@ export const Switch = ({ on, onChange, label, note, icon }: { on: boolean; onCha
     <span className={cx('flex h-7 w-12 shrink-0 rounded-full p-[3px] transition-colors', on ? 'bg-acc' : 'bg-line')}><span className={cx('size-[22px] rounded-full bg-white shadow transition-transform', on && 'translate-x-5')} /></span>
   </button>
 );
-export const Head = ({ children, more, onMore }: { children: ReactNode; more?: string; onMore?: () => void }) => <div className="mb-2.5 flex items-center justify-between"><h2 className="title text-lg">{children}</h2>{more && <button onClick={onMore} className="min-h-9 text-[15px] font-semibold text-mute">{more}</button>}</div>;
+export const Head = ({ children, more, onMore }: { children: ReactNode; more?: string; onMore?: () => void }) => <div className="mb-2.5 flex min-h-10 items-center justify-between gap-3"><h2 className="title min-w-0 text-lg">{children}</h2>{more && <Pill onClick={onMore}>{more}</Pill>}</div>;
+/** A small button that looks like one: filled, with an icon. */
+export const Pill = ({ icon, children, onClick, on, className }: { icon?: ReactNode; children: ReactNode; onClick?: () => void; on?: boolean; className?: string }) => <button type="button" onClick={() => { sfx('tap', 0.8); onClick?.(); }} className={cx('tapp rk flex min-h-10 shrink-0 items-center gap-1.5 px-3.5 text-[15px] leading-tight font-semibold', on ? 'bg-acc text-on' : 'bg-s2 text-ink', className)}>{icon}{children}{!icon && <ChevronRight size={17} className="-mr-1 text-mute" />}</button>;
 export const Empty = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => <div className="box flex items-center gap-3.5 p-4 text-mute"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-s2">{icon}</span><p className="leading-snug">{children}</p></div>;

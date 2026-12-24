@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Camera, Crown as CrownIcon, Flame, Gamepad2, Medal, PencilLine, Settings as Gear, Spade, Star, Target, Trash2, Trophy, Users } from 'lucide-react';
 import type { Match, Stat } from '../shared/protocol';
-import { ApiError, api, say, set, toast, useStore } from './store';
+import { ApiError, api, go, say, toast, useStore } from './store';
 import { DAYS, getLang, monthYear, num, t } from './i18n';
 import { Avatar, Btn, COLORS, Head, Icon, Sheet, cx } from './ui';
 import { Crop, choosePicture } from './Crop';
 import { MatchList } from './Home';
-import { ranking } from './Friends';
+import { FeedList } from './Feed';
 
 export const statOf = (all: Stat[], uid: string) => { const x = all.filter(s => s.uid === uid), played = x.reduce((a, s) => a + s.played, 0), won = x.reduce((a, s) => a + s.won, 0); return { played, won, rate: played ? Math.round((won / played) * 100) : 0, best: Math.max(0, ...x.map(s => s.best)), games: x.filter(s => s.won).length }; };
 export function StatGrid({ s, dim }: { s: ReturnType<typeof statOf>; dim?: boolean }) {
@@ -23,16 +23,16 @@ function Week({ list, me }: { list: Match[]; me: string }) {
 export function Me() {
   const s = useStore(x => x), me = s.users[s.me], [edit, setEdit] = useState(false), [file, setFile] = useState<File | null>(null);
   if (!me) return null;
-  const st = statOf(s.stats, s.me), mine = s.matches.filter(m => m.rows.some(r => r.uid === s.me)), rank = ranking(s.users, s.stats, s.matches, false).findIndex(r => r.uid === s.me) + 1;
-  const badges = [[Star, '#ffc145', t('b1'), st.won >= 1], [Medal, '#4c8dff', t('b2'), st.won >= 10], [CrownIcon, '#b45cff', t('b3'), st.won >= 50], [Flame, '#ff6b4a', t('b4'), st.best >= 3], [Users, '#27c587', t('b5'), st.played >= 25], [Spade, '#35dccb', t('b6'), st.games >= 2]] as const;
+  const st = statOf(s.stats, s.me), mine = s.matches.filter(m => m.rows.some(r => r.uid === s.me)), friends = Object.values(s.rels).filter(x => x === 'friend').length;
+  const badges = [[Star, '#ffc145', t('b1'), st.won >= 1], [Medal, '#4c8dff', t('b2'), st.won >= 10], [CrownIcon, '#b45cff', t('b3'), st.won >= 50], [Flame, '#ff6b4a', t('b4'), st.best >= 3], [Users, '#27c587', t('b5'), st.played >= 25], [Spade, '#35dccb', t('b6'), st.games >= 3]] as const;
   return (
     <>
       <section className="relative">
         <div aria-hidden className="absolute inset-x-0 top-0 h-72 overflow-hidden">{me.avatar ? <img src={`${s.server}/api/avatar/${me.id}?v=${me.avatar}`} alt="" className="size-full scale-125 object-cover blur-2xl saturate-150" /> : <div className="size-full" style={{ background: `radial-gradient(80% 90% at 50% 0, ${COLORS[me.color % 8]}, transparent)` }} />}<div className="absolute inset-0" style={{ background: 'linear-gradient(color-mix(in srgb, var(--bg) 25%, transparent), var(--bg))' }} /></div>
         <div className="top relative mx-auto max-w-lg px-5 text-center [--pt:18px]">
-          <div className="flex justify-end"><Icon label={t('settings')} onClick={() => set({ settings: true })} className="glass"><Gear size={22} /></Icon></div>
+          <div className="flex justify-end"><Icon label={t('settings')} onClick={() => go({ k: 'settings' })} className="glass"><Gear size={22} /></Icon></div>
           <button aria-label={t('changePic')} onClick={() => choosePicture(setFile)} className="tapp relative mx-auto -mt-2 block rounded-full"><Avatar u={me} size={116} className="rounded-full ring-4 ring-bg" /><span className="absolute right-0 bottom-0 grid size-9 place-items-center rounded-full bg-acc text-on ring-4 ring-bg"><Camera size={18} /></span></button>
-          <h1 className="title mt-3 text-3xl">{me.name}</h1>{me.bio && <p className="mt-1 leading-snug">{me.bio}</p>}<p className="mt-1 text-[15px] text-mute">{t('since', monthYear(me.joined))}{rank > 0 && `, ${t('rank', num(rank))}`}</p>
+          <h1 className="title mt-3 text-3xl wrap-anywhere">{me.name}</h1>{me.bio && <p className="mt-1 leading-snug">{me.bio}</p>}<p className="mt-1 text-[15px] text-mute">{t('friendsN', num(friends))}, {t('since', monthYear(me.joined))}</p>
           <Btn kind="soft" className="mt-4 min-h-11" onClick={() => setEdit(true)}><PencilLine size={18} />{t('editProfile')}</Btn>
         </div>
       </section>
@@ -40,7 +40,8 @@ export function Me() {
         <section><Head>{t('stats')}</Head><StatGrid s={st} /></section>
         <section><Head>{t('days')}</Head><Week list={mine} me={s.me} /></section>
         <section><Head>{t('badges')}</Head><div className="grid grid-cols-3 gap-2.5">{badges.map(([I, c, label, got]) => <div key={label} className={cx('box flex flex-col items-center gap-2 px-2 py-4 text-center', !got && 'opacity-45')}><span className="grid size-14 place-items-center" style={{ background: got ? `linear-gradient(160deg, color-mix(in srgb, ${c} 70%, #fff), ${c} 70%)` : 'var(--s2)', clipPath: 'polygon(50% 0, 94% 25%, 94% 75%, 50% 100%, 6% 75%, 6% 25%)' }}><I size={25} color={got ? '#fff' : 'var(--mute)'} strokeWidth={2.3} /></span><span className="text-[13px] leading-tight font-medium">{label}</span></div>)}</div></section>
-        {mine.length > 0 && <section><Head>{t('recent')}</Head><MatchList list={mine.slice(0, 8)} focus={s.me} /></section>}
+        {mine.length > 0 && <section><Head>{t('recent')}</Head><MatchList list={mine.slice(0, 5)} focus={s.me} /></section>}
+        <section><Head>{t('aPosts')}</Head><FeedList scope={s.me} /></section>
       </div>
       {edit && <EditProfile onClose={() => setEdit(false)} onPicture={setFile} />}{file && <Crop file={file} onClose={() => setFile(null)} />}
     </>

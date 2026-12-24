@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SHUFFLE_MS, dealMs, dealStep, dealtCards, type GameView } from '../shared/table';
+import { dealMs, dealStep, dealtCards, shuffleMs, type GameView } from '../shared/table';
 import { get, useStore } from './store';
 import { t } from './i18n';
 import { sfx } from './sound';
@@ -37,21 +37,21 @@ function shuffled(i: number, t: number, w: number): Pose {
 
 /** Draws the shuffle and then every single card on its way to a player. All phones follow the same clock. */
 export function Deal({ v, box, due, seats, side }: { v: GameView; box: Box; due: number; seats: number; side: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null), prefs = useStore(s => s.prefs), practice = useStore(s => !!s.practice), [giving, setGiving] = useState(false);
+  const ref = useRef<HTMLCanvasElement>(null), prefs = useStore(s => s.prefs), practice = useStore(s => !!s.practice), [giving, setGiving] = useState(v.phase === 'deal2');
   useEffect(() => {
     const c = ref.current!, g = c.getContext('2d')!, dpr = Math.min(devicePixelRatio || 1, 2), { w: W, h: H, wide } = box;
     c.width = W * dpr; c.height = H * dpr;
-    const count = dealtCards(v), step = dealStep(count), total = dealMs(count), hb = handBox(box, prefs.bigCards, side);
+    const count = dealtCards(v), step = dealStep(count), total = dealMs(v), SHUFFLE_MS = shuffleMs(v), again = SHUFFLE_MS === 0, many = v.kind === 'rummy' || v.kind === 'marriage', hb = handBox(box, prefs.bigCards, side, v.kind, !wide && v.kind === 'marriage' ? 2 : 1);
     const deckW = Math.min(wide ? H * 0.23 : W * 0.24, 104), cx0 = W / 2, cy0 = (H * MID(wide)) / 100;
     // The card back once, at exactly the size it is drawn
     let face: HTMLCanvasElement | null = null; const im = new Image();
     im.onload = () => { const f = document.createElement('canvas'); f.width = Math.round(deckW * dpr * 1.3); f.height = Math.round(f.width * 1.5); const q = f.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, f.width, f.height); face = f; };
     im.src = backSrc(prefs.back);
-    const inPlay = Array.from({ length: seats }, (_, i) => i).filter(i => v.kind === 'callbridge' || v.sitting[i]), first = inPlay.findIndex(i => i > v.dealer), order = first < 0 ? inPlay : [...inPlay.slice(first), ...inPlay.slice(0, first)];
+    const inPlay = Array.from({ length: seats }, (_, i) => i).filter(i => v.kind !== 'teenpatti' || v.sitting[i]), first = inPlay.findIndex(i => i > v.dealer), order = first < 0 ? inPlay : [...inPlay.slice(first), ...inPlay.slice(0, first)];
     const per = count / order.length, spots = Array.from({ length: seats }, (_, i) => { const p = place(i, v.me, seats, box); return { x: (p.x / 100) * W, y: (Math.max(p.y, 0) / 100) * H }; });
     const target = (seat: number, nth: number): Pose & { s: number } => {
       const p = spots[seat];
-      if (seat === v.me) { const s = hb.card / deckW, wide1 = per > 5 ? Math.min(hb.card * 0.62, (hb.span - hb.card) / (per - 1)) : hb.card * 0.58, m = nth - (per - 1) / 2; return { x: (W * hb.mid) / 100 + m * wide1, y: H - hb.card * (per > 5 ? 0.72 : 0.8) - (wide ? 4 : per > 5 ? 26 : 84), r: m * (per > 5 ? 0.018 : 0.12), sx: 1, sy: 1, s }; }
+      if (seat === v.me) { const s = hb.card / deckW, wide1 = per > 5 ? Math.min(hb.card * 0.62, (hb.span - hb.card) / (per - 1)) : hb.card * 0.58, m = nth - (per - 1) / 2; return { x: (W * hb.mid) / 100 + m * wide1, y: H - hb.card * (per > 3 ? 0.72 : 0.8) - (wide ? 4 : per > 3 ? 26 : 84), r: m * (per > 5 ? 0.018 : 0.12), sx: 1, sy: 1, s }; }
       const dir = p.x > W * 0.55 ? -1 : 1, mid = Math.abs(p.x - W / 2) < W * 0.06;
       return { x: p.x + dir * (mid ? 46 : 42) + nth * (per > 5 ? 2.2 : 7) * dir, y: p.y - 2, r: dir * 0.05, sx: 1, sy: 1, s: 24 / deckW };
     };
@@ -69,12 +69,12 @@ export function Deal({ v, box, due, seats, side }: { v: GameView; box: Box; due:
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       const near = (at: number) => show >= at && show < at + 260;
       if (T < SHUFFLE_MS && !calm) { if (near(0)) once('lift', () => sfx('lift', 0.6)); if (near(680)) once('riffle', () => sfx('riffle', 1, 1.35)); if (near(1930)) once('fan', () => sfx('fan', 0.9)); if (near(2640)) once('fan2', () => sfx('fan', 0.55, 1.25)); }
-      const gone = Math.max(0, Math.min(count, Math.floor((T - SHUFFLE_MS) / step) + 1)), sent = T < SHUFFLE_MS ? 0 : gone, low = deckW * 0.2 * (1 - inOut(part(T, SHUFFLE_MS - 220, SHUFFLE_MS)));
+      const gone = Math.max(0, Math.min(count, Math.floor((T - SHUFFLE_MS) / step) + 1)), sent = T < SHUFFLE_MS ? 0 : gone, low = again ? 0 : deckW * 0.2 * (1 - inOut(part(T, SHUFFLE_MS - 220, SHUFFLE_MS)));
       if (sent) once('giving', () => setGiving(true));
       // Soft shadow under the deck
-      const rest = v.kind === 'callbridge' ? 52 - sent : 52 - Math.min(sent, 40);
+      const rest = v.kind === 'twentynine' ? (sent || again ? (again ? 16 : 32) - sent : 52) : v.kind === 'teenpatti' ? 52 - Math.min(sent, 40) : many ? Math.max(16, 52 - sent) : 52 - sent;
       if (rest > 0) { g.save(); g.translate(cx0, cy0 + low + deckW * 0.1); g.scale(1, 0.72); const sh = g.createRadialGradient(0, 0, deckW * 0.2, 0, 0, deckW * 1.25); sh.addColorStop(0, 'rgb(0 0 0 / .42)'); sh.addColorStop(1, 'rgb(0 0 0 / 0)'); g.fillStyle = sh; g.fillRect(-deckW * 1.3, -deckW * 1.3, deckW * 2.6, deckW * 2.6); g.restore(); }
-      const shrink = mix(1, 0.74, inOut(part(T, SHUFFLE_MS - 220, SHUFFLE_MS)));
+      const shrink = again ? 0.74 : mix(1, 0.74, inOut(part(T, SHUFFLE_MS - 220, SHUFFLE_MS)));
       for (let i = 0; i < rest; i++) { const p = T < SHUFFLE_MS ? shuffled(i, Math.min(show, SHUFFLE_MS), deckW) : REST(i); draw({ ...p, x: cx0 + p.x, y: cy0 + low + p.y }, shrink); }
       for (let k = 0; k < sent; k++) {
         const start = SHUFFLE_MS + k * step, f = ease(part(T, start, start + 300)), seat = order[k % order.length], to = target(seat, Math.floor(k / order.length)), own = seat === v.me;

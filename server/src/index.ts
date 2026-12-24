@@ -554,7 +554,7 @@ export class Hub extends DurableObject<Env> {
     const { rows, winners } = r.result!, humans = rows.filter(x => x.uid);
     if (humans.length < 2) return; // practice against bots does not count
     for (const x of humans) this.sql.exec('INSERT INTO stats VALUES(?,?,1,?,?,?) ON CONFLICT(uid, game) DO UPDATE SET played=played+1, won=won+excluded.won, points=points+excluded.points, best=MAX(best, excluded.best)', x.uid!, r.game, x.score === rows[0].score ? 1 : 0, x.score, x.score);
-    const at = Date.now(), mid = this.sql.exec<{ id: number }>('INSERT INTO matches(game, at, winners, rows) VALUES(?,?,?,?) RETURNING id', r.game, at, winners, JSON.stringify(rows)).one().id;
+    const at = r.result!.id, mid = this.sql.exec<{ id: number }>('INSERT INTO matches(game, at, winners, rows) VALUES(?,?,?,?) RETURNING id', r.game, at, winners, JSON.stringify(rows)).one().id;
     for (const u of new Set(humans.map(x => x.uid!))) this.to(u, { t: 'match', match: { id: mid, game: r.game, at, winners, rows }, stats: this.stats(u) });
   }
 

@@ -68,7 +68,7 @@ export type ToClient =
   | { t: 'user'; user: User } | { t: 'gone'; uid: string } | { t: 'rel'; user: User; rel: Rel | null }
   | { t: 'found'; q: string; from: number; users: User[]; end: boolean } | { t: 'who'; uid: string; stats: Stat[]; friends: number; matches: Match[] } | { t: 'board'; week: boolean; rows: Row[]; users: User[] }
   | { t: 'feed'; scope: string; before: number; posts: Post[]; users: User[]; end: boolean } | { t: 'post'; post: Post; user: User } | { t: 'postStat'; id: number; likes: Record<string, number>; comments: number; mine?: string | null } | { t: 'postGone'; id: number }
-  | { t: 'comments'; id: number; list: Comment[]; users: User[] } | { t: 'comment'; comment: Comment; user: User } | { t: 'commentGone'; post: number; id: number }
+  | { t: 'comments'; id: number; post: Post | null; list: Comment[]; users: User[] } | { t: 'comment'; comment: Comment; user: User } | { t: 'commentGone'; post: number; id: number }
   | { t: 'note'; note: Note; user: User | null }
   | { t: 'group'; group: Group; users: User[]; mine?: boolean } | { t: 'groupGone'; id: string } | { t: 'nick'; nick: Nick }
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }

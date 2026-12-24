@@ -1,31 +1,36 @@
 import { useSyncExternalStore } from 'react';
 import { secureRng } from '../shared/cards';
-import { applyAction, botSeat, dealMs, dealtCards, newTable, runDue, startGame, viewFor, type GameAction, type GameId, type Opts, type Result, type Said, type Table } from '../shared/table';
-import { ACCOUNT, type Account, type Call, type Match, type Msg, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
+import { actor, applyAction, botSeat, dealMs, isDeal, newTable, runDue, startGame, viewFor, type GameAction, type GameId, type Opts, type Result, type Said, type Table } from '../shared/table';
+import { ACCOUNT, isGroup, type Account, type AdminInfo, type Call, type Comment, type Group, type Match, type Msg, type Note, type PlayId, type Post, type Rel, type Row, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
 import { errText, getLang, num, setLang, t, type Lang } from './i18n';
-import { background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
+import { appVersion, background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
 import { voice } from './rtc';
 import { ring, sfx, soundHidden, tuneSound, type Track } from './sound';
 
 // ---------- Settings that live on this phone ----------
-export type Theme = 'midnight' | 'emerald' | 'ruby' | 'ocean' | 'gold' | 'light';
+export type Theme = 'plaxo' | 'midnight' | 'emerald' | 'ruby' | 'ocean' | 'gold' | 'light';
 export type TableArt = 'emerald' | 'royal' | 'ruby' | 'violet' | 'carbon';
 export type Back = 'red' | 'navy' | 'green' | 'black';
 export interface Prefs {
   lang: Lang; theme: Theme; table: TableArt; back: Back; sfx: boolean; sfxVol: number; music: boolean; musicVol: number; track: Track;
   vibrate: boolean; shuffle: 'full' | 'quick' | 'off'; tapPlay: boolean; bigCards: boolean; teach: boolean; ideas: boolean; speak: boolean; bg: boolean;
 }
-const PREFS: Prefs = { lang: 'bn', theme: 'midnight', table: 'emerald', back: 'red', sfx: true, sfxVol: 0.8, music: true, musicVol: 0.35, track: 'lounge', vibrate: true, shuffle: 'full', tapPlay: true, bigCards: false, teach: true, ideas: true, speak: false, bg: true };
+const PREFS: Prefs = { lang: 'bn', theme: 'plaxo', table: 'emerald', back: 'red', sfx: true, sfxVol: 0.8, music: true, musicVol: 0.35, track: 'lounge', vibrate: true, shuffle: 'full', tapPlay: true, bigCards: false, teach: true, ideas: true, speak: false, bg: true };
 
+/** Screens that open on top of the tabs, one over the other. Back closes the last one. */
+export type Page = { k: 'cards' } | { k: 'game'; id: PlayId } | { k: 'solo' } | { k: 'chat'; id: string } | { k: 'group'; id: string } | { k: 'newGroup' } | { k: 'settings' } | { k: 'cardSettings' } | { k: 'notes' } | { k: 'find' } | { k: 'post'; id: number } | { k: 'compose'; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { k: 'admin' };
+export interface Feed { ids: number[]; end: boolean; busy: boolean }
 export interface State {
   token: string | null; server: string | null; latest: string | null; me: string; sid: string; link: 'off' | 'wait' | 'on'; ready: boolean;
   users: Record<string, User>; msgs: Record<string, Msg[]>; ended: Record<string, boolean>; reads: Record<string, Record<string, number>>;
-  typing: Record<string, { uid: string; at: number }>; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; account: Account; code: string | null;
+  typing: Record<string, { uid: string; at: number }>; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; account: Account;
+  rels: Record<string, Rel>; groups: Record<string, Group>; nicks: Record<string, string>; notes: Note[]; posts: Record<number, Post>; feeds: Record<string, Feed>; comments: Record<number, Comment[]>;
+  found: { q: string; ids: string[]; end: boolean } | null; board: { week: boolean; rows: Row[] } | null; who: Record<string, { stats: Stat[]; friends: number; matches: Match[] }>; admin: AdminInfo | null; update: number | 'install' | 'allow' | null;
   room: RoomView | null; skew: number; practice: Table | null; reacts: { k: number; seat: number; uid: string; e: string }[]; bubbles: Record<string, Said>; unsaid: number;
   win: { result: Result; game: GameId } | null;
   call: Call | null; members: VoiceMember[]; voiceCh: string | null; mic: boolean; cam: boolean; speaker: boolean; speaking: Record<string, boolean>; streams: number;
   toast: { k: number; text: string; from?: string; open?: string; bad?: boolean } | null; prefs: Prefs;
-  tab: 'home' | 'friends' | 'inbox' | 'me'; chat: string | null; person: string | null; settings: boolean; tableOpen: boolean; ice: any[];
+  tab: 'home' | 'friends' | 'inbox' | 'me'; stack: Page[]; person: string | null; tableOpen: boolean; ice: any[];
 }
 const load = <T,>(k: string, d: T): T => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) ?? '{}') }; } catch { return d; } };
 const keep = (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -44,13 +49,18 @@ export async function findServer() {
   } catch { /* offline: use the address from last time */ }
 }
 
-const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, code: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, call: null, members: [], voiceCh: null, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, chat: null, person: null, settings: false, tableOpen: false, ice: [] };
-let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, latest: null, skew: 0, practice: null, toast: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
+const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, call: null, members: [], voiceCh: null, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
+let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
 export const set = (p: Partial<State>) => { S = { ...S, ...p }; subs.forEach(f => f()); };
 export const useStore = <T,>(sel: (s: State) => T): T => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => sel(S));
 
+/** Opens a screen. If it is already open somewhere below, everything above it closes instead. */
+export function go(p: Page) { const id = JSON.stringify(p), i = S.stack.findIndex(x => JSON.stringify(x) === id); set({ stack: i < 0 ? [...S.stack, p] : S.stack.slice(0, i + 1), person: null, tableOpen: false }); }
+export const back = () => set({ stack: S.stack.slice(0, -1) });
+const chatNow = () => { const p = S.stack.at(-1); return p?.k === 'chat' && !S.tableOpen ? p.id : null; };
+const mix = (list?: User[]) => (list?.length ? { users: { ...S.users, ...Object.fromEntries(list.map(u => [u.id, u])) } } : {});
 export function setPrefs(p: Partial<Prefs>) {
   const prefs = { ...S.prefs, ...p }; keep('prefs', JSON.stringify(prefs)); applyPrefs(prefs); set({ prefs });
   if (p.lang && S.link === 'on') setAccount({ lang: p.lang });
@@ -76,7 +86,7 @@ export function connect() {
   if (!S.token || !S.server || (ws && ws.readyState <= WebSocket.OPEN)) return;
   clearTimeout(timer); set({ link: 'wait' });
   const w = (ws = new WebSocket(`${S.server.replace(/^http/, 'ws')}/ws`)); heard = Date.now(); w.binaryType = 'arraybuffer';
-  w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: S.token!, active: visible } satisfies ToServer));
+  w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: S.token!, active: visible, v: appVersion() } satisfies ToServer));
   w.onmessage = e => { heard = Date.now(); if (typeof e.data !== 'string') voice.bytes(new Uint8Array(e.data)); else if (e.data !== 'pong') receive(JSON.parse(e.data)); };
   w.onclose = () => { if (ws !== w) return; ws = null; set({ link: 'off' }); if (S.token) timer = setTimeout(connect, Math.min(15_000, 600 * 2 ** retry++)); };
 }
@@ -91,7 +101,7 @@ function seen(on: boolean) {
   visible = on; soundHidden(!on);
   if (on) { clearNotices(); void findServer(); if (!ws) { retry = 0; connect(); } else if (Date.now() - heard > 25_000) reconnect(); }
   if (ws?.readyState === WebSocket.OPEN && S.link === 'on') ws.send(JSON.stringify({ t: 'active', on } satisfies ToServer));
-  if (on && S.chat) markRead(S.chat);
+  { const c = chatNow(); if (on && c) markRead(c); }
 }
 document.addEventListener('visibilitychange', () => seen(!document.hidden));
 onActive(seen); // the Android app says it itself, a WebView does not always notice
@@ -120,67 +130,118 @@ function receive(m: ToClient) {
       for (const x of m.msgs) (msgs[x.conv] ??= []).push(x);
       for (const r of m.reads) (reads[r.conv] ??= {})[r.uid] = r.id;
       const wasIn = S.voiceCh, first = !S.ready;
-      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: Object.fromEntries(m.users.map(u => [u.id, u])), msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, code: m.code, link: 'on', ready: true, ...(!S.practice && { room: null }) });
+      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, latest: m.latest, link: 'on', ready: true, ...(!S.practice && { room: null }) });
       if (S.call && !m.calls.includes(S.call.id)) gotCall(null, S.call.id); // ended while we were away
       if (wasIn && S.voiceCh) voice.rejoin();
-      if (S.chat) markRead(S.chat);
+      { const c = chatNow(); if (c) markRead(c); }
+      for (const f of new Set(['all', ...Object.keys(S.feeds)])) loadFeed(f, true);
       if (m.account.lang !== S.prefs.lang) setAccount({ lang: S.prefs.lang });
       signInShell(S.server!, S.token!); background(S.prefs.bg);
       const o = pending ?? (first ? takeOpen() : null); pending = null; if (o) openTarget(o);
       return;
     }
-    case 'logout': return forget();
+    case 'logout': forget(); if (m.why === 'banned') toast(t('banNote'), { bad: true }); return;
     case 'user': return set({ users: { ...S.users, [m.user.id]: m.user } });
-    case 'gone': { const users = { ...S.users }; delete users[m.uid]; return set({ users, person: S.person === m.uid ? null : S.person, chat: S.chat?.includes(m.uid) ? null : S.chat }); }
+    case 'gone': { const users = { ...S.users }; delete users[m.uid]; return set({ users, person: S.person === m.uid ? null : S.person, stack: S.stack.filter(p => !(p.k === 'chat' && p.id.split(':').includes(m.uid))) }); }
     case 'msg': {
       const { msg } = m, list = S.msgs[msg.conv] ?? [], typing = { ...S.typing }; delete typing[msg.conv];
       set({ msgs: { ...S.msgs, [msg.conv]: [...list.filter(x => !(x.id < 0 && x.cid === msg.cid)), msg] }, reads: { ...S.reads, [msg.conv]: { ...S.reads[msg.conv], [msg.from]: msg.id } }, typing });
-      if (msg.from === S.me || msg.kind === 'call') return;
+      if (msg.from === S.me || msg.kind === 'call' || msg.kind === 'info') return;
       sfx('msg', 0.7);
-      if (S.chat === msg.conv && visible) return markRead(msg.conv);
+      if (chatNow() === msg.conv && visible) return markRead(msg.conv);
       toast(preview(msg), { from: msg.from, open: msg.kind === 'invite' ? `join:${msg.text}` : `chat:${msg.conv}` });
       return;
     }
     case 'history': return set({ msgs: { ...S.msgs, [m.conv]: [...m.msgs, ...(S.msgs[m.conv] ?? [])] }, ended: { ...S.ended, [m.conv]: m.end } });
     case 'read': return set({ reads: { ...S.reads, [m.conv]: { ...S.reads[m.conv], [m.uid]: Math.max(m.id, S.reads[m.conv]?.[m.uid] ?? 0) } } });
     case 'typing': return set({ typing: { ...S.typing, [m.conv]: { uid: m.uid, at: Date.now() } } });
-    case 'rooms': return set({ rooms: m.rooms });
+    case 'rooms': return set({ rooms: m.rooms, ...mix(m.users) });
     case 'match': return set({ matches: [m.match, ...S.matches], stats: m.stats });
-    case 'room': return gotRoom(m.room, m.now - Date.now());
+    case 'room': if (m.users) set(mix(m.users)); return gotRoom(m.room, m.now - Date.now());
     case 'react': return showReact(m.seat, m.uid, m.e);
     case 'said': return gotSaid(m.said);
-    case 'call': return gotCall(m.call, m.ended);
+    case 'call': if (m.user) set(mix([m.user])); return gotCall(m.call, m.ended);
     case 'voice':
       if (m.ch === S.voiceCh) { if (!m.members.length) return voice.leave(); set({ members: m.members }); voice.sync(m.members); } // empty = we were taken out
       else if (S.room && m.ch === `room:${S.room.code}`) set({ members: m.members });
       return;
     case 'rtc': return void voice.signal(m.from, m.data);
-    case 'code': set({ code: m.code }); return toast(t('codeSaved'));
+    // ----- people -----
+    case 'rel': { const rels = { ...S.rels }; if (m.rel) rels[m.user.id] = m.rel; else delete rels[m.user.id]; return set({ rels, ...mix([m.user]), ...(m.rel !== 'in' && { notes: S.notes.filter(n => !(n.kind === 'request' && n.from === m.user.id)) }) }); }
+    case 'found': return set({ ...mix(m.users), found: { q: m.q, ids: [...(m.from && S.found?.q === m.q ? S.found.ids : []), ...m.users.map(u => u.id)], end: m.end } });
+    case 'who': return set({ who: { ...S.who, [m.uid]: { stats: m.stats, friends: m.friends, matches: m.matches } } });
+    case 'board': return set({ ...mix(m.users), board: { week: m.week, rows: m.rows } });
+    case 'note': set({ notes: [m.note, ...S.notes.filter(n => n.id !== m.note.id)].slice(0, 80), ...(m.user && mix([m.user])) }); if (m.note.kind === 'like') return; sfx('msg', 0.6); return toast(noteText(m.note), { ...(m.note.from && { from: m.note.from }), open: noteOpen(m.note) });
+    // ----- feed -----
+    case 'feed': { const old = m.before ? S.feeds[m.scope]?.ids ?? [] : []; return set({ ...mix(m.users), posts: { ...S.posts, ...Object.fromEntries(m.posts.map(p => [p.id, p])) }, feeds: { ...S.feeds, [m.scope]: { ids: [...old, ...m.posts.map(p => p.id).filter(i => !old.includes(i))], end: m.end, busy: false } } }); }
+    case 'post': { const p = m.post, on = (k: string) => k === 'all' || k === p.uid || (k === 'friends' && (p.uid === S.me || S.rels[p.uid] === 'friend')); return set({ ...mix([m.user]), posts: { ...S.posts, [p.id]: p }, feeds: Object.fromEntries(Object.entries(S.feeds).map(([k, f]) => [k, on(k) && !f.ids.includes(p.id) ? { ...f, ids: [p.id, ...f.ids] } : f])) }); }
+    case 'postStat': { const p = S.posts[m.id]; return p && set({ posts: { ...S.posts, [m.id]: { ...p, likes: m.likes, comments: m.comments, ...(m.mine !== undefined && { mine: m.mine }) } } }); }
+    case 'postGone': { const posts = { ...S.posts }; delete posts[m.id]; return set({ posts, feeds: Object.fromEntries(Object.entries(S.feeds).map(([k, f]) => [k, { ...f, ids: f.ids.filter(i => i !== m.id) }])), stack: S.stack.filter(p => !(p.k === 'post' && p.id === m.id)) }); }
+    case 'comments': { if (!m.post) { toast(t('postGone'), { bad: true }); return set({ stack: S.stack.filter(p => !(p.k === 'post' && p.id === m.id)) }); } return set({ ...mix(m.users), posts: { ...S.posts, [m.id]: m.post }, comments: { ...S.comments, [m.id]: m.list } }); }
+    case 'comment': return set({ ...mix([m.user]), ...(S.comments[m.comment.post] && { comments: { ...S.comments, [m.comment.post]: [...S.comments[m.comment.post], m.comment] } }) });
+    case 'commentGone': return S.comments[m.post] && set({ comments: { ...S.comments, [m.post]: S.comments[m.post].filter(c => c.id !== m.id) } });
+    // ----- groups -----
+    case 'group': set({ groups: { ...S.groups, [m.group.id]: m.group }, ...mix(m.users) }); if (m.mine) set({ stack: [...S.stack.filter(p => p.k !== 'newGroup'), { k: 'chat', id: m.group.id }] }); return;
+    case 'groupGone': { const groups = { ...S.groups }, msgs = { ...S.msgs }; delete groups[m.id]; delete msgs[m.id]; return set({ groups, msgs, stack: S.stack.filter(p => !((p.k === 'chat' || p.k === 'group') && p.id === m.id)) }); }
+    case 'nick': return set({ nicks: { ...S.nicks, [`${m.nick.conv}|${m.nick.uid}`]: m.nick.name } });
+    case 'unsent': return set({ msgs: { ...S.msgs, [m.conv]: (S.msgs[m.conv] ?? []).filter(x => x.id !== m.id) } });
+    case 'admin': return set({ admin: m.info, ...mix(m.info.banned) });
+    case 'ok': return toast(t(m.code === 'posted' ? 'posted' : 'reported'));
     case 'err': sfx('bad', 0.6); return toast(errText(m.code, m.name), { bad: true });
   }
 }
-export const preview = (m: Msg) => (m.kind === 'invite' ? t('invites') : m.kind === 'missed' ? t('missed') : m.kind === 'call' ? t('callDone') : m.text);
+/** A person's nickname in this chat, or their own name. */
+export const nameIn = (s: State, conv: string, uid: string) => s.nicks[`${conv}|${uid}`] || s.users[uid]?.name || '';
+export const preview = (m: Msg, s = S) => (m.kind === 'invite' ? t('invites') : m.kind === 'missed' ? t('missed') : m.kind === 'call' ? t('callDone') : m.kind === 'image' ? t('sentPhoto') : m.kind === 'voice' ? t('sentVoice') : m.kind === 'info' ? infoText(m, s) : m.text);
+export function infoText(m: Msg, s = S): string {
+  try {
+    const i = JSON.parse(m.text), who = m.from === s.me ? t('you') : s.users[m.from]?.name ?? '', whom = i.uid === s.me ? t('you') : s.users[i.uid]?.name ?? '';
+    const say1 = (x: string) => (getLang() === 'en' ? x : (m.from === s.me ? x.replace('েছে', 'েছ') : x).replace('তুমি কে ', 'তোমাকে ').replace('তুমি এর ', 'তোমার ')); // Bengali verbs and pronouns change for "you"
+    return say1(i.k === 'made' ? t('i_made', who) : i.k === 'photo' ? t('i_photo', who) : i.k === 'left' ? t('i_left', who) : i.k === 'name' ? t('i_name', who, i.name) : i.k === 'nick' ? (i.name ? t('i_nick', who, whom, i.name) : t('i_nick0', who, whom)) : i.k === 'add' ? t('i_add', who, whom) : i.k === 'kick' ? t('i_kick', who, whom) : i.k === 'ban' ? t('i_ban', who, whom) : t('i_admin', who, whom));
+  } catch { return ''; }
+}
+export const noteText = (n: Note) => (n.kind === 'like' ? t('n_like', n.text) : n.kind === 'comment' ? t('n_comment', n.text) : n.kind === 'request' ? t('n_request') : n.kind === 'friend' ? t('n_friend') : n.kind === 'take' ? t('n_take') : n.kind === 'invite' ? t('n_invite', num(n.ref)) : n.kind === 'group' ? t('n_group', n.text) : n.text);
+export const noteOpen = (n: Pick<Note, 'kind' | 'ref'>) => (n.kind === 'invite' ? `join:${n.ref}` : `note:${n.kind}:${n.ref}`);
 
 // ---------- Chat ----------
 let cid = 0;
+const hold = (conv: string, m: Partial<Msg>) => set({ msgs: { ...S.msgs, [conv]: [...(S.msgs[conv] ?? []), { id: -cid, conv, from: S.me, text: '', kind: 'text', at: Date.now() + S.skew, ...m }] } });
 export function sendText(conv: string, text: string): boolean {
   const c = `${S.sid}-${++cid}`;
   if (!say({ t: 'msg', conv, text, cid: c })) return false;
-  set({ msgs: { ...S.msgs, [conv]: [...(S.msgs[conv] ?? []), { id: -cid, conv, from: S.me, text, kind: 'text', at: Date.now() + S.skew, cid: c }] } });
-  return true;
+  hold(conv, { text, cid: c }); return true;
+}
+export const upload = async (b: Blob): Promise<string> => (await api('/api/file', b, false)).id;
+/** Shows the picture or voice note at once, uploads it, then sends it. */
+export async function sendFile(conv: string, kind: 'image' | 'voice', blob: Blob, extra: string) {
+  const c = `${S.sid}-${++cid}`, url = URL.createObjectURL(blob);
+  hold(conv, { text: `${url}|${extra}`, kind, cid: c });
+  try { if (!say({ t: 'msg', conv, text: `${await upload(blob)}|${extra}`, kind, cid: c })) throw new ApiError(t('e_net')); }
+  catch (e) { console.error(e); set({ msgs: { ...S.msgs, [conv]: (S.msgs[conv] ?? []).filter(m => m.cid !== c) } }); toast(e instanceof ApiError ? e.message : t('e_bad_file'), { bad: true }); }
 }
 export function markRead(conv: string) {
   const last = S.msgs[conv]?.findLast(m => m.id > 0);
   if (last && S.link === 'on' && (S.reads[conv]?.[S.me] ?? 0) < last.id) say({ t: 'read', conv, id: last.id });
 }
-export const unread = (s: State, conv: string) => { const r = s.reads[conv]?.[s.me] ?? 0; return (s.msgs[conv] ?? []).filter(m => m.id > r && m.from !== s.me && m.kind !== 'call').length; };
-export const openChat = (conv: string) => { set({ chat: conv, person: null, tableOpen: false }); markRead(conv); };
+export const unread = (s: State, conv: string) => { const r = s.reads[conv]?.[s.me] ?? 0; return (s.msgs[conv] ?? []).filter(m => m.id > r && m.from !== s.me && m.kind !== 'call' && m.kind !== 'info').length; };
+export const openChat = (conv: string) => { go({ k: 'chat', id: conv }); markRead(conv); };
+export const mayWrite = (s: State, conv: string) => (isGroup(conv) ? !!s.groups[conv] : s.rels[conv.split(':').find(x => x !== s.me)!] === 'friend');
+export function loadFeed(scope: string, again = false) { const f = S.feeds[scope]; if (S.link !== 'on' || f?.busy || (f?.end && !again)) return; if (say({ t: 'feed', scope, before: again || !f ? 0 : f.ids.at(-1) ?? 0 })) set({ feeds: { ...S.feeds, [scope]: { ids: f?.ids ?? [], end: false, busy: true } } }); }
 let pending: string | null = null;
 /** Where a tapped notification leads. Waits for the connection when the app was closed. */
 export function openTarget(o: string) {
   if (S.link !== 'on') { pending = o; return; }
   if (o.startsWith('chat:')) openChat(o.slice(5));
   if (o.startsWith('join:')) joinRoom(o.slice(5));
+  if (o === 'update') { set({ stack: [], tab: 'home', person: null }); void findServer(); }
+  if (o.startsWith('note:')) {
+    const [, kind, ...rest] = o.split(':'), ref = rest.join(':');
+    if (kind === 'like' || kind === 'comment') go({ k: 'post', id: +ref });
+    else if (kind === 'request') set({ stack: [], tab: 'friends', person: null, tableOpen: false });
+    else if (kind === 'friend') set({ person: ref });
+    else if (kind === 'group') openChat(ref);
+    else go({ k: 'notes' });
+  }
 }
 onOpen(openTarget);
 
@@ -188,16 +249,17 @@ onOpen(openTarget);
 function gotRoom(room: RoomView | null, skew: number) {
   const old = S.room, a = old?.view, b = room?.view, same = !!room && old?.code === room.code;
   if (b && a && same) {
-    if (b.kind === 'callbridge' && a.kind === 'callbridge') { if (b.played.length > a.played.length) sfx('throw'); if (b.phase === 'trickEnd' && a.phase !== 'trickEnd') sfx('collect', 0.5, 1, 0.8); }
+    if ('trick' in b && 'trick' in a) { if (b.played.length > a.played.length) sfx('throw'); if (b.phase === 'trickEnd' && a.phase !== 'trickEnd') sfx('collect', 0.5, 1, 0.8); }
     if (b.kind === 'teenpatti' && a.kind === 'teenpatti') { if (b.pot > a.pot && b.phase !== 'deal') sfx('chip'); if (b.phase === 'roundEnd' && a.phase !== 'roundEnd') sfx('pot', 1, 1, 0.3); }
+    if ('laid' in b && 'laid' in a) { if (b.phase === 'discard' && a.phase === 'draw') sfx('deal', 0.7); else if (a.phase === 'discard' && b.phase !== 'discard') sfx('throw'); if (b.phase === 'roundEnd' && a.phase !== 'roundEnd') sfx('fan', 0.8, 1, 0.2); }
   }
-  if (b && 'turn' in b && b.me >= 0 && b.turn === b.me && !(a && a.phase !== 'deal' && (a as any).turn === b.me && a.phase !== 'trickEnd') && (b.phase === 'play' || b.phase === 'bet' || b.phase === 'bid')) sfx('turn', 0.7);
+  if (b && b.me >= 0 && actor(b) === b.me && !(a && actor(a) === a.me && a.phase === b.phase)) sfx('turn', 0.7);
   const over = same && room!.result && room!.result.id !== old!.result?.id && !!a;
   if (over) { const mine = room!.result!.rows.findIndex(r => r.uid === (S.practice ? 'me' : S.me)); sfx(room!.mySeat < 0 || mine < room!.result!.winners ? 'win' : 'lose', 0.9); }
   if (old && !room && S.voiceCh?.startsWith('room:')) voice.leave();
   set({ room, skew, tableOpen: room ? (same ? S.tableOpen : true) : false, ...(!same && { bubbles: {}, unsaid: 0, reacts: [], win: null }), ...(over && { win: { result: room!.result!, game: room!.game } }), ...(b && { win: null }), ...(!room && !S.voiceCh && { members: [] }) });
 }
-const goTable = { chat: null, person: null, settings: false };
+const goTable = { person: null };
 export const joinRoom = (code: string) => { endPractice(); if (S.room?.code === code) return set({ tableOpen: true, ...goTable }); if (say({ t: 'join', code })) set(goTable); };
 export const watchRoom = (code: string) => { endPractice(); if (S.room?.code === code) return set({ tableOpen: true, ...goTable }); if (say({ t: 'watch', code })) set(goTable); };
 export const createRoom = (game: GameId, opts: Partial<Opts>) => { endPractice(); say({ t: 'create', game, opts }); };
@@ -220,18 +282,18 @@ export function startPractice(game: GameId, opts: Partial<Opts>, bots: number) {
 }
 function pushPractice(p: Table) {
   clearTimeout(pt);
-  const { state, ...rest } = p, dealing = state?.phase === 'deal';
+  const { state, ...rest } = p, dealing = !!state && isDeal(state);
   // On your own table the shuffle may be as short as you like
-  if (dealing && S.prefs.shuffle !== 'full') p.due = Date.now() + (S.prefs.shuffle === 'off' ? 60 : dealMs(dealtCards(state)) / 2);
+  if (dealing && S.prefs.shuffle !== 'full') p.due = Date.now() + (S.prefs.shuffle === 'off' ? 60 : dealMs(state) / 2);
   const room: RoomView = { ...structuredClone({ ...rest, due: p.due }), mySeat: 0, view: structuredClone(viewFor(p, 0)), hands: null };
   gotRoom(room, 0); set({ practice: p, tableOpen: true });
   const mine = state && !dealing && p.due - Date.now() > 10_000;
   if (p.status === 'playing' && !mine) pt = setTimeout(() => { runDue(p, secureRng, Date.now()); pushPractice(p); }, Math.max(0, p.due - Date.now()));
 }
-export function skipDeal() { const p = S.practice; if (p?.state?.phase === 'deal') { runDue(p, secureRng, Date.now()); pushPractice(p); } }
+export function skipDeal() { const p = S.practice; if (p?.state && isDeal(p.state)) { runDue(p, secureRng, Date.now()); pushPractice(p); } }
 export const again = () => { set({ win: null }); const p = S.practice; if (p) { startGame(p, secureRng, Date.now()); pushPractice(p); } else say({ t: 'start' }); };
 export function endPractice() { clearTimeout(pt); if (S.practice) set({ practice: null, room: null, tableOpen: false, win: null }); }
-export function act(a: GameAction) { const p = S.practice; if (p) { if (applyAction(p, 0, a, Date.now())) pushPractice(p); } else say({ t: 'act', a }); }
+export function act(a: GameAction) { const p = S.practice; if (p) { if (applyAction(p, 0, a, Date.now(), secureRng)) pushPractice(p); } else say({ t: 'act', a }); }
 export const leaveTable = () => (S.practice ? endPractice() : say({ t: 'leave' }));
 /** In a real match this only gives ideas, and the others can see that it is on. */
 export const setIdeas = (on: boolean) => { setPrefs({ ideas: on }); if (S.room && !S.practice && S.room.mySeat >= 0) say({ t: 'tutor', on }); };
@@ -247,4 +309,5 @@ let accepted = '';
 export const startCall = (to: string, video: boolean) => { if (!S.call && say({ t: 'call', to, video })) set({ person: null }); };
 export const acceptCall = () => { if (S.call) { accepted = S.call.id; say({ t: 'accept', id: S.call.id }); } };
 export const hangUp = () => { if (S.call) { ring(null); if (!say({ t: 'hangup', id: S.call.id })) { voice.leave(); set({ call: null }); } } };
-export const people = (s: State) => Object.values(s.users).filter(u => u.id !== s.me).sort((a, b) => +b.online - +a.online || b.lastSeen - a.lastSeen);
+/** Your friends, those online first. */
+export const people = (s: State) => Object.values(s.users).filter(u => s.rels[u.id] === 'friend').sort((a, b) => +b.online - +a.online || b.lastSeen - a.lastSeen);

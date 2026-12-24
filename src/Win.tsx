@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { again, set, useStore } from './store';
+import { Share2 } from 'lucide-react';
+import { again, go, set, useStore } from './store';
 import { seatName, signed, t } from './i18n';
 import { Avatar, Btn, Crown, cx } from './ui';
 import type { Box } from './place';
 
-function Confetti() {
+export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -30,8 +31,9 @@ function Count({ to }: { to: number }) {
 }
 /** The winner, or everyone on the winning side, steps forward. */
 export function Win({ box }: { box: Box }) {
-  const { win, users, me, practice, room } = useStore(s => s); if (!win || !room) return null;
+  const { win, users, me, practice, room, matches } = useStore(s => s); if (!win || !room) return null;
   const { rows, winners } = win.result, uid = practice ? 'me' : me, face = (u: string | null) => (u === 'me' ? users[me] ?? null : u ? users[u] ?? null : null), label = (r: (typeof rows)[0]) => (r.uid === uid ? t('you') : r.uid ? face(r.uid)?.name ?? r.name : seatName(r));
+  const mine = !practice && rows.slice(0, winners).some(r => r.uid === me) ? matches.find(m => m.at === win.result.id) : undefined;
   const top = rows.slice(0, winners), rest = rows.slice(winners), iWon = top.some(r => r.uid === uid), host = practice || room.host === me, big = Math.min(box.wide ? box.h * 0.36 : box.w * 0.34, 150) * (winners > 1 ? 0.76 : 1);
   return (
     <div role="dialog" aria-label={t('ended')} className="fade absolute inset-0 z-45 overflow-hidden text-white" style={{ background: 'radial-gradient(circle at 50% 40%, rgb(18 18 34 / .88), rgb(5 5 11 / .97) 70%)' }}>
@@ -46,6 +48,7 @@ export function Win({ box }: { box: Box }) {
         <div className="rise relative z-30 w-full max-w-sm" style={{ animationDelay: '1.35s' }}>
           <ol className="noscroll max-h-[46vh] space-y-1.5 overflow-y-auto">{rest.map((r, i) => <li key={i} className={cx('flex items-center gap-3 rounded-2xl px-3.5 py-1.5', r.uid === uid ? 'bg-white/20' : 'bg-white/9')}><b className="w-5 text-center text-white/60">{signed(i + winners + 1).replace('+', '')}</b><Avatar u={face(r.uid)} name={label(r)} size={32} /><span className="min-w-0 flex-1 truncate font-semibold">{label(r)}</span><b className={cx(r.score < 0 ? 'text-[#ff9aa6]' : 'text-white')}>{signed(r.score)}</b></li>)}</ol>
           <div className="mt-4 flex gap-3"><Btn kind="white" className="flex-1" onClick={() => set({ win: null })}>{t('cont')}</Btn>{host && room.mySeat >= 0 && <Btn className="flex-1" onClick={() => again()}>{t('again')}</Btn>}</div>
+          {mine && <button onClick={() => { set({ win: null }); go({ k: 'compose', kind: 'win', match: mine.id }); }} className="tapp mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-white/14 font-semibold"><Share2 size={18} />{t('shareWin')}</button>}
         </div>
       </div>
     </div>

@@ -1,99 +1,64 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, ChevronRight, Download, Eye, Hash, House, MessageCircle, Play, Plus, Radio, Timer, User as UserIcon, UserPlus, Users, WifiOff } from 'lucide-react';
-import type { Match, RoomInfo } from '../shared/protocol';
-import { GAMES, type GameId } from '../shared/table';
-import { joinRoom, people, set, unread, useStore, watchRoom, type State } from './store';
-import { day, num, pick, seatName, signed, t } from './i18n';
-import { isApp } from './native';
+import { Bell, ChevronRight, Crown as CrownIcon, House, ImagePlus, MessageCircle, Play, Search, Settings as Gear, Spade, Swords, User as UserIcon, Users, WifiOff } from 'lucide-react';
+import type { Match } from '../shared/protocol';
+import { go, loadFeed, set, unread, useStore, type State } from './store';
+import { day, num, seatName, signed, t } from './i18n';
 import { sfx } from './sound';
-import { Avatar, Btn, Empty, Head, Stack, cx } from './ui';
-import { Hero } from './Hero';
-import { CodeSheet, NewTableSheet, PracticeSheet } from './Setup';
-import { Friends, invite } from './Friends';
+import { Avatar, Icon, Logo, Pick, Stack, cx } from './ui';
+import { GameArt, PLAYS, gameName } from './Games';
+import { FeedList } from './Feed';
+import { Friends } from './Friends';
 import { Inbox } from './Chat';
 import { Me } from './Me';
+import { UpdateCard } from './Update';
 
-export const newer = (a: string | null) => { if (!a) return false; const x = a.split('.').map(Number), y = __VERSION__.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] || 0) > (y[i] || 0); return false; };
-const total = (s: State) => Object.keys(s.msgs).reduce((n, c) => n + unread(s, c), 0);
+const total = (s: State) => Object.keys(s.msgs).reduce((n, c) => n + unread(s, c), 0), asks = (s: State) => Object.values(s.rels).filter(r => r === 'in').length;
+const Dot = ({ n, className }: { n: number; className?: string }) => (n > 0 ? <span className={cx('absolute grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-xs leading-none font-bold text-white', className)}>{num(Math.min(n, 99))}</span> : null);
 
+/** The five main places. A bar at the bottom, or a rail at the left when the phone lies on its side. */
 export function Main() {
-  const { tab, link, room, tableOpen } = useStore(s => s), waiting = useStore(total), [open, setOpen] = useState(false), scroller = useRef<HTMLDivElement>(null);
+  const { tab, link, room, tableOpen } = useStore(s => s), waiting = useStore(total), requests = useStore(asks), scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { scroller.current?.scrollTo(0, 0); }, [tab]);
-  const Tab = ({ id, icon: I, label, badge }: { id: State['tab']; icon: typeof House; label: string; badge?: number }) => (
-    <button aria-label={label} aria-current={tab === id ? 'page' : undefined} onClick={() => { sfx('tap', 0.7); set({ tab: id }); }} className={cx('tapp relative flex h-15 flex-1 flex-col items-center justify-center gap-1 transition-colors', tab === id ? 'text-ink' : 'text-mute')}>
-      <I size={23} strokeWidth={tab === id ? 2.5 : 2} fill={tab === id ? 'color-mix(in srgb, var(--acc) 55%, transparent)' : 'none'} /><span className="text-xs leading-none font-semibold">{label}</span>
-      {!!badge && <span className="absolute top-1.5 left-1/2 ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-xs leading-none font-bold text-white">{num(Math.min(badge, 99))}</span>}
+  const Tab = ({ id, icon: I, label, badge = 0 }: { id: State['tab']; icon: typeof House; label: string; badge?: number }) => (
+    <button aria-label={label} aria-current={tab === id ? 'page' : undefined} onClick={() => { sfx('tap', 0.7); if (tab === id) { scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }); if (id === 'home') for (const f of ['all', 'friends']) loadFeed(f, true); } else set({ tab: id }); }} className={cx('tapp relative flex h-15 min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-colors', tab === id ? 'text-ink' : 'text-mute')}>
+      <I size={23} strokeWidth={tab === id ? 2.5 : 2} fill={tab === id ? 'color-mix(in srgb, var(--acc) 55%, transparent)' : 'none'} /><span className="max-w-full truncate text-xs leading-none font-semibold">{label}</span><Dot n={badge} className="top-1.5 left-1/2 ml-1.5" />
     </button>
   );
   return (
-    <div className="relative h-full">
-      <div ref={scroller} className="noscroll h-full overflow-y-auto pb-32">
-        {tab === 'home' ? <HomeTab onNew={() => setOpen(true)} /> : tab === 'friends' ? <Friends /> : tab === 'inbox' ? <Inbox /> : <Me />}
-      </div>
+    <div className="main sides relative h-full">
+      <div ref={scroller} className="body noscroll h-full overflow-y-auto pb-32">{tab === 'home' ? <HomeTab /> : tab === 'friends' ? <Friends /> : tab === 'inbox' ? <Inbox /> : <Me />}</div>
       {link !== 'on' && <p role="status" className="top fixed inset-x-0 top-0 z-30 flex items-center justify-center gap-2 bg-s2 pb-1.5 text-sm font-semibold [--pt:6px]"><WifiOff size={16} />{t('offline')}</p>}
-      <div className="bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 [--pb:12px]" style={{ background: 'linear-gradient(transparent, var(--bg) 70%)' }}>
+      <div className="dock bottom pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 [--pb:12px]">
         <div className="pointer-events-auto mx-auto max-w-md">
-          {room && !tableOpen && <button onClick={() => set({ tableOpen: true })} className="rk mb-2 flex h-13 w-full items-center gap-3 bg-good px-5 font-bold text-[#04130c]"><Play size={20} fill="currentColor" /><span className="flex-1 text-left">{t('backToTable')}</span><ChevronRight size={20} /></button>}
-          <nav className="glass flex items-center rounded-[28px] px-2 py-1">
-            <Tab id="home" icon={House} label={t('home')} /><Tab id="friends" icon={Users} label={t('friends')} />
-            <button aria-label={t('newTable')} onClick={() => { sfx('open', 0.7); setOpen(true); }} className="btn main mx-1.5 size-14 min-h-0 rounded-full! p-0"><Plus size={28} strokeWidth={2.6} /></button>
+          {room && !tableOpen && <button aria-label={t('backToTable')} onClick={() => set({ tableOpen: true })} className="rk mb-2 flex min-h-13 w-full items-center gap-3 bg-good px-5 font-bold text-[#04130c]"><Play size={20} fill="currentColor" /><span className="flex-1 text-left">{t('backToTable')}</span><ChevronRight size={20} /></button>}
+          <nav className="glass flex items-center rounded-[28px] px-1.5 py-1">
+            <Tab id="home" icon={House} label={t('home')} /><Tab id="friends" icon={Users} label={t('friends')} badge={requests} />
+            <button aria-label={t('cards')} onClick={() => { sfx('open', 0.7); go({ k: 'cards' }); }} className="btn main mx-1 size-14 min-h-0 shrink-0 rounded-full! p-0"><Spade size={27} fill="currentColor" /></button>
             <Tab id="inbox" icon={MessageCircle} label={t('inbox')} badge={waiting} /><Tab id="me" icon={UserIcon} label={t('profile')} />
           </nav>
         </div>
       </div>
-      {open && <NewTableSheet onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function HomeTab({ onNew }: { onNew: () => void }) {
-  const s = useStore(x => x), { rooms, latest, server } = s, [game, setGame] = useState<GameId>('callbridge'), [sheet, setSheet] = useState<'play' | 'practice' | 'code' | null>(null);
-  const all = people(s), on = all.filter(u => u.online), g = GAMES[game];
+function HomeTab() {
+  const s = useStore(x => x), me = s.users[s.me], [scope, setScope] = useState<'all' | 'friends'>('all'), fresh = s.notes.filter(n => !n.seen).length, first = me?.name.split(' ')[0] ?? '';
+  const quick = 'tapp flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 text-[15px] font-semibold';
   return (
-    <>
-      <section className="relative">
-        <Hero game={game} className="relative h-[62vh] max-h-140 min-h-105" />
-        <div className="absolute inset-x-0 bottom-0"><div className="mx-auto max-w-lg px-5 text-center">
-          <div className="glass mx-auto mb-4 flex w-fit rounded-full p-1">{(Object.keys(GAMES) as GameId[]).map(x => <button key={x} aria-pressed={x === game} onClick={() => { sfx('fan', 0.35, 1.3); setGame(x); }} className={cx('h-9 rounded-full px-4 text-[15px] font-semibold transition-colors', x === game ? 'bg-ink text-bg' : 'text-ink/80')}>{pick(GAMES[x].name)}</button>)}</div>
-          <h1 className="title text-[2.6rem]">{pick(g.name)}</h1><p className="mt-1.5 text-[17px] text-mute">{pick(g.about)}</p>
-          <p className="mt-3 flex justify-center gap-5 text-[15px] font-medium"><span className="flex items-center gap-1.5"><Users size={17} className="text-mute" />{t('players', num(g.min === g.max ? g.min : `${g.min}-${g.max}`))}</span><span className="flex items-center gap-1.5"><Timer size={17} className="text-mute" />{num(g.rounds.join(' / '))} {t('rounds').split(' ').at(-1)}</span></p>
-          <div className="mt-5 flex gap-3"><Btn kind="white" className="min-h-14 flex-[1.6] text-[17px]" onClick={() => setSheet('play')}><Play size={19} fill="currentColor" />{t('playFriends')}</Btn><Btn kind="soft" className="glass min-h-14 flex-1 bg-transparent" onClick={() => setSheet('practice')}><Bot size={19} />{t('practice')}</Btn></div>
-        </div></div>
+    <div className="mx-auto max-w-lg px-4">
+      <header className="top flex items-center gap-2 pb-3 [--pt:12px]"><Logo h={42} className="min-w-0 flex-1" /><Icon label={t('find')} onClick={() => go({ k: 'find' })} className="bg-s1"><Search size={21} /></Icon><Icon label={t('notes')} onClick={() => go({ k: 'notes' })} className="relative bg-s1"><Bell size={21} /><Dot n={fresh} className="-top-1 -right-1" /></Icon><Icon label={t('settings')} onClick={() => go({ k: 'settings' })} className="bg-s1"><Gear size={21} /></Icon></header>
+      <UpdateCard />
+      <section aria-label={t('gamesHere')} className="grid grid-cols-2 gap-3">
+        <button aria-label={t('cards')} onClick={() => { sfx('open', 0.7); go({ k: 'cards' }); }} className="tapp r relative overflow-hidden text-left text-white"><GameArt id="callbridge" up className="h-46 w-full" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-10 pb-3" style={{ background: 'linear-gradient(transparent, rgb(3 24 16 / .9) 75%)' }}><span className="title block text-[1.4rem]">{t('cards')}</span><span className="block text-[13px] leading-tight text-white/80">{t('cardsNote', num(PLAYS.length))}</span></span>{s.rooms.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.rooms.length)}</span>}</button>
+        <div className="r relative flex flex-col justify-end overflow-hidden bg-s1 px-3.5 pb-3"><span className="absolute inset-0" style={{ background: 'radial-gradient(80% 60% at 50% 26%, color-mix(in srgb, var(--hot) 45%, transparent), transparent)' }} /><img src="/mascot.png" alt="" draggable={false} className="absolute top-[4%] left-1/2 h-[66%] -translate-x-1/2 opacity-95" /><span className="relative block"><span className="title block text-[1.4rem]">{t('soonTitle')}</span><span className="block text-[13px] leading-tight text-mute">{t('soon')}</span></span></div>
       </section>
-      <div className="mx-auto max-w-lg space-y-7 px-5 pt-7">
-        {newer(latest) && isApp && <a href={`${server}/app`} className="r flex items-center gap-3.5 bg-acc p-4 text-on"><Download size={24} /><span className="flex-1"><b className="block font-bold">{t('updateReady', num(latest!))}</b><span className="text-sm opacity-85">{t('updateNote')}</span></span><ChevronRight size={20} /></a>}
-        <section>
-          <Head more={t('haveCode')} onMore={() => setSheet('code')}>{t('liveNow')}</Head>
-          {rooms.length ? <div className="space-y-3">{rooms.map(r => <LiveCard key={r.code} r={r} />)}</div>
-            : <button onClick={onNew} className="w-full text-left"><Empty icon={<Radio size={21} />}>{t('noLive')}</Empty></button>}
-        </section>
-        <section>
-          <Head more={t('seeAll')} onMore={() => set({ tab: 'friends' })}>{on.length ? t('onlineN', num(on.length)) : t('friends')}</Head>
-          {all.length ? <div className="noscroll -mx-5 flex gap-4 overflow-x-auto px-5">
-            {all.slice(0, 14).map(u => <button key={u.id} onClick={() => set({ person: u.id })} className="tapp w-17 shrink-0 text-center"><Avatar u={u} size={64} dot className="mx-auto" /><span className={cx('mt-1.5 block truncate text-sm font-medium', !u.online && 'text-mute')}>{u.name}</span></button>)}
-          </div> : <div className="space-y-3"><Empty icon={<Users size={21} />}>{t('noFriends')}</Empty><Btn className="w-full" onClick={invite}><UserPlus size={19} />{t('invite')}</Btn></div>}
-        </section>
-        {s.matches.length > 0 && <section><Head>{t('recent')}</Head><MatchList list={s.matches.slice(0, 4)} /></section>}
-      </div>
-      {sheet === 'play' && <NewTableSheet start={game} onClose={() => setSheet(null)} />}{sheet === 'practice' && <PracticeSheet start={game} onClose={() => setSheet(null)} />}{sheet === 'code' && <CodeSheet onClose={() => setSheet(null)} />}
-    </>
-  );
-}
-function LiveCard({ r }: { r: RoomInfo }) {
-  const users = useStore(s => s.users), mine = useStore(s => s.room?.code === r.code), playing = r.status === 'playing', free = playing ? r.uids.some(u => !u) : r.uids.length < r.max || r.uids.some(u => !u);
-  return (
-    <div className="box p-4">
-      <div className="flex items-center gap-3">
-        <Stack users={r.uids.map(u => (u ? users[u] : null))} size={38} />
-        <div className="min-w-0 flex-1"><p className="truncate leading-tight font-bold">{pick(GAMES[r.game].name)}</p><p className="truncate text-sm text-mute">{t('hostTable', users[r.host]?.name ?? '')}</p></div>
-        <span className={cx('flex items-center gap-1.5 text-sm font-semibold', playing ? 'text-bad' : 'text-mute')}>{playing ? <><span className="live size-2 rounded-full bg-bad" />{t('live')}</> : t('waiting')}</span>
-      </div>
-      <div className="mt-3.5 flex items-center gap-2.5">
-        <span className="flex flex-1 items-center gap-3.5 text-sm text-mute">{playing ? <span>{t('roundOf', num(r.round), num(r.rounds))}</span> : <span className="flex items-center gap-1.5"><Users size={16} />{num(r.uids.length)}/{num(r.max)}</span>}{r.watchers > 0 && <span className="flex items-center gap-1.5"><Eye size={16} />{num(r.watchers)}</span>}</span>
-        {mine ? <Btn className="min-h-10 px-5" onClick={() => set({ tableOpen: true })}>{t('enter')}</Btn> : <>
-          {free && <Btn kind={playing ? 'soft' : 'main'} className="min-h-10 px-5" onClick={() => joinRoom(r.code)}>{t('sit')}</Btn>}
-          {r.canWatch && <Btn kind={playing ? 'main' : 'soft'} className="min-h-10 px-5" onClick={() => watchRoom(r.code)}><Eye size={18} />{t('watch')}</Btn>}</>}
-      </div>
+      <section className="box mt-3 px-3.5 pt-3">
+        <div className="flex items-center gap-3"><button aria-label={t('profile')} onClick={() => set({ tab: 'me' })}><Avatar u={me} size={44} /></button><button onClick={() => go({ k: 'compose', kind: 'text' })} className="min-h-11 min-w-0 flex-1 truncate rounded-full bg-s2 px-4.5 text-left text-mute">{t('write', first)}</button></div>
+        <div className="mt-2 flex border-t border-line"><button className={quick} onClick={() => go({ k: 'compose', kind: 'text' })}><ImagePlus size={19} className="shrink-0 text-good" />{t('photo')}</button><button className={quick} onClick={() => go({ k: 'compose', kind: 'win' })}><CrownIcon size={19} className="shrink-0 text-gold" />{t('winPost')}</button><button className={quick} onClick={() => go({ k: 'compose', kind: 'challenge' })}><Swords size={19} className="shrink-0 text-acc" />{t('challenge')}</button></div>
+      </section>
+      <div className="mt-5 mb-3 flex items-center justify-between gap-3"><h2 className="title text-xl">{t('feed')}</h2><div className="w-50"><Pick value={scope} label={t('feed')} options={[['all', t('fAll')], ['friends', t('fFriends')]]} onChange={setScope} /></div></div>
+      <FeedList key={scope} scope={scope} />
     </div>
   );
 }
@@ -102,8 +67,7 @@ export function MatchList({ list, focus }: { list: Match[]; focus?: string }) {
   return <ul className="box divide-y divide-line px-4">{list.map(m => {
     const i = m.rows.findIndex(r => r.uid === who), won = i >= 0 && i < m.winners, top = m.rows.slice(0, m.winners);
     return <li key={m.id} className="flex items-center gap-3 py-3"><Stack users={top.map(r => (r.uid ? users[r.uid] ?? ({ id: '', name: r.name, color: 7, avatar: 0 } as any) : null))} size={34} max={2} />
-      <span className="min-w-0 flex-1"><span className="block truncate leading-tight font-semibold">{t('xWon', top.map(r => (r.uid ? users[r.uid]?.name ?? r.name : pickBot(r.name))).join(t('and')))}</span><span className="text-sm text-mute">{pick(GAMES[m.game].name)}, {day(m.at)}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate leading-tight font-semibold">{t('xWon', top.map(r => (r.uid ? users[r.uid]?.name ?? r.name : seatName({ uid: null, name: r.name }))).join(t('and')))}</span><span className="text-sm text-mute">{gameName(m.game)}, {day(m.at)}</span></span>
       {i >= 0 && <span className={cx('font-bold', won ? 'text-good' : 'text-mute')}>{signed(m.rows[i].score)}</span>}</li>;
   })}</ul>;
 }
-const pickBot = (name: string) => seatName({ uid: null, name });

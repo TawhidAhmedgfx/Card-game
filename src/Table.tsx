@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bot, Eye, GraduationCap, Hand as HandIcon, LogOut, Menu, MessageSquareText, Mic, MicOff, Music2, PhoneOff, Plus, SendHorizontal, Smile, UserPlus, Video, VideoOff, Volume2, X } from 'lucide-react';
-import { cbTotals } from '../shared/callbridge';
-import { GAMES, scoresOf, type GameView } from '../shared/table';
+import { ArrowLeft, Bot, Eye, GraduationCap, Hand as HandIcon, LogOut, Menu, MessageSquareText, Mic, MicOff, Music2, PhoneOff, Plus, RotateCw, SendHorizontal, Smile, UserMinus, UserPlus, Video, VideoOff, Volume2, X } from 'lucide-react';
+import { GAMES, isDeal, scoresOf, type GameView } from '../shared/table';
 import { REACTIONS, type RoomView, type VoiceMember } from '../shared/protocol';
 import { again, leaveTable, people, react, say, set, setIdeas, setPrefs, skipDeal, toast, useStore } from './store';
 import { num, pick, seatName, signed, t } from './i18n';
@@ -9,7 +8,8 @@ import { voice } from './rtc';
 import { sfx } from './sound';
 import { Avatar, Btn, Icon, Sheet, Switch, cx, tableSrc } from './ui';
 import { Rules } from './rules';
-import { OptsForm } from './Setup';
+import { OptsForm } from './Games';
+import { rotate } from './native';
 import { place, type Box } from './place';
 import { Playing, Seat } from './Play';
 import { Win } from './Win';
@@ -29,8 +29,9 @@ function Felt({ box }: { box: Box }) {
 
 export function TableScreen({ room }: { room: RoomView }) {
   const s = useStore(x => x), v = room.view, practice = !!s.practice, watching = room.mySeat < 0, [ref, box] = useBox();
-  if (box) box.lift = box.wide && practice && !!v && s.prefs.teach;
-  const [panel, setPanel] = useState<'menu' | 'quit' | 'emo' | 'score' | 'chat' | 'eyes' | null>(null), ch = `room:${room.code}`, inVoice = s.voiceCh === ch, members = practice ? [] : s.members, close = () => setPanel(null);
+  if (box) { box.lift = box.wide && practice && !!v && s.prefs.teach; box.tall = !box.wide && room.game === 'marriage' && !!v; }
+  const boss = !practice && (room.host === s.me || !!s.users[s.me]?.admin);
+  const [panel, setPanel] = useState<'menu' | 'quit' | 'emo' | 'score' | 'chat' | 'eyes' | 'ask' | null>(null), [sure, setSure] = useState(-1), ch = `room:${room.code}`, inVoice = s.voiceCh === ch, members = practice ? [] : s.members, close = () => setPanel(null);
   const mayTalk = !watching || room.talk.includes(s.me), round = 'size-10.5 bg-black/45 text-white backdrop-blur-md', chat = panel === 'chat', asked = room.asks.includes(s.me);
   useEffect(() => { if (chat && s.unsaid) set({ unsaid: 0 }); }, [chat, s.unsaid]);
   useEffect(() => { if (watching && s.members.some(m => m.sid === s.sid) && !mayTalk) voice.leave(); }, [mayTalk]);
@@ -39,7 +40,7 @@ export function TableScreen({ room }: { room: RoomView }) {
     <div className="sides fixed inset-0 z-20 text-white" style={{ background: `radial-gradient(75% 90% at 50% 38%, ${ROOM[s.prefs.table]}, #0a0b10 88%)` }}><div ref={ref} className="relative size-full overflow-hidden">
       {box && <>
         <Felt box={box} />
-        {v ? <Playing room={room} v={v} members={members} box={box} /> : !s.win && <Lobby room={room} members={members} box={box} />}
+        {v ? <Playing room={room} v={v} members={members} box={box} onAsk={() => setPanel('ask')} /> : !s.win && <Lobby room={room} members={members} box={box} />}
         <div className="top pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-2.5 *:pointer-events-auto [--pt:10px]">
           <div className="flex min-w-0 items-center gap-2">
             <Icon label={t('back')} className={round} onClick={() => (practice ? setPanel('quit') : set({ tableOpen: false }))}><ArrowLeft size={21} /></Icon>
@@ -59,11 +60,12 @@ export function TableScreen({ room }: { room: RoomView }) {
           </div>
         </div>
         {watching && v && <p className="bottom absolute bottom-0 left-0 z-20 m-2.5 flex items-center gap-2 rounded-full bg-black/45 px-4 py-2 text-sm font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('youWatch')}</p>}
-        {practice && v?.phase === 'deal' && <button onClick={skipDeal} className="bottom absolute right-0 bottom-0 z-40 m-3 h-10 rounded-full bg-white/18 px-5 font-semibold backdrop-blur-md">{t('skip')}</button>}
+        {practice && v && isDeal(v) && <button onClick={skipDeal} className="bottom absolute right-0 bottom-0 z-40 m-3 h-10 rounded-full bg-white/18 px-5 font-semibold backdrop-blur-md">{t('skip')}</button>}
         <Crowd room={room} box={box} />
         {!watching && !practice && room.asks.slice(0, 1).map(u => <div key={u} className="sheet absolute inset-x-0 top-16 z-40 mx-auto flex w-fit max-w-[92%] items-center gap-3 rounded-2xl bg-s1 py-2.5 pr-2.5 pl-3.5 text-ink shadow-2xl"><Avatar u={s.users[u]} size={36} /><span className="leading-tight font-medium">{t('xWantsTalk', s.users[u]?.name ?? '')}</span><Btn kind="soft" className="min-h-10 px-4" onClick={() => say({ t: 'allowTalk', uid: u, ok: false })}>{t('no')}</Btn><Btn className="min-h-10 px-4" onClick={() => say({ t: 'allowTalk', uid: u, ok: true })}>{t('allow')}</Btn></div>)}
         {panel === 'emo' && <><button aria-label={t('close')} className="absolute inset-0 z-30" onClick={close} /><div className="sheet absolute top-16 right-2.5 z-40 grid grid-cols-6 gap-0.5 rounded-3xl bg-black/75 p-2 backdrop-blur-xl max-sm:grid-cols-4">{REACTIONS.map(e => <button key={e} className="tapp size-12 text-[28px]" onClick={() => { react(e); close(); }}>{e}</button>)}</div></>}
         {chat && <TableChat room={room} box={box} onClose={close} />}
+        {room.hold && v && <Hold room={room} box={box} onAsk={() => setPanel('ask')} />}
         <Win box={box} />
       </>}
       {panel === 'score' && v && <Sheet title={t('score')} onClose={close}><Scores room={room} v={v} /></Sheet>}
@@ -71,17 +73,35 @@ export function TableScreen({ room }: { room: RoomView }) {
       {panel === 'menu' && <Sheet title={t('menu')} onClose={close}>
         <div className="r divide-y divide-line bg-s2 px-4">
           {practice ? <Switch on={s.prefs.teach} onChange={teach => setPrefs({ teach })} label={t('tutorTrain')} note={t('tutorTrainNote')} icon={<GraduationCap size={21} className="text-acc" />} /> : !watching && <Switch on={s.prefs.ideas} onChange={setIdeas} label={t('tutorReal')} note={t('tutorRealNote')} icon={<GraduationCap size={21} className="text-acc" />} />}
+          <button onClick={() => { close(); void rotate(); }} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><RotateCw size={21} className="text-acc" />{t('turnPhone')}</button>
           {inVoice && !box?.wide && <Switch on={s.cam} onChange={on => void voice.setCam(on)} label={t('camOn')} icon={<Video size={21} className="text-acc" />} />}
           <Switch on={s.prefs.sfx} onChange={x => setPrefs({ sfx: x })} label={t('sfx')} icon={<Volume2 size={21} className="text-acc" />} /><Switch on={s.prefs.music} onChange={x => setPrefs({ music: x })} label={t('music')} icon={<Music2 size={21} className="text-acc" />} />
         </div>
+        {!practice && v && <><h3 className="title mt-5 mb-3 text-lg">{t('playersT')}</h3><ul className="r divide-y divide-line bg-s2 px-4">{room.seats.map((p, i) => <li key={i} className="flex min-h-14 items-center gap-3"><Avatar u={p.uid ? s.users[p.uid] : null} name={seatName(p)} bot={!p.uid} size={36} /><span className="min-w-0 flex-1 truncate font-medium">{i === room.mySeat ? t('you') : p.uid ? s.users[p.uid]?.name ?? p.name : seatName(p)}</span>{!p.uid ? <Btn kind="soft" className="min-h-10 bg-s1! px-3.5" onClick={() => setPanel('ask')}><UserPlus size={17} />{t('call')}</Btn> : boss && i !== room.mySeat && <Btn kind={sure === i ? 'bad' : 'soft'} className={cx('min-h-10 px-3.5', sure !== i && 'bg-s1! text-bad!')} onClick={() => { if (sure !== i) return setSure(i); say({ t: 'kick', seat: i }); setSure(-1); close(); }}><UserMinus size={17} />{t('removeP')}</Btn>}</li>)}</ul></>}
         {!practice && room.host === s.me && <><h3 className="title mt-5 mb-3 text-lg">{t('tableOpts')}</h3><OptsForm game={room.game} opts={room.opts} live={!!v} onChange={opts => say({ t: 'opts', opts })} /></>}
         <h3 className="title mt-5 mb-3 text-lg">{t('rules')}</h3><Rules game={room.game} />
         <Btn kind="bad" className="mt-5 w-full" onClick={() => setPanel('quit')}><LogOut size={19} />{t('leave')}</Btn></Sheet>}
       {panel === 'quit' && <Sheet title={t('leaveQ')} onClose={close}><p className="text-mute">{t(practice ? 'leavePractice' : v && !watching ? 'leavePlay' : 'leaveLobby')}</p><div className="mt-5 flex gap-3"><Btn kind="soft" className="flex-1" onClick={close}>{t('stay')}</Btn><Btn kind="bad" className="flex-1" onClick={() => { close(); leaveTable(); }}>{t('leave')}</Btn></div></Sheet>}
+      {panel === 'ask' && <AskSheet room={room} onClose={close} />}
     </div></div>
   );
 }
 
+/** Somebody left for good. The match stands still until a new player sits down or the bot takes the cards. */
+function Hold({ room, box, onAsk }: { room: RoomView; box: Box; onAsk: () => void }) {
+  const skew = useStore(s => s.skew), [, tick] = useState(0), left = Math.max(0, Math.ceil((room.due - skew - Date.now()) / 1000));
+  useEffect(() => { const i = setInterval(() => tick(x => x + 1), 500); return () => clearInterval(i); }, []);
+  return (
+    <div role="dialog" aria-label={t('holdTitle', room.hold!.name)} className="sheet absolute left-1/2 z-35 w-80 max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-[#12131c]/96 p-4.5 text-center shadow-2xl" style={{ top: box.wide ? '50%' : '42%' }}>
+      <h3 className="title text-xl">{t('holdTitle', room.hold!.name)}</h3><p className="mt-1 leading-snug text-white/75">{t('holdNote')}</p><p className="mt-1.5 text-sm font-semibold text-gold">{t('holdWait', num(left))}</p>
+      {room.mySeat >= 0 && <div className="mt-3.5 flex gap-2.5"><Btn kind="soft" className="min-h-11 flex-1 bg-white/14! px-3 text-white!" onClick={() => say({ t: 'resume' })}><Bot size={18} />{t('botOn')}</Btn><Btn className="min-h-11 flex-1 px-3" onClick={onAsk}><UserPlus size={18} />{t('callFriends')}</Btn></div>}
+    </div>
+  );
+}
+function AskSheet({ room, onClose }: { room: RoomView; onClose: () => void }) {
+  const s = useStore(x => x), free = people(s).filter(u => !room.seats.some(x => x.uid === u.id));
+  return <Sheet title={t('whom')} onClose={onClose}><p className="mb-2 text-mute">{t('code')} <b className="title text-lg text-ink">{num(room.code)}</b></p>{free.length ? <ul className="divide-y divide-line">{free.map(u => <InviteRow key={u.id} id={u.id} />)}</ul> : <p className="text-mute">{t('nobodyLeft')}</p>}</Sheet>;
+}
 /** What people who only watch say or send. They have no seat, so it floats in at the side. */
 function Crowd({ room, box }: { room: RoomView; box: Box }) {
   const { bubbles, reacts, users } = useStore(s => s), out = Object.values(bubbles).filter(b => !room.seats.some(x => x.uid === b.uid)).slice(-3), emo = reacts.filter(r => r.seat < 0);
@@ -97,14 +117,14 @@ function TableChat({ room, box, onClose }: { room: RoomView; box: Box; onClose: 
     <aside aria-label={t('tableChat')} className={cx('sheet absolute z-40 flex flex-col bg-black/80 backdrop-blur-xl', box.wide ? 'inset-y-0 right-0 w-76 max-w-[45%]' : 'inset-x-0 bottom-0 h-[52%] rounded-t-3xl')}>
       <header className="flex items-center justify-between py-1 pr-1.5 pl-4"><b className="font-semibold">{t('tableChat')}</b><Icon label={t('close')} onClick={onClose}><X size={21} /></Icon></header>
       <div className="noscroll min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 pb-2">{!room.said.length && <p className="pt-6 text-center text-white/60">{t('noMsgs')}</p>}{room.said.map(m => <div key={m.id} className="flex items-start gap-2.5"><Avatar u={users[m.uid]} size={28} /><p className="min-w-0 leading-snug wrap-anywhere"><b className={cx('font-semibold', m.uid === me ? 'text-gold' : 'text-white/65')}>{m.uid === me ? t('you') : users[m.uid]?.name}</b><br />{m.text}</p></div>)}<div ref={end} /></div>
-      <form className="bottom flex gap-2 p-2.5 [--pb:10px]" onSubmit={e => { e.preventDefault(); const x = text.trim(); if (x && say({ t: 'say', text: x })) setText(''); }}><input aria-label={t('sayHere')} value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder={t('sayHere')} className="h-11 min-w-0 flex-1 rounded-full bg-white/14 px-4 outline-none placeholder:text-white/50" /><button aria-label={t('send')} disabled={!text.trim()} className="btn main size-11 min-h-0 shrink-0 rounded-full! p-0"><SendHorizontal size={19} /></button></form>
+      <form className="bottom flex gap-2 p-2.5 [--pb:10px]" onSubmit={e => { e.preventDefault(); const x = text.trim(); if (x && say({ t: 'say', text: x })) setText(''); }}><input aria-label={t('sayHere')} value={text} onChange={e => setText(e.target.value)} maxLength={200} placeholder={t('sayHere')} className="h-11 min-w-0 flex-1 rounded-full bg-white/14 px-4 outline-none placeholder:text-white/50" /><button aria-label={t('send')} disabled={!text.trim()} onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} className="btn main size-11 min-h-0 shrink-0 rounded-full! p-0"><SendHorizontal size={19} /></button></form>
     </aside>
   );
 }
 
 function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[]; box: Box }) {
   const s = useStore(x => x), practice = !!s.practice, watching = room.mySeat < 0, host = practice || room.host === s.me, g = GAMES[room.game], [ask, setAsk] = useState(false);
-  const chairs = practice ? room.seats.length : Math.min(g.max, Math.max(4, room.seats.length + 1)), free = people(s).filter(u => !room.seats.some(x => x.uid === u.id)), res = room.result;
+  const chairs = practice ? room.seats.length : Math.min(g.max, Math.max(4, room.seats.length + 1)), res = room.result;
   return (
     <>
       {Array.from({ length: chairs }, (_, i) => {
@@ -117,9 +137,9 @@ function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[];
           : !practice && <div><p className="text-sm text-white/65">{t('code')}</p><p className="title text-5xl tracking-[.14em]">{num(room.code)}</p></div>}
         {host ? <Btn className="min-h-12 px-9 text-lg" onClick={again}>{t(res ? 'again' : 'start')}</Btn> : <p className="rounded-full bg-black/45 px-5 py-2.5 font-medium">{t('hostStarts', s.users[room.host]?.name ?? '')}</p>}
         {!practice && host && room.seats.length < g.max && <button onClick={() => { sfx('tap'); say({ t: 'bot' }); }} className="tapp flex min-h-10 items-center gap-2 rounded-full bg-black/40 px-4 text-[15px] font-semibold"><Bot size={18} />{t('addBot')}</button>}
-        {!practice && room.seats.length < g.min && <p className="text-[13px] text-white/65">{room.game === 'callbridge' ? t('botsFill') : ''}</p>}
+        {!practice && room.seats.length < g.min && <p className="text-[13px] text-white/65">{g.min === 4 ? t('botsFill') : ''}</p>}
       </div>
-      {ask && <Sheet title={t('whom')} onClose={() => setAsk(false)}>{free.length ? <ul className="divide-y divide-line">{free.map(u => <InviteRow key={u.id} id={u.id} />)}</ul> : <p className="text-mute">{t('nobodyLeft')}</p>}</Sheet>}
+      {ask && <AskSheet room={room} onClose={() => setAsk(false)} />}
     </>
   );
 }
@@ -130,5 +150,5 @@ function InviteRow({ id }: { id: string }) {
 function Scores({ room, v }: { room: RoomView; v: GameView }) {
   const sc = scoresOf(v), name = (i: number) => (i === v.me ? t('you') : seatName(room.seats[i]));
   if (v.kind === 'teenpatti') return <ol className="divide-y divide-line">{room.seats.map((_, i) => i).sort((a, b) => v.chips[b] - v.chips[a]).map(i => <li key={i} className="flex py-2.5"><span className="flex-1 font-medium">{name(i)}</span><span className="w-24 text-right text-mute">{num(v.chips[i])}</span><b className="w-20 text-right">{signed(sc[i])}</b></li>)}</ol>;
-  return <table className="w-full table-fixed text-center"><thead><tr>{room.seats.map((_, i) => <th key={i} className="truncate px-1 pb-2.5 font-semibold text-mute">{name(i)}</th>)}</tr></thead><tbody>{v.scores.map((r, k) => <tr key={k} className="border-t border-line">{r.map((x, i) => <td key={i} className={cx('py-2', x < 0 && 'text-bad')}>{signed(x)}</td>)}</tr>)}<tr className="title border-t-2 border-acc text-lg">{cbTotals(v.scores).map((x, i) => <td key={i} className="py-2.5">{signed(x)}</td>)}</tr></tbody></table>;
+  return <table className="w-full table-fixed text-center"><thead><tr>{room.seats.map((_, i) => <th key={i} className="truncate px-1 pb-2.5 font-semibold text-mute">{name(i)}</th>)}</tr></thead><tbody>{v.scores.map((r, k) => <tr key={k} className="border-t border-line">{r.map((x, i) => <td key={i} className={cx('py-2', x < 0 && 'text-bad')}>{signed(x)}</td>)}</tr>)}<tr className="title border-t-2 border-acc text-lg">{sc.map((x, i) => <td key={i} className="py-2.5">{signed(x)}</td>)}</tr></tbody></table>;
 }

@@ -1,28 +1,41 @@
 import { Component, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
-import { applyPrefs, connect, endPractice, findServer, get, openTarget, set, useStore } from './store';
+import { applyPrefs, back, connect, endPractice, findServer, get, openTarget, set, useStore, type Page } from './store';
 import { onBack, tableMode } from './native';
 import { wakeSound } from './sound';
 import { t } from './i18n';
-import { Avatar, Btn, cx, loadArt } from './ui';
+import { Avatar, Btn, Logo, cx, loadArt } from './ui';
 import { Login } from './Login';
 import { Main } from './Home';
-import { Person } from './Friends';
+import { Find, Person } from './Friends';
 import { Chat } from './Chat';
-import { Settings } from './Settings';
+import { GroupPage, NewGroup } from './Group';
+import { CardRoom, GamePage } from './Games';
+import { Compose, PostPage } from './Feed';
+import { Notes } from './Notes';
+import { Admin } from './Admin';
+import { Solitaire } from './Solitaire';
+import { CardSettings, Settings } from './Settings';
 import { TableScreen } from './Table';
 import { CallScreen } from './Call';
 
+function Screen({ p }: { p: Page }) {
+  switch (p.k) {
+    case 'cards': return <CardRoom />; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
+    case 'chat': return <Chat conv={p.id} />; case 'group': return <GroupPage id={p.id} />; case 'newGroup': return <NewGroup />;
+    case 'settings': return <Settings />; case 'cardSettings': return <CardSettings />; case 'notes': return <Notes />; case 'find': return <Find />;
+    case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />;
+  }
+}
 function App() {
-  const { token, ready, room, tableOpen, chat, person, settings, link, server } = useStore(s => s), table = !!room && tableOpen;
+  const { token, ready, room, tableOpen, stack, person, link, server } = useStore(s => s), table = !!room && tableOpen;
   useEffect(() => { loadArt(); void findServer(); connect(); }, []);
   useEffect(() => { tableMode(table); }, [table]);
   return (
     <>
-      <div className={cx('h-full', table && 'invisible')}>{!token || !server ? <Login /> : ready ? <Main /> : <div className="grid h-full place-items-center p-8 text-center"><div><img src="/icon-192.png" alt="" className="mx-auto size-24 rounded-[26px]" /><p className="title mt-4 text-3xl">{t('app')}</p><p className="mt-1 text-mute">{link === 'off' ? t('e_net') : t('connecting')}</p></div></div>}</div>
-      {settings && <Settings />}
-      {chat && <Chat key={chat} conv={chat} />}
+      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : ready ? <Main /> : <div className="grid h-full place-items-center p-8 text-center"><div><img src="/icon-192.png" alt="" className="mx-auto mb-5 size-24 rounded-[26px]" /><Logo h={52} /><p className="mt-1 text-mute">{link === 'off' ? t('e_net') : t('connecting')}</p></div></div>}</div>
+      {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
       {table && <TableScreen room={room} />}
       {person && <Person id={person} />}
       <CallScreen /><Toast />
@@ -35,7 +48,7 @@ function Toast() {
 }
 onBack(() => {
   const s = get();
-  if (s.person) set({ person: null }); else if (s.chat) set({ chat: null }); else if (s.tableOpen) s.practice ? endPractice() : set({ tableOpen: false }); else if (s.settings) set({ settings: false }); else if (s.token && s.tab !== 'home') set({ tab: 'home' }); else return false;
+  if (s.person) set({ person: null }); else if (s.tableOpen) s.practice ? endPractice() : set({ tableOpen: false }); else if (s.stack.length) back(); else if (s.token && s.tab !== 'home') set({ tab: 'home' }); else return false;
   return true;
 });
 class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {

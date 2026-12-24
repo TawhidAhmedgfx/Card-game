@@ -2,7 +2,7 @@
 interface Shell {
   table(on: boolean): void; minimize(): void; speak(text: string, lang: string): void; buzz(ms: number): void; bars(color: string, light: boolean): void;
   signIn(server: string, token: string): void; signOut(): void; language(lang: string): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
-  callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string;
+  callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string; update(url: string, version: string): void; rotate(): void;
 }
 const shell = (globalThis as any).Shell as Shell | undefined;
 export const isApp = !!shell;
@@ -25,6 +25,14 @@ export const callAudio = (on: boolean, speaker = true) => { safe(() => shell!.ca
 export const takeOpen = () => safe(() => shell!.takeOpen(), '');
 export const clearNotices = () => { safe(() => shell!.clearNotices(), undefined); };
 export const appVersion = () => safe(() => shell!.version(), __VERSION__);
+/** Downloads and installs a new version. Android asks the person once. */
+export const startUpdate = (url: string, version: string) => safe(() => { shell!.update(url, version); return true; }, false);
+export function onUpdate(cb: (state: string) => void) { (globalThis as any).onShellUpdate = cb; }
+/** Turns the screen even when the phone's own auto-rotate is off. */
+export async function rotate() {
+  if (shell) return void safe(() => shell.rotate(), undefined);
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); await (screen.orientation as any).lock(screen.orientation.type.startsWith('portrait') ? 'landscape' : 'portrait'); } catch { /* this browser cannot */ }
+}
 export function onBack(cb: () => boolean) { (globalThis as any).onShellBack = () => { if (!cb()) safe(() => shell!.minimize(), undefined); }; }
 export function onActive(cb: (on: boolean) => void) { (globalThis as any).onShellActive = cb; }
 export function onOpen(cb: (target: string) => void) { (globalThis as any).onShellOpen = () => { const o = takeOpen(); if (o) cb(o); }; }

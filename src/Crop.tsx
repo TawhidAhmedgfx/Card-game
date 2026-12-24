@@ -10,7 +10,7 @@ const OUT = 512;
 export const choosePicture = (done: (f: File) => void) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => i.files?.[0] && done(i.files[0]); i.click(); };
 
 /** Drag, pinch or use the slider. What you see in the circle is exactly what gets saved. */
-export function Crop({ file, onClose }: { file: File; onClose: () => void }) {
+export function Crop({ file, onClose, to = '/api/avatar' }: { file: File; onClose: () => void; to?: string }) {
   const [img, setImg] = useState<HTMLCanvasElement | null>(null), [view, setView] = useState({ x: 0, y: 0, z: 1 }), [busy, setBusy] = useState(false), canvas = useRef<HTMLCanvasElement>(null), side = Math.min(innerWidth - 40, innerHeight - 330, 380);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   useEffect(() => {
@@ -42,7 +42,7 @@ export function Crop({ file, onClose }: { file: File; onClose: () => void }) {
     try {
       const c = document.createElement('canvas'); c.width = c.height = OUT; paint(c, OUT);
       const blob = await new Promise<Blob | null>(r => c.toBlob(r, 'image/jpeg', 0.86)); if (!blob) throw new Error('no picture');
-      await api('/api/avatar', blob, false); sfx('good'); toast(t('picSaved')); onClose();
+      await api(to, blob, false); sfx('good'); toast(t('picSaved')); onClose();
     } catch (e) { console.error(e); toast(e instanceof ApiError ? e.message : t('picBad'), { bad: true }); setBusy(false); }
   };
   return (

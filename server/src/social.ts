@@ -204,7 +204,7 @@ export class Social {
         else if (LIKES.includes(m.e)) { const had = this.rows('SELECT 1 FROM likes WHERE post=? AND uid=?', r.id, uid).length; this.sql.exec('INSERT OR REPLACE INTO likes VALUES(?,?,?)', r.id, uid, m.e); if (!had && !this.rows("SELECT 1 FROM notes WHERE uid=? AND kind='like' AND sender=? AND ref=?", r.uid, uid, String(r.id)).length) this.note(r.uid, 'like', uid, String(r.id), m.e); }
         this.stat(r, uid); return true;
       }
-      case 'comments': { const r = this.get(m.id, uid); if (r) { const l = this.comments(r.id).filter(c => !this.barred(uid, c.uid)); reply({ t: 'comments', id: r.id, list: l, users: this.users(l.map(c => c.uid)) }); } return true; }
+      case 'comments': { const r = this.get(m.id, uid), l = r ? this.comments(r.id).filter(c => !this.barred(uid, c.uid)) : []; reply({ t: 'comments', id: Number(m.id) || 0, post: r ? this.toPost(r, uid) : null, list: l, users: this.users([...(r ? [r.uid] : []), ...l.map(c => c.uid)]) }); return true; }
       case 'comment': {
         const r = this.get(m.id, uid), text = String(m.text ?? '').trim().slice(0, 500); if (!r || !text) return true; if (this.tooMuch(uid, 'comment', 120)) { err('slow_down'); return true; }
         const c = this.sql.exec<any>('INSERT INTO comments(post, uid, text, at) VALUES(?,?,?,?) RETURNING id, post, uid, text, at', r.id, uid, text, Date.now()).one() as Comment, user = h.getUser(uid)!;
