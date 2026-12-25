@@ -19,7 +19,9 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 | `src/dz/heat.ts`, `quality.ts` | the heat guard, cool mode, what each quality level costs |
 | `src/dz/town.ts`, `green.ts`, `look.ts`, `fx.ts` | town, ground, water, plants, sky and light, smoke, sparks, blood |
 | `src/dz/Lobby.tsx`, `square.ts`, `Hud.tsx`, `Tune.tsx`, `Editor.tsx` + `panel.ts` (arranging the buttons), `Result.tsx`, `map.ts`, `overlay.ts` | screens |
-| `dzpack/` | 38 MB for the phone, served under `/dz/`, kept in Cache Storage, checked by SHA-256. Not in the APK and not in `files.json` |
+| `src/dz/quality.ts`, `heat.ts`, `ao.ts` | the four qualities, the guard that steps down, soft shade in corners (Ultra) |
+| `src/dz/cars.ts`, `shared/dz/car.ts` | vehicles: shape, dents and soot, health, driving |
+| `dzpack/` | the pack for the phone, served under `/dz/`, kept in Cache Storage, checked by SHA-256. Not in the APK and not in `files.json`. `fine/` (15 MB) is fetched only by who chooses High or Ultra |
 | `tools/dz/` | the scripts that make `dzpack/` |
 
 ## Decisions
@@ -27,15 +29,39 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 - **Enemies think on the phones.** 65 of them on the server would use up the free plan. The nearest phone leads each one; the server checks distance, line of sight, speed of fire and damage, and hands them over when that phone is gone.
 - **Light is baked** for every point of the town: sky, sun by day, sun in the evening, lamps. Real shadows only near the player.
 - **People:** Microsoft Rocketbox. One skeleton for men, one for women; clothes, heads and gear combine freely. Shoes belong to the trousers.
-- **Vehicles:** the driver's phone says where a vehicle is. Bots of the squad ride along. Nobody shoots from a vehicle.
+- **Vehicles:** the driver's phone says where a vehicle is. Bots of the squad ride along. Nobody shoots from a vehicle. Since 3.1.1 they have health (`RIDES` in `config.ts`; the server keeps it): walls, bullets and bombs hurt them, below 0 they burn for 5 seconds and explode. Who is thrown off by a crash takes a little damage, never the last of it.
 - **Graphics drivers are not trusted.** Two faults were seen on the Android emulator, both only in the pictures: a stack of packed pictures (`town-color.ktx2`) came out black, and tables written as constants into a shader mixed with its other values. So `pack.ts` looks at the stack before every match and unpacks it into a plain one when it is black (`localStorage 'dz-plain' = '1'` forces that), and tables go into shaders as uniforms. Never write `const float X[8] = ...` in a shader here.
 - **Zombies drop their numbers on weak phones** (fewer people drawn), never in the rules.
 - Public matches fill up with bots after 7 seconds (14 when several parties wait). The result says who was one.
+
+## Pictures (3.1.1)
+- **Four levels that differ on purpose.** Low: small picture, no relief on walls. Medium (standard): relief within 26 m, sharpness .62 of the screen's points. High: the close-up pack (`fine/`), relief to 55 m, soft shadows. Ultra: full sharpness, relief to 110 m that also shows in the shade, soft dark corners (`ao.ts`), skin and cloth up close. "এখন" in the settings shows what is really drawn now; at High and Ultra the guard asks before it steps down.
+- `fine/sharp.ktx2` holds 11 surfaces in a better format (UASTC). `mend()` in `pack.ts` puts them over the same layers of the big stack. The order is fixed by `SHARP` in `town.ts` and `tools/dz/fine.py`.
+- Shadows touch the feet: small bias, no extra distance for people. Light fades out where the sun only grazes a wall, there the shadow picture would draw stripes.
+- Phones on an older version load the newest pack too. So the pack must stay readable for them: never move doors, panes, spots or solids, never change the size of `icons.webp`.
+
+## Stairs, roofs, camera (3.1.1)
+`test/stairs.test.ts` walks all 113 staircases up and down at three speeds. Grass never grows through a floor, soles stand on the drawn step, the camera keeps 15 cm from walls. A wall below 95 cm is stepped over while running (`LOW_WALL`).
+
+## Shooting, reloading, delay (3.1.1)
+- A shot is tested against the body as the shooter saw it: the server keeps the last places of everybody and looks back by his delay. `touch()` in `match.ts` had a wrong sign and counted only one end of every limb; now 960 of 960 clear hits count at 50, 150 and 300 ms.
+- A reload counts by the clock of the server, a late or early message never loses it: 1,000 reloads each at 50 to 600 ms, none lost.
+- The referee speaks 12 times a second (8 before), others are shown about 115 ms late (230 before). Matches open near the players (`nearest`, for Bangladesh Singapore).
 
 ## Heat (3.1)
 Everybody gets 30 pictures a second, also at High; 45 and 60 are a choice. The picture has at most 1.5 × the points of the screen's CSS size at High, 1.2 at Medium, more only at Ultra; words and buttons are HTML and stay sharp. No multisampling except at Ultra. The guard (`heat.ts`) steps down points, shadows, grass, view and far people when pictures come late, and stays down for the match. Far people move less often, enemies think 6 to 11 times a second, the small map and the crosshair are drawn only when they change, nothing is drawn behind settings, the big map or the button editor. In the background and after the match everything rests: drawing, clocks, sound, microphone.
 
 Work at High on a screen of 914 × 411 (Galaxy S20 FE), per second, 3.0.0 → 3.1.0, estimated with a software renderer: street −91%, bazaar −88%, field −87% drawing time; points −77%; drawing calls and triangles −46 to −50%. **The real heat of a phone was never measured.**
+
+Again for 3.1.1, whole picture on the same screen, milliseconds of the software renderer without smoothing (less is cooler; the test machine is shared, so ±15%):
+
+| | Points | Street | Bazaar | Field |
+|---|---|---|---|---|
+| 3.1.0 High | 0.97 M | 3930 | 4130 | 3120 |
+| 3.1.1 Low | 0.65 M | 2030 | 1590 | 1340 |
+| **3.1.1 Medium (standard)** | 0.99 M | 2890 | 2890 | 2300 |
+| 3.1.1 High | 1.66 M | 6570 | 7920 | 6190 |
+| 3.1.1 Ultra | 2.59 M | 11340 | 14550 | 11200 |
 
 ## Bodies, clothes, hands (3.1)
 - `tools/dz/people.py` parts clothes by the pieces of their picture (UV islands, table `FIX`), sews hidden bands to waists, necks and necklines, evens out painted-in shade and prints, and stores how far every top stands off the body (`r`). In the app `people.ts` tucks trousers into any top and leaves out what nobody can see. A person is shown only when all his pictures are there (`Person.ready`).
