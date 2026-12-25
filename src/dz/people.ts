@@ -1,7 +1,7 @@
 import { BackSide, BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, DoubleSide, FloatType, FrontSide, Group, InterleavedBufferAttribute, Matrix4, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, ShaderChunk, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4, type IUniform, type Material, type Object3D, type Texture } from 'three';
 import { open, texture } from './pack';
 import { B, Body, N, Pose, REST } from './motion';
-import { fine, FINER, LEATHER, WEAVE } from './town'; import { Q } from './quality';
+import { AO, AO_PARS } from './ao'; import { fine, FINER, LEATHER, WEAVE } from './town'; import { Q } from './quality';
 import { wear } from './wear';
 
 /** Real people: clothes, heads, hair and gear share one skeleton per sex, so everything can be combined. */
@@ -66,15 +66,15 @@ function segments(sex: 0 | 1) {
 type Uni = { uSkin: IUniform<Color>; uTone: IUniform<Color>; uTop: IUniform<Color>; uLow: IUniform<Color>; uHair: IUniform<Color>; uZed: IUniform<number>; uWet: IUniform<number>; uHurt: IUniform<number[]>; uA: IUniform<Vector4[]>; uB: IUniform<Vector4[]>; uFade: IUniform<number>; uLit: IUniform<Vector4>; uMed: IUniform<Vector4>; uNeck: IUniform<number>; /** how far below the neck the inside of the top can be seen: a kameez flies open, of the others only collar and sleeves. Elsewhere the corner of a front would show through the back */ uIn: IUniform<number>; /** a cap under a helmet is left out: above this height, and in front of this; and a scarf below this, when a vest is worn over it */ uCap: IUniform<Vector3> };
 /** Clothes and skin take any colour; wounds, bandages, dirt and the dead skin of zombies are painted in the shader, so no extra pictures are needed. */
 function dress(m: MeshStandardMaterial | MeshLambertMaterial, kind: Part['k'], u: Uni, hurt: boolean) {
-  const near = Q.pbr && (kind === 'body' || kind === 'gear') ? fine() || 0 : 0; m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, near ? FINER : {});
+  const near = Q.pbr && kind !== 'hair' ? fine() || 0 : 0; m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u, near ? FINER : {}, near > 1 ? AO : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vRest;').replace('#include <begin_vertex>', `vec3 transformed = position; vRest = vec4(position * 2.2, 0.);\n#ifdef PIECE\nvRest.w = floor(piece * 32767. / 8000. + .5);\n#endif`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(normal);').replace('#include <common>', '#include <common>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec4 vRest; uniform vec3 uSkin, uTone, uTop, uLow, uHair; uniform vec4 uMed; uniform float uNeck, uIn; uniform vec3 uCap; uniform float uZed, uWet, uFade; uniform vec4 uLit; uniform float uHurt[${SEG.length}]; uniform vec4 uA[${SEG.length}], uB[${SEG.length}];
 float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float gRough = .9;${near ? ' precision highp sampler2DArray; uniform sampler2DArray tFine;' : ''}`)
+float gRough = .9;${near ? ' precision highp sampler2DArray; uniform sampler2DArray tFine;' : ''}${near > 1 ? AO_PARS : ''}`)
       .replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); vec3 C = tx.rgb; float skin = 0.;
 ${kind === 'hair' ? 'if (tx.a < .42) discard; C = mix(min(C * uHair * 9., vec3(.05)), min(C, vec3(.12)), .1); gRough = .88;' : ''}
 ${kind === 'head' ? `if (vRest.y > uCap.x || (vRest.z > uCap.y && vRest.y > uCap.x - .045) || vRest.y < uCap.z) discard; skin = tx.a; float lum = dot(C, vec3(.3, .59, .11)); C = mix(mix(C, uHair * (lum * 5. + .25), .7 * (1. - smoothstep(.02, .10, lum))), mix(C / uTone, vec3(1.), .8 * smoothstep(.05, .16, lum) * (1. - smoothstep(uNeck - .01, uNeck + .06, vRest.y))) * uSkin, skin); gRough = mix(.75, .52, skin);` : ''}
@@ -88,11 +88,11 @@ for (int i = 0; i < ${SEG.length}; i++) if (uHurt[i] > .5) { vec3 a = uA[i].xyz,
   if (d < uA[i].w && L > -.01 && L < l + .01) { if (uHurt[i] > 1.5) { float r = fract(L * 26. + atan(p.x, p.z) * .32), n = n3(vRest.xyz * 60.); C = mix(vec3(.80, .77, .70), vec3(.62, .58, .50), smoothstep(.82, 1., r) + n * .22); float w = smoothstep(.05, .0, length(p - ab * .5 - vec3(0., 0., uA[i].w * .55)) - .02); C = mix(C, vec3(.45, .05, .04), w * .6); skin = 0.; gRough = .95; }
     else { float n = n3(vRest.xyz * 32.); C = mix(C, vec3(.22, .012, .01), smoothstep(.42, .62, n) * .9); gRough = mix(gRough, .3, smoothstep(.5, .7, n)); } } }
 #endif
-${near ? `{ vec3 p = vRest.xyz, w = abs(cross(dFdx(p), dFdy(p))); vec2 q = w.x > w.y && w.x > w.z ? p.zy : w.z > w.y ? p.xy : p.xz; float shoe = ${kind === 'body' ? 'step(2.5, vRest.w)' : '0.'}, k = 1. - skin; vec4 F = texture(tFine, vec3(q * mix(${kind === 'gear' ? '5.' : '6.3'}, 5., shoe), mix(${WEAVE}., ${LEATHER}., shoe))) * 2. - 1.; C *= 1. + F.b * ${near > 1 ? '.62' : '.45'} * k; gRough = clamp(gRough + F.a * .35 * k, .1, 1.); }` : ''}
+${near ? `{ vec3 p = vRest.xyz, w = abs(cross(dFdx(p), dFdy(p))); vec2 q = w.x > w.y && w.x > w.z ? p.zy : w.z > w.y ? p.xy : p.xz; float shoe = ${kind === 'body' ? 'step(2.5, vRest.w)' : '0.'}, k = 1. - skin; vec4 F = texture(tFine, vec3(q * mix(${kind === 'gear' ? '5.' : '6.3'}, 5., shoe), mix(${WEAVE}., ${LEATHER}., shoe))) * 2. - 1.; C *= 1. + F.b * ${near > 1 ? '.62' : '.45'} * k; gRough = clamp(gRough + F.a * .35 * k, .1, 1.); if (skin > .02) { float a = n3(p * 46.), b = n3(p * 170.), c2 = n3(p * 15.); C = mix(C, C * vec3(1.03 + .1 * c2, .93 + .1 * a, .9 + .12 * b) * (.9 + .16 * a * b + .06 * b), skin * ${near > 1 ? '1.' : '.7'}); gRough = mix(gRough, .4 + .22 * b, skin); } }` : ''}
 C *= 1. - uWet * .35; gRough = mix(gRough, .35, uWet * .6); if (uFade < .99) { vec2 q = mod(gl_FragCoord.xy, 4.); if (fract(dot(floor(gl_FragCoord.xy), vec2(.7548776, .5698402))) > uFade) discard; }
 diffuseColor.rgb *= C;`)
       .replace('float roughnessFactor = roughness;', 'float roughnessFactor = gRough;');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', `dzSky = uLit.x; dzSpec = uLit.x${kind === 'hair' ? ' * .08' : ''}; dzSunB = uLit.y; dzAdd = vec3(1., .9, .78) * uLit.z + vec3(1., .66, .34) * uLit.w;\n#include <lights_fragment_begin>`).replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0', 'dzn(texture2D(normalMap, vNormalMapUv))')).replace('void main() {', 'vec3 dzn(vec4 t){ vec2 p = t.ra * 2. - 1.; return vec3(p, sqrt(max(.05, 1. - dot(p, p)))); }\nvoid main() {');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', `dzSky = uLit.x; dzSpec = uLit.x${kind === 'hair' ? ' * .08' : ''}; dzSunB = uLit.y; dzAdd = vec3(1., .9, .78) * uLit.z + vec3(1., .66, .34) * uLit.w;${near > 1 ? ' { float o = dzOpen(); dzSky *= o; dzAdd *= o; dzSpec *= o; }' : ''}\n#include <lights_fragment_begin>`).replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0', 'dzn(texture2D(normalMap, vNormalMapUv))')).replace('void main() {', 'vec3 dzn(vec4 t){ vec2 p = t.ra * 2. - 1.; return vec3(p, sqrt(max(.05, 1. - dot(p, p)))); }\nvoid main() {');
     if (kind === 'body') s.vertexShader = s.vertexShader.replace('varying vec4 vRest;', '#define PIECE\nattribute float piece;\nvarying vec4 vRest;');
   };
   m.defines = { ...(m.defines ?? {}), ...(u.uZed.value ? { ZED: 1 } : {}), ...(hurt ? { HURT: 1 } : {}) }; m.customProgramCacheKey = () => `p${kind}${u.uZed.value ? 'z' : ''}${hurt ? 'h' : ''}${near}`;
