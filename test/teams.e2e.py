@@ -70,4 +70,7 @@ with sync_playwright() as pw:
     for p in P: until('in the round', lambda: p.evaluate("window.__dz?.hud.phase==='play'&&!!__dz.hud.duel"), 180)
     ok('all four stand in the small place'); A.wait_for_timeout(1200); shot(A, 'two_ready'); print(A.evaluate("JSON.stringify([__dz.hud.duel,[...__dz.men.values()].map(m=>[m.name,m.team,Math.round(m.x),Math.round(m.z)])])"))
     until('the round begins for all', lambda: all(p.evaluate("__dz.hud.duel.ph==='fight'") for p in P), 40); shot(A, 'two_fight'); shot(C, 'two_fight_c')
+    mine_ = A.evaluate('__dz.me.team'); foes = [p for p in (B, C, D) if p.evaluate('__dz.me.team') != mine_]; mate = [p for p in (B, C, D) if p not in foes][0]
+    for p in foes: p.evaluate("()=>{const e=document.querySelector('[data-dz] button[aria-label=\"সেটিংস\"]');e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))}"); b(p, 'বের হও').last.wait_for(); b(p, 'বের হও').last.evaluate('e=>e.click()'); p.wait_for_timeout(900); q = b(p, 'বের হও'); q.last.evaluate('e=>e.click()') if q.count() else None
+    b(A, 'আবার খেলো').wait_for(timeout=60000); ok('who stays wins, and the result comes'); A.wait_for_timeout(1500); shot(A, 'two_result'); b(A, 'আবার খেলো').click(); A.get_by_text('রুম কোড').first.wait_for(); until('back in the room, the same team', lambda: inside(red(A) if mine_ == 0 else blue(A), 'Tawhid')); shot(A, 'two_again')
     print(errors[:5]); ok('no errors', not errors); print(f'ALL {len(done)} CHECKS PASSED')
