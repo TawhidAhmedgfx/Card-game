@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Pause, Play as Go, Smartphone, X } from 'lucide-react';
 import { back, get, hook, leaveArena, set, toast, useStore } from '../store'; import { getLang, t } from '../i18n'; import { rotate } from '../native'; import { voice } from '../rtc'; import { audio, matchHush } from '../sound'; import { cx } from '../ui';
-import type { Row } from '../../shared/dz/match'; import { fetchAll, plan, setBase } from './pack'; import { applyQuality, autoPreset, onSettings, S, tune } from './settings'; import { T } from './words'; import { Game } from './game'; import { Hud, loadIcons, useHud, type Talk } from './Hud'; import { Editor, Tune } from './Tune'; import LobbyView from './Lobby'; import { Result } from './Result'; import { DzMark, cover } from './Mark';
+import type { Row } from '../../shared/dz/match'; import { fetchAll, plan, setBase } from './pack'; import { applyQuality, autoPreset, onSettings, S, tune } from './settings'; import { T } from './words'; import { Game } from './game'; import { Hud, loadIcons, useHud, type Talk } from './Hud'; import { Tune } from './Tune'; import { Editor, editor } from './Editor'; import LobbyView from './Lobby'; import { Result } from './Result'; import { DzMark, cover } from './Mark';
 import './dz.css';
 const W = () => T[getLang()], n = (v: number | string) => getLang() === 'en' ? String(v) : String(v).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[+d]!), mb = (b: number) => n((b / 1048576).toFixed(b > 1e7 ? 0 : 1));
 const touchy = () => matchMedia('(pointer: coarse)').matches;
@@ -43,7 +43,7 @@ function Match({ talk }: { talk: { mode: 'off' | 'team' | 'all'; next: () => voi
   useEffect(() => { g?.hide(s.away); }, [g, s.away]); useEffect(() => { if (!g || !open) return; g.cover = true; return () => { g.cover = false; }; }, [g, open]);  // nobody sees the town behind the settings
   // settings stop the hands; a mouse is set free
   useEffect(() => { if (!g) return; const hold = !!open || s.leaving; if (hold) { g.input.paused = true; g.input.calm(); if (document.pointerLockElement) document.exitPointerLock(); } else if (g.hud.phase === 'play') g.input.paused = false; }, [open, s.leaving, g]);
-  useEffect(() => { hook.back = () => { if (open) { setOpen(open === 'edit' ? 'tune' : null); return true; } return false; }; return () => { hook.back = null; }; }, [open]);
+  useEffect(() => { hook.back = () => { if (open === 'edit') { editor.leave(); return true; } if (open) { setOpen(null); return true; } return false; }; return () => { hook.back = null; }; }, [open]);
   const who = useMemo(() => g?.set ? s.members.filter(m => s.speaking[m.sid]).map(m => g.set.seats.find(q => q.uid === m.uid)?.slot ?? -1) : [], [s.members, s.speaking, g]), tk: Talk = offline || s.off.voice ? null : { ...talk, who };
   return <><div ref={root} className="absolute inset-0 touch-none overflow-hidden bg-black" style={{ cursor: g?.input.touch ? undefined : 'crosshair' }}><canvas ref={pic} className="absolute inset-0 size-full" />{g && <><Wait g={g} />{!rows && <Hud g={g} talk={tk} offline={offline} onLeave={() => set({ leaving: true })} onSettings={() => setOpen('tune')} />}</>}</div>
     {rows && g && <Result g={g} rows={rows} offline={offline} was={was.current} />}{open === 'tune' && <Tune inMatch onClose={() => setOpen(null)} onLeave={() => { setOpen(null); set({ leaving: true }); }} onEdit={() => setOpen('edit')} />}{open === 'edit' && <Editor onClose={() => setOpen('tune')} />}
