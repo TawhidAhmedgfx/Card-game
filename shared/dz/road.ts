@@ -17,7 +17,7 @@ export const TITLES = [{ id: 'new', n: L('নবীন', 'Newcomer'), lv: 1 }, {
 /** Parachutes with a pattern, by their number in CHUTES. */
 export const PATTERN: Record<number, 'flag' | 'quilt' | 'tiger' | 'gold' | 'stars'> = { 6: 'flag', 7: 'quilt', 8: 'tiger', 9: 'gold', 10: 'stars' };
 /** the level of every colour, bag and parachute; the first ones were free for everybody until 3.4 */
-export const COLOR_LV = [1, 1, 1, 8, 1, 1, 1, 14, 18, 1, 1, 1, 28, 34, 40, 52, 58, 64, 75, 88], BAG_LV = [1, 1, 6, 12, 22, 34, 47, 60, 80, 96], CHUTE_LV = [1, 1, 8, 16, 24, 39, 25, 60, 85, 75, 100];
+export const COLOR_LV = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 28, 34, 40, 52, 58, 64, 75, 88], BAG_LV = [1, 1, 6, 12, 22, 34, 47, 60, 80, 96], CHUTE_LV = [1, 1, 8, 16, 24, 39, 25, 60, 85, 75, 100];
 const COLOR_N = [L('ঘিয়া', 'Cream'), L('ইট লাল', 'Brick red'), L('মাটি কমলা', 'Clay orange'), L('সরষে', 'Mustard'), L('পাতা সবুজ', 'Leaf green'), L('ময়ূর', 'Peacock'), L('আকাশি নীল', 'Denim blue'), L('নীলা', 'Indigo'), L('জাম', 'Plum'), L('ছাই', 'Ash'), L('স্লেট', 'Slate'), L('কয়লা', 'Coal'), L('গোলাপি', 'Pink'), L('উজ্জ্বল আকাশি', 'Bright sky'), L('কাঁচা লেবু', 'Lime'), L('আগুন কমলা', 'Blaze'), L('বেগুনি আলো', 'Violet light'), L('ধবধবে সাদা', 'Pure white'), L('সোনালি', 'Golden'), L('রক্ত লাল', 'Blood red')];
 const BAG_N = [L('জলপাই ব্যাগ', 'Olive bag'), L('চামড়া রঙ ব্যাগ', 'Leather bag'), L('নীলচে ব্যাগ', 'Blue-grey bag'), L('মেরুন ব্যাগ', 'Maroon bag'), L('কালো ব্যাগ', 'Black bag'), L('ময়ূর ব্যাগ', 'Peacock bag'), L('পোড়ামাটি ব্যাগ', 'Terracotta bag'), L('জামরঙা ব্যাগ', 'Berry bag'), L('সোনালি ব্যাগ', 'Golden bag'), L('মরুভূমি ব্যাগ', 'Desert bag')];
 const CHUTE_N = [L('সবুজ প্যারাশুট', 'Green parachute'), L('সরষে প্যারাশুট', 'Mustard parachute'), L('নীল প্যারাশুট', 'Blue parachute'), L('লাল প্যারাশুট', 'Red parachute'), L('জাম প্যারাশুট', 'Plum parachute'), L('ঘিয়া প্যারাশুট', 'Cream parachute'), L('লাল-সবুজ প্যারাশুট', 'Red and green parachute'), L('নকশি কাঁথা প্যারাশুট', 'Quilt parachute'), L('বাঘ প্যারাশুট', 'Tiger parachute'), L('সোনার প্যারাশুট', 'Golden parachute'), L('তারার প্যারাশুট', 'Star parachute')];
@@ -47,7 +47,7 @@ export const BADGES: { id: string; n: L2; d: L2; of: keyof Card['n']; need: numb
 export const earned = (n: Card['n']) => BADGES.filter(b => n[b.of] >= b.need).map(b => b.id);
 /** how somebody arranged his profile; line: a few words about himself, cleaned by the server like every text of the app */
 export type Face = { back: string; frame: string; title: string; pose: number; gun: GunId; badges: string[]; nums: NumId[]; line: string };
-export const FACE: Face = { back: 'yard', frame: 'plain', title: 'new', pose: 4, gun: 'ak', badges: [], nums: ['matches', 'wins', 'kills'], line: '' };
+export const FACE: Face = { back: 'yard', frame: 'plain', title: 'new', pose: 0, gun: 'ak', badges: [], nums: ['matches', 'wins', 'kills'], line: '' };
 /** only what exists, and what he has opened or earned */
 export function checkFace(x: unknown, c: Pick<Card, 'xp' | 'n'> & { keep?: number }): Face {
   const s = (x && typeof x === 'object' ? x : {}) as Partial<Face>, lv = levelOf(c.xp).lv, keep = c.keep ?? 0, one = (k: PrizeK, v: unknown, d: string) => typeof v === 'string' && mayUse(k, v, lv, keep) ? v : d, have = earned(c.n), uniq = <T,>(l: unknown, ok: (v: T) => boolean, most: number) => [...new Set(Array.isArray(l) ? l as T[] : [])].filter(ok).slice(0, most);
