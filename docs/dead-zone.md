@@ -48,6 +48,27 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 - A reload counts by the clock of the server, a late or early message never loses it: 1,000 reloads each at 50 to 600 ms, none lost.
 - The referee speaks 12 times a second (8 before), others are shown about 115 ms late (230 before). Matches open near the players (`nearest`, for Bangladesh Singapore).
 
+## Falling, food, who shoots at me (3.2)
+- `fallHarm` in `config.ts`: nothing up to 3.5 m, at most 40 up to 7.5 m, at most 60 above. A fall never kills (`drop_` in `match.ts`).
+- Fridges hold 5 to 9 things in rows (`row` in `loot.ts`). Up to 3.1.1 the food lay behind the back wall of the fridge and could not be seen; the fridge now has a real inside.
+- The referee tells only the one who is meant (`['at', who, x, z]`, `meant`/`warned` in `match.ts`): who shoots at him or near him. A silencer tells nothing until it hits. The phone keeps the mark for 3 seconds.
+
+## Aim help (3.2)
+`src/dz/help.ts`, numbers in `HELP`. It turns the view, never the bullet, and only for a finger. Test with simulated fingers: `harness` script `aim.js` (hip up to 25 m, 2× at 50 m, 4× at 80 m; the finger starts beside the body, follows 70% of the movement and holds 80% of the kick). Hits with help / without: standing 10 m 92 / 23%, 25 m 42 / 3%, 50 m 34 / 6%, 80 m 23 / 3%; running sideways 10 m 75 / 20%, 25 m 51 / 4%. Share of heads without a drag 0 to 3% at 10 m, 12 to 16% at 25 m; with a drag 64 to 70% at 10 m, about 30% at 25 m. Nothing is chosen through walls or smoke.
+
+## The hours of the day (3.2)
+- `shared/dz/clock.ts`: every phone works out the same hour and the same rain from the number of the match and the clock of the server. 20 minutes for a day, 9 of them night. Every match sees the sun set or rise within 70 to 330 seconds after the start.
+- `src/dz/look.ts` mixes between `HOURS`. The baked light of the town has four parts (sky, midday sun, evening sun, lamps); only their strength changes. The light of the sky is gathered a few directions per picture into nine numbers (`SKY.dzSH`), so nothing has to be drawn again at once. Real shadows step on every 0.4 to 1.6 seconds.
+- Up to four moving lights (torches, headlights, wood fires), two at Low, three at Medium. `src/dz/night.ts` draws the glow of lamps, beams and fireflies.
+- At night people get a little light at their outline (`dzTone[1]`), so that one can tell an enemy at about 40 m. Brightness slider 80 to 135% for everybody. Bots and guards see half as far at night, 85% when a torch shines.
+- Phones up to 3.1.1 in the same match: the server sends `rules.gen`, the oldest version among the players. With 1 the light stands still and the old food rules count.
+- Rain was never visible before 3.2: the drops were drawn with their back to the camera.
+
+## Two teams (3.2)
+- `shared/dz/duel.ts`: rounds, fight, last team; `PLACES` are small circles of the existing town with two equal bases. No ship, loot, vehicles. Nobody can be hurt in his base, and who shoots out of it hits nobody.
+- Rooms: `server/src/dz.ts` (`two`, `places`, `free`, `mix`, `swap`). A room of two teams needs 3.2 on every phone; older ones are told to update.
+- Tests: `test/duel.test.ts`, `npm run test:teams` (22 simulated phones: 10 against 10, 3 against 5, 1 against 1, the host leaves, somebody comes back), `test/teams.e2e.py` (four real windows).
+
 ## Heat (3.1)
 Everybody gets 30 pictures a second, also at High; 45 and 60 are a choice. The picture has at most 1.5 × the points of the screen's CSS size at High, 1.2 at Medium, more only at Ultra; words and buttons are HTML and stay sharp. No multisampling except at Ultra. The guard (`heat.ts`) steps down points, shadows, grass, view and far people when pictures come late, and stays down for the match. Far people move less often, enemies think 6 to 11 times a second, the small map and the crosshair are drawn only when they change, nothing is drawn behind settings, the big map or the button editor. In the background and after the match everything rests: drawing, clocks, sound, microphone.
 
