@@ -23,7 +23,7 @@ if (kind > .5 && kind < 1.5) { float g = n1(vec3(vG.x * 160., vG.y * 260., vG.z 
 else if (kind > 1.5 && kind < 2.5) { C *= .85 + .3 * b; gR = clamp(gR + (b - .5) * .2, 0., 1.); }
 else { C *= .82 + .36 * a; gR = clamp(gR + (a - .5) * .3, .12, 1.); }
 float w = vS.w * smoothstep(.38, .62, a * .55 + b * .45) * step(gM, .95); if (kind < .5) { C = mix(C, vec3(.42, .42, .43), w * .75); gR = mix(gR, .3, w); } else C = mix(C, C * 1.5 + .02, w * .5);
-diffuseColor.rgb *= C;`).replace('float roughnessFactor = roughness;', 'float roughnessFactor = gR;').replace('float metalnessFactor = metalness;', 'float metalnessFactor = gM;').replace('#include <lights_fragment_begin>', 'dzSky = uLit.x; dzSpec = .15 + .85 * uLit.x; dzSunB = uLit.y; dzAdd = dzTone[0] * uLit.z + vec3(1., .66, .34) * uLit.w;\n#include <lights_fragment_begin>');
+diffuseColor.rgb *= C;`).replace('float roughnessFactor = roughness;', 'float roughnessFactor = gR;').replace('float metalnessFactor = metalness;', 'float metalnessFactor = gM;').replace('#include <lights_fragment_begin>', 'dzSky = uLit.x; dzSpec = .15 + .85 * uLit.x; dzSunB = uLit.y; dzAdd = dzTone[0] * uLit.z + vec3(1., .66, .34) * uLit.w + dzTone[1] * (1. + 3. * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.));\n#include <lights_fragment_begin>');
   };
   return mat = m;
 }
