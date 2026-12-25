@@ -1,5 +1,5 @@
 /** Houses you can walk into: walls with doors and windows, stairs, balconies, roofs, and what stands in the rooms. */
-import { at, box, prop, chance, cyl, door, extra, F, inside, lamp, pane, pick, poster, quad, rnd, rod, sign, slab, solid, spot, stairs, wire, type Tint, type V } from './kit';
+import { placed, at, box, prop, chance, cyl, door, extra, F, inside, lamp, pane, pick, poster, quad, rnd, rod, sign, slab, solid, spot, stairs, wire, type Tint, type V } from './kit';
 import { bed, table, chair, sofa, almirah, fridge, stove, shelf, tv, fan, desk, sacks, tank, plantpot, counter, crate, rack, gas } from './props';
 export type Op = { at: number; w: number; y0: number; y1: number; k: 'door' | 'gap' | 'win' | 'grill' | 'hole' | 'shutter'; lock?: number; hood?: boolean };
 type Face = { l: string; t?: Tint };
@@ -101,7 +101,7 @@ function furnish(kind: string, f: number, hall: Room, front: Room | null, a: Roo
   // a home: living room, bedrooms, kitchen
   if (f === 0) { sofa(hall.x0 + 0.5, hall.y, (hall.z0 + hall.z1) / 2 + 0.2, L); table(hall.x0 + 1.5, hall.y, (hall.z0 + hall.z1) / 2 + 0.2, 0.9, 0.55, L, 0.42); if (W(hall) > 3.4) tv(hall.x1 - 0.3, hall.y, hall.z1 - 1.1, -L); } else { table((hall.x0 + hall.x1) / 2, hall.y, hall.z0 + D(hall) * 0.45, 1.5, 0.85, 0); chair((hall.x0 + hall.x1) / 2 - 0.45, hall.y, hall.z0 + D(hall) * 0.45 + 0.75, Math.PI + rnd(-0.4, 0.4)); chair((hall.x0 + hall.x1) / 2 + 0.4, hall.y, hall.z0 + D(hall) * 0.45 - 0.75, rnd(-0.4, 0.4)); spot('food', (hall.x0 + hall.x1) / 2, hall.y + 0.77, hall.z0 + D(hall) * 0.45); }
   lootIn(hall); if (front) { bed(front.x1 - 0.85, front.y, front.z1 - 1.15, 0); almirah(front.x0 + 0.32, front.y, front.z1 - 0.75, L); if (D(front) > 3.4) table(front.x1 - 0.4, front.y, front.z0 + 0.7, 0.9, 0.5, L); lootIn(front); }
-  if (f === 0 || !b) { stove(a.x0 + 0.75, a.y, a.z0 + 0.4); fridge(a.x1 - 0.42, a.y, a.z0 + 0.42, 0); shelf(a.x0 + 0.2, a.y, a.z0 + D(a) * 0.55, L); gas(a.x0 + 1.75, a.y, a.z0 + 0.3); spot('food', a.x0 + 0.7, a.y + 0.86, a.z0 + 0.4); } else { bed(a.x0 + 0.85, a.y, a.z0 + 1.15, Math.PI); }
+  if (f === 0 || !b) { stove(a.x0 + 0.75, a.y, a.z0 + 0.4); fridge(a.x1 - 0.42, a.y, a.z0 + 0.42, 0); shelf(a.x0 + 0.2, a.y, a.z0 + D(a) * 0.55, L); gas(a.x0 + 1.75, a.y, a.z0 + 0.3); if (a.x1 - a.x0 < 2.7) placed.pop(); /* in a narrow kitchen the bottle would stand inside the fridge: not drawn there */ spot('food', a.x0 + 0.7, a.y + 0.86, a.z0 + 0.4); } else { bed(a.x0 + 0.85, a.y, a.z0 + 1.15, Math.PI); }
   lootIn(a); if (b) { bed(b.x1 - 0.85, b.y, b.z0 + 1.15, Math.PI); almirah(b.x0 + 0.75, b.y, b.z0 + 0.32, 0); if (chance(0.5)) chair(b.x0 + 0.6, b.y, b.z1 - 0.9, rnd(0, 6)); lootIn(b); }
   if (chance(0.5)) poster(Math.floor(rnd(16)), hall.x0 + 0.01, hall.y + 1.3, hall.z0 + 0.8, 0.6, L);
 }
