@@ -113,7 +113,7 @@ setInterval(() => {
 }, 20_000);
 function reconnect() { const old = ws; ws = null; try { old?.close(); } catch { /* gone */ } retry = 0; connect(); }
 function seen(on: boolean) {
-  if (on === visible) return;
+  if (on === visible && S.away === !on) return;  // the page can begin while the phone still shows something else
   visible = on; soundHidden(!on); set({ away: !on });
   if (on) { clearNotices(); void findServer(); if (!ws) { retry = 0; connect(); } else if (Date.now() - heard > 25_000) reconnect(); }
   if (ws?.readyState === WebSocket.OPEN && S.link === 'on') ws.send(JSON.stringify({ t: 'active', on } satisfies ToServer));

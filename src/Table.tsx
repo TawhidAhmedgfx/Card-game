@@ -42,7 +42,7 @@ export function TableScreen({ room }: { room: RoomView }) {
   const want = boss ? room.wants.find(w => room.watchers.includes(w.uid)) : undefined, asking = watching && room.wants.some(w => w.uid === s.me), full = !!v && !room.hold && room.seats.every(x => x.uid);
   const accept = () => (want!.seat < 0 && full ? setPanel('swap') : say({ t: 'letPlay', uid: want!.uid, ok: true }));
   return (
-    <div className="sides fixed inset-0 z-20 text-white" style={{ background: `radial-gradient(75% 90% at 50% 38%, ${ROOM[s.prefs.table]}, #0a0b10 88%)` }}><div ref={ref} className="relative size-full overflow-hidden">
+    <div className="sides fixed inset-0 z-20 text-white" style={{ background: `radial-gradient(75% 90% at 50% 38%, ${ROOM[s.prefs.table]}, #0a0b10 88%)` }}><div ref={ref} className={cx('seats relative size-full overflow-hidden', box && !box.wide && 'up')}>
       {box && <>
         <Felt box={box} />
         {v ? <Playing room={room} v={v} members={members} box={box} onAsk={() => setPanel('ask')} /> : !s.win && <Lobby room={room} members={members} box={box} />}
@@ -135,7 +135,7 @@ function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[];
       {Array.from({ length: chairs }, (_, i) => {
         if (i < room.seats.length) return <Seat key={i} room={room} v={null} i={i} n={chairs} members={members} box={box} onKick={host && !practice && i !== room.mySeat ? () => say({ t: 'kick', seat: i }) : undefined} />;
         const { x, y } = place(i, room.mySeat, chairs, box);
-        return <button key={i} disabled={watching} onClick={() => { sfx('tap'); setAsk(true); }} className="tapp absolute z-20 flex -translate-x-1/2 -translate-y-7 flex-col items-center gap-1" style={{ left: `clamp(48px, ${x}%, calc(100% - 48px))`, top: `max(${y}%, 48px)` }}><span className="grid size-14 place-items-center rounded-full border-2 border-dashed border-white/45 bg-black/35">{watching ? null : <Plus size={24} />}</span>{!watching && !(box.wide && y < 22) && <span className="text-[13px] font-medium text-white/80">{t('callFriends')}</span>}</button>;
+        return <button key={i} disabled={watching} onClick={() => { sfx('tap'); setAsk(true); }} className="tapp absolute z-20 flex -translate-x-1/2 -translate-y-7 flex-col items-center gap-1" style={{ left: `clamp(48px, ${x}%, calc(100% - 48px))`, top: `max(${y}%, var(--top))` }}><span className="grid size-14 place-items-center rounded-full border-2 border-dashed border-white/45 bg-black/35">{watching ? null : <Plus size={24} />}</span>{!watching && !(box.wide && y < 22) && <span className="text-[13px] font-medium text-white/80">{t('callFriends')}</span>}</button>;
       })}
       <div className="absolute left-1/2 z-20 flex w-[min(56%,360px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-center max-sm:w-[50%]" style={{ top: box.wide ? '49%' : '39%' }}>
         {res ? <div><p className="title text-2xl">{(() => { const w = res.rows.slice(0, res.winners), me = practice ? 'me' : s.me; return w.length === 1 && w[0].uid === me ? t('youWon') : t('xWon', w.map(r => (r.uid === me ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r))).join(t('and'))); })()}</p><p className="mt-1 text-sm leading-snug text-white/70">{res.rows.map(r => `${r.uid === (practice ? 'me' : s.me) ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r)} ${signed(r.score)}`).join(', ')}</p></div>
