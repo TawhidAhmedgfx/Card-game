@@ -6,7 +6,7 @@ export type Quality = { pbr: boolean; normals: boolean; texSkip: number; aniso: 
 /** Nobody gets more than 30 pictures a second by himself: twice as many pictures are twice the heat. 45 and 60 are for those who choose them. */
 export const PRESETS: Record<Preset, Quality> = {
   low: { pbr: true, normals: true, texSkip: 1, aniso: 1, fine: 0, shadows: 1024, live: true, reach: 1, sharp: 0.5, aa: 0, grass: 0.45, view: 240, fx: 0.7, fps: 30, people: 18 },
-  medium: { pbr: true, normals: true, texSkip: 0, aniso: 2, fine: 0, shadows: 1536, live: true, reach: 1, sharp: 0.65, aa: 1, grass: 0.8, view: 310, fx: 0.9, fps: 30, people: 26 },
+  medium: { pbr: true, normals: true, texSkip: 0, aniso: 2, fine: 0, shadows: 1536, live: true, reach: 1, sharp: 0.62, aa: 1, grass: 0.8, view: 290, fx: 0.9, fps: 30, people: 24 },
   high: { pbr: true, normals: true, texSkip: 0, aniso: 4, fine: 1, shadows: 2048, live: true, reach: 1, sharp: 0.8, aa: 2, grass: 1.3, view: 400, fx: 1.15, fps: 30, people: 34 },
   ultra: { pbr: true, normals: true, texSkip: 0, aniso: 8, fine: 2, shadows: 2048, live: true, reach: 1.2, sharp: 1, aa: 2, grass: 1.7, view: 520, fx: 1.3, fps: 30, people: 40 },
 };
