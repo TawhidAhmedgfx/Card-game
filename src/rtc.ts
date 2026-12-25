@@ -88,7 +88,7 @@ class Voice {
   hears(uid: string) { return !this.deaf.has(uid); }
   hear(uid: string, on: boolean) { if (on) this.deaf.delete(uid); else this.deaf.add(uid); for (const [id, p] of this.peers) p.el.muted = this.isDeaf(id); }
   loud(v: number) { this.volume = Math.max(0, Math.min(1, v)); for (const p of this.peers.values()) p.el.volume = this.volume; }
-  private async offer(id: string, p: Peer) { try { await p.pc.setLocalDescription(); say({ t: 'rtc', to: id, data: { sdp: p.pc.localDescription } }); } catch (e) { console.error(e); } }
+  private async offer(id: string, p: Peer) { try { await p.pc.setLocalDescription(); say({ t: 'rtc', to: id, data: { sdp: p.pc.localDescription } }); } catch (e) { if (this.peers.get(id) === p) console.error(e); } }
   async signal(id: string, d: { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit; relay?: boolean }) {
     if (!get().voiceCh) return;
     const p = this.peers.get(id) ?? this.open(id, false);
@@ -103,7 +103,7 @@ class Voice {
         }
         for (const c of p.wait.splice(0)) await p.pc.addIceCandidate(c);
       } else if (d.ice) p.pc.remoteDescription ? await p.pc.addIceCandidate(d.ice) : p.wait.push(d.ice);
-    } catch (e) { console.error('rtc', e); }
+    } catch (e) { if (this.peers.get(id) === p) console.error('rtc', e); /* he may have hung up in between: nothing to report then */ }
   }
   private drop(id: string) { const p = this.peers.get(id); if (!p) return; clearTimeout(p.late); this.peers.delete(id); p.pc.close(); p.el.srcObject = null; this.checkTap(); }
 

@@ -117,6 +117,7 @@ h=lambda g: mix((0,thump(75,42,.22,.06)*g),(.0,filt(noise(.1),40,160)*g*.4)); pu
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'music.py')).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sounds33.py')).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sounds34.py')).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sounds35.py')).read())
 # ---- pack ----  ONLY=a,b: only these are made (again) and put into the pack that is there
 ONLY=[x for x in os.environ.get('ONLY','').split(',') if x]
 if ONLY:

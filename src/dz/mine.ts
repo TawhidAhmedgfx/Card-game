@@ -1,0 +1,3 @@
+import { NEW_CARD, type Mine } from '../../shared/dz/lobby'; import { takeOver } from '../../shared/dz/road'; import { get } from '../store';
+/** what my account has reached; without the internet, what the phone remembers of it */
+export const cardNow = (): Mine => { const d = get().dz; if (d) { try { localStorage.setItem('dz-me', JSON.stringify(d)); } catch { /* private window */ } return d; } try { const o = JSON.parse(localStorage.getItem('dz-me') ?? 'null') as Mine | null; if (o && o.uid === get().me) return { ...NEW_CARD(o.uid), ...takeOver(o) } as Mine; } catch { /* private window */ } return NEW_CARD(get().me); };

@@ -7,7 +7,7 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | What | Source | Licence |
 |---|---|---|
 | Bodies, faces and most clothes of the people | [Microsoft Rocketbox avatars](https://github.com/microsoft/Microsoft-Rocketbox) (Male_Adult_05, Male_Adult_08, Male_Adult_09, Male_Adult_12, Male_Adult_15, Male_Adult_17, Male_Adult_10, Male_Adult_02, Male_Adult_07, Military_Male_02, Military_Male_04, Police_Male_01, Police_Male_02, Police_Male_04, Police_Male_06, Wood_Male_01, Sports_Male_04, Medical_Male_03, Gardener_Male_01, Female_Adult_03, Female_Adult_06, Female_Adult_07, Female_Adult_08, Female_Adult_09, Female_Adult_12, Female_Adult_01, Sports_Female_02, Security_Female_01, Military_Female_01) | MIT, © Microsoft |
-| Motions (walk, run, swim, reload and others) | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), with animations by [Quaternius](https://quaternius.com) | CC0 |
+| Motions (walk, run, swim, reload and others; for emotes clapping, push-ups, sleeping, dancing, sitting) | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), with animations by [Quaternius](https://quaternius.com) | CC0 |
 | 3D engine | [three.js](https://threejs.org) | MIT |
 | Picture format decoder (`dzpack/basis/`) | [Basis Universal](https://github.com/BinomialLLC/basis_universal), as shipped with three.js | Apache-2.0 |
 | Making small meshes | [meshoptimizer](https://github.com/zeux/meshoptimizer) (tool only) | MIT |
@@ -74,19 +74,24 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | th_wood_peeling_paint_weathered | Poly Haven (Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/wood_peeling_paint_weathered |
 | th_yellow_plaster | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/yellow_plaster |
 
-### Sound recordings (all CC0, from [Freesound](https://freesound.org) by way of [FSD50K](https://zenodo.org/records/4060432), cut and layered in `tools/dz/sounds.py`)
+### Sound recordings (all CC0, from [Freesound](https://freesound.org) by way of [FSD50K](https://zenodo.org/records/4060432), cut and layered in `tools/dz/sounds.py` and `sounds33.py`, `sounds34.py`, `sounds35.py`)
 
 | Freesound | Title | Recorded by |
 |---|---|---|
 | [14060](https://freesound.org/s/14060/) | 7.wav | adcbicycle |
+| [49512](https://freesound.org/s/49512/) | 357Mag.wav | Jon285 |
+| [54545](https://freesound.org/s/54545/) | distant_dog.wav | Heigh-hoo |
+| [59992](https://freesound.org/s/59992/) | Swosh Sword Swing | qubodup |
 | [149177](https://freesound.org/s/149177/) | shot and reload | deathnsorrow |
 | [157890](https://freesound.org/s/157890/) | Angry Growl | Matvej |
 | [159706](https://freesound.org/s/159706/) | Mossberg 500A - 1  shot and echo | AnthonyChan0 |
 | [173608](https://freesound.org/s/173608/) | 015.wav | gevaroy |
 | [182431](https://freesound.org/s/182431/) | Explosive 1 v2 [DOD 130303].flac | qubodup |
 | [186951](https://freesound.org/s/186951/) | cannon_boom7.wav | ReadeOnly |
+| [187681](https://freesound.org/s/187681/) | Helicopter Rotor Loop.flac | qubodup |
 | [193759](https://freesound.org/s/193759/) | Zombie | nanity05 |
 | [195876](https://freesound.org/s/195876/) | 130723_Brela_HarborJump_R_4824.wav | blaukreuz |
+| [196127](https://freesound.org/s/196127/) | barking across street.wav | Yuval |
 | [196718](https://freesound.org/s/196718/) | SZ_Zombies_04.wav | PaulMorek |
 | [196720](https://freesound.org/s/196720/) | SZ_Zombies_02.wav | PaulMorek |
 | [196721](https://freesound.org/s/196721/) | SZ_Zombies_01.wav | PaulMorek |
@@ -97,6 +102,8 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [232442](https://freesound.org/s/232442/) | Traindoor open.WAV | Sandermotions |
 | [234303](https://freesound.org/s/234303/) | Slidingdoor open 3 times.WAV | Sandermotions |
 | [237974](https://freesound.org/s/237974/) | Large Rocket Engine | Zovex |
+| [242232](https://freesound.org/s/242232/) | LongChuckle1.wav | ehohnke |
+| [242686](https://freesound.org/s/242686/) | laugh chuckle thing.wav | Reitanna |
 | [244976](https://freesound.org/s/244976/) | Wing Flap (Flag Flapping) 4a | ani_music |
 | [244978](https://freesound.org/s/244978/) | Wing Flap (Flag Flapping) 2a | ani_music |
 | [253734](https://freesound.org/s/253734/) | Shotgun Fire and Cock Sound for Gaming | Kodack |
@@ -105,29 +112,42 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [259553](https://freesound.org/s/259553/) | small metal object fall  | nicktermer |
 | [262278](https://freesound.org/s/262278/) | Warning Siren / War Siren  - Trondheim Norway.mp3 | Ubehag |
 | [267920](https://freesound.org/s/267920/) | bike_thump2.wav | ChemiCatz |
+| [274693](https://freesound.org/s/274693/) | flutter from whoosh.mp3 | dsws |
+| [275808](https://freesound.org/s/275808/) | Hmmmm! (Male) | GotSka81 |
+| [320139](https://freesound.org/s/320139/) | Drink Sip and Swallow | OwlStorm |
 | [320345](https://freesound.org/s/320345/) | Dino Hiss Dragon Roar | syrvive |
+| [340984](https://freesound.org/s/340984/) | Exhale | SoundsAreGr8 |
+| [344415](https://freesound.org/s/344415/) | Male Gasp 4.wav | jawbutch |
+| [364481](https://freesound.org/s/364481/) | Mujer_Llorando_s.wav | Samusasi |
 | [371839](https://freesound.org/s/371839/) | J7_fire extinguisher.mp3 | Iamgiorgio |
 | [377337](https://freesound.org/s/377337/) | Zombie Breathing Groan | xSylviaMoonx |
+| [378339](https://freesound.org/s/378339/) | 13FMikovaA_jawa volnoběh.wav | 13FPanska_Mikova_Adela |
+| [378341](https://freesound.org/s/378341/) | 13FMikovaA_jawa startování.wav | 13FPanska_Mikova_Adela |
+| [378347](https://freesound.org/s/378347/) | 13FMikovaA_simson volnoběh.wav | 13FPanska_Mikova_Adela |
 | [381569](https://freesound.org/s/381569/) | Silenced Gunshot 3.wav | morganpurkis |
 | [386114](https://freesound.org/s/386114/) | Anvil - Lokomo 125 kg - Hammer on 3mm steel 1 time short v2 | ldezem |
+| [386203](https://freesound.org/s/386203/) | Ratchet - Vlc - Tighten 1 | ldezem |
 | [386379](https://freesound.org/s/386379/) | Torch - Ignite flame on | ldezem |
 | [386440](https://freesound.org/s/386440/) | Water splash & drops 2 | giddster |
+| [386445](https://freesound.org/s/386445/) | Door (cabinet) opening and closing | giddster |
 | [386842](https://freesound.org/s/386842/) | M1 Garand Rifle | nioczkus |
+| [387983](https://freesound.org/s/387983/) | Car Door Open and Close 01.wav | DCPoke |
 | [388329](https://freesound.org/s/388329/) | Explosion.wav | morganpurkis |
 | [388478](https://freesound.org/s/388478/) | Zip Unzip bigger bag.wav | bbrocer |
+| [388692](https://freesound.org/s/388692/) | Egg Shaker 09.wav | totalcult |
 | [389658](https://freesound.org/s/389658/) | Footsteps; running; wood; sneakers; consistently close.wav | TylerAM |
 | [389659](https://freesound.org/s/389659/) | Footsteps; running; empty stairway; sneakers; distant.wav | TylerAM |
+| [389685](https://freesound.org/s/389685/) | Tea Pot Lid; Opening.wav | meggiepie |
 | [389692](https://freesound.org/s/389692/) | Tiny Hammer on Stone.wav | meggiepie |
 | [389695](https://freesound.org/s/389695/) | Door Open Far.wav | suspensiondigital |
 | [389793](https://freesound.org/s/389793/) | Breaking Glass Window.wav | krnash |
 | [391841](https://freesound.org/s/391841/) | crows squawking | LimitSnap_Creations |
+| [393910](https://freesound.org/s/393910/) | Money Collect 3 | Pogmog |
+| [393911](https://freesound.org/s/393911/) | Money Collect 2 | Pogmog |
 | [394754](https://freesound.org/s/394754/) | Fireplace.wav | jovanovich |
 | [394784](https://freesound.org/s/394784/) | Shaking Pill Bottles.mp3 | galoomayeepos |
 | [394859](https://freesound.org/s/394859/) | tlf-walking_running_gravel_02.wav | islandan |
 | [395207](https://freesound.org/s/395207/) | cricketsDSC741.wav | AGC66 |
-| [54545](https://freesound.org/s/54545/) | distant_dog.wav | Heigh-hoo |
-| [196127](https://freesound.org/s/196127/) | barking across street.wav | Yuval |
-| [400407](https://freesound.org/s/400407/) | oheň_v_lese_v_noci-flame_in_night_in_woods.wav | speedyrce |
 | [395264](https://freesound.org/s/395264/) | Sword Movement Single 3 | deleted_user_6479820 |
 | [395265](https://freesound.org/s/395265/) | Sword Movement Single 2 | deleted_user_6479820 |
 | [395356](https://freesound.org/s/395356/) | Hand 2 | ihitokage |
@@ -136,63 +156,65 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [395368](https://freesound.org/s/395368/) | Swish 5 | ihitokage |
 | [395564](https://freesound.org/s/395564/) | Running in forest/grass.MP3 | SoundsForHim |
 | [396799](https://freesound.org/s/396799/) | Male Death 2 | scorpion67890 |
+| [397434](https://freesound.org/s/397434/) | Crowd Cheer | FoolBoyMedia |
 | [398080](https://freesound.org/s/398080/) | TuHú2.wav | SieuAmThanh |
 | [398407](https://freesound.org/s/398407/) | Tablets being shaken in a tub | Caitlin_100 |
 | [398737](https://freesound.org/s/398737/) | rain - gutter - direct.wav | Anthousai |
 | [398739](https://freesound.org/s/398739/) | rain - garage - back door.wav | Anthousai |
+| [398897](https://freesound.org/s/398897/) | paper - crumple 02.wav | Anthousai |
+| [399012](https://freesound.org/s/399012/) | wrench 01.wav | Anthousai |
 | [399626](https://freesound.org/s/399626/) | Male grunt.MP3 | SoundsForHim |
+| [399642](https://freesound.org/s/399642/) | Sigh #1.MP3 | SoundsForHim |
+| [400112](https://freesound.org/s/400112/) | Natural Metal Coin Sound 4.wav | shnur_ |
+| [400115](https://freesound.org/s/400115/) | Natural Metal Coin Sound 1.wav | shnur_ |
+| [400407](https://freesound.org/s/400407/) | oheň_v_lese_v_noci-flame_in_night_in_woods.wav | speedyrce |
 | [400504](https://freesound.org/s/400504/) | very noisey apple eating 1 | swordofkings128 |
+| [401552](https://freesound.org/s/401552/) | SFX_Car_Engine_Outside_Idle.wav | GiocoSound |
 | [401619](https://freesound.org/s/401619/) | Bottle Smash | Roxis_Boy |
+| [402238](https://freesound.org/s/402238/) | Simple Swoosh_04.wav | s-cheremisinov |
 | [402402](https://freesound.org/s/402402/) | splatter.wav | MattLeschuck |
+| [403057](https://freesound.org/s/403057/) | hooray.wav | Vesperia94 |
 | [404561](https://freesound.org/s/404561/) | AssaultRifle2.wav | SuperPhat |
 | [404562](https://freesound.org/s/404562/) | AssaultRifle1.wav | SuperPhat |
+| [406194](https://freesound.org/s/406194/) | dump truck engine work loud close pull away.wav | kyles |
 | [406276](https://freesound.org/s/406276/) | hit - wooden 06.wav | Anthousai |
+| [406717](https://freesound.org/s/406717/) | Tea Cups Clinking_medium.wav | tlcolbe |
+| [411068](https://freesound.org/s/411068/) | Sighing.wav | 1475061 |
+| [412537](https://freesound.org/s/412537/) | sniff.wav | teresaxyx |
 | [413272](https://freesound.org/s/413272/) | Door Close | Timmeh515 |
 | [413274](https://freesound.org/s/413274/) | Door Slam | Timmeh515 |
+| [414467](https://freesound.org/s/414467/) | Kitchen drawer opening | giddster |
 | [414710](https://freesound.org/s/414710/) | Morning birds | fauzansensei |
 | [418337](https://freesound.org/s/418337/) | Tu Hú 1.wav | SieuAmThanh |
+| [419783](https://freesound.org/s/419783/) | 05 - Snore male.wav | 14GPanskaMuzatko_Matej |
 | [421134](https://freesound.org/s/421134/) | Footstep_Metal_1.wav | GiocoSound |
 | [422419](https://freesound.org/s/422419/) | Jump end.wav | BehanSean |
 | [422751](https://freesound.org/s/422751/) | Landing_Forest_1.wav | KieranKeegan |
 | [422859](https://freesound.org/s/422859/) | WindBlowing.wav | ciaranm758 |
+| [423336](https://freesound.org/s/423336/) | Clad Quarter 7 | greenvwbeetle |
 | [423929](https://freesound.org/s/423929/) | Severe Warning Alarm | MisbeDAVE |
+| [425268](https://freesound.org/s/425268/) | Airplane/Tank Engine Sound | 77Pacer |
+| [426021](https://freesound.org/s/426021/) | Car Accident with Squeal and Crash | HoBoTrails |
 | [426229](https://freesound.org/s/426229/) | zombie breath | derjuli |
+| [426815](https://freesound.org/s/426815/) | paper_rustle_2.wav | StarTowerStudio |
+| [426816](https://freesound.org/s/426816/) | paper_rustle_1.wav | StarTowerStudio |
 | [427085](https://freesound.org/s/427085/) | Forest Birds singing | Maxyspb |
 | [427089](https://freesound.org/s/427089/) | fridge open shut | dr19 |
+| [427296](https://freesound.org/s/427296/) | CABINET OPEN.wav | tmrobin1 |
 | [427592](https://freesound.org/s/427592/) | 9mm pistol shot | michorvath |
 | [428569](https://freesound.org/s/428569/) | pulling adhesive tape.wav | ddaedalus |
 | [428938](https://freesound.org/s/428938/) | PIPOCA.wav | PauloSilva1 |
 | [430599](https://freesound.org/s/430599/) | Hands on a wall | Juandamb |
 | [430710](https://freesound.org/s/430710/) | sticky | Juandamb |
+| [431588](https://freesound.org/s/431588/) | iPhone Camera Capture.wav | pooky1 |
 | [431831](https://freesound.org/s/431831/) | Sauer 404 close shot 3.wav | moosegravy |
 | [431837](https://freesound.org/s/431837/) | Ruger rifle silenced.wav | moosegravy |
+| [431841](https://freesound.org/s/431841/) | Car Horn | Audy_Leonard |
 | [431902](https://freesound.org/s/431902/) | Footsteps on concrete | callumgrgbrrgbrvb |
 | [432366](https://freesound.org/s/432366/) | Ar15-Real Recording.wav | SuperPhat |
-| [434430](https://freesound.org/s/434430/) | explosion05.wav | V-ktor |
-| [49512](https://freesound.org/s/49512/) | 357Mag.wav | Jon285 |
-| [59992](https://freesound.org/s/59992/) | Swosh Sword Swing | qubodup |
-| [400115](https://freesound.org/s/400115/) | Natural Metal Coin Sound 1.wav | shnur_ |
-| [400112](https://freesound.org/s/400112/) | Natural Metal Coin Sound 4.wav | shnur_ |
-| [393911](https://freesound.org/s/393911/) | Money Collect 2 | Pogmog |
-| [393910](https://freesound.org/s/393910/) | Money Collect 3 | Pogmog |
-| [423336](https://freesound.org/s/423336/) | Clad Quarter 7 | greenvwbeetle |
-| [414467](https://freesound.org/s/414467/) | Kitchen drawer opening | giddster |
-| [427296](https://freesound.org/s/427296/) | CABINET OPEN.wav | tmrobin1 |
-| [386445](https://freesound.org/s/386445/) | Door (cabinet) opening and closing | giddster |
-| [389685](https://freesound.org/s/389685/) | Tea Pot Lid; Opening.wav | meggiepie |
-| [426815](https://freesound.org/s/426815/) | paper_rustle_2.wav | StarTowerStudio |
-| [426816](https://freesound.org/s/426816/) | paper_rustle_1.wav | StarTowerStudio |
-| [401552](https://freesound.org/s/401552/) | SFX_Car_Engine_Outside_Idle.wav | GiocoSound |
-| [406194](https://freesound.org/s/406194/) | dump truck engine work loud close pull away.wav | kyles |
-| [187681](https://freesound.org/s/187681/) | Helicopter Rotor Loop.flac | qubodup |
-| [425268](https://freesound.org/s/425268/) | Airplane/Tank Engine Sound | 77Pacer |
-| [426021](https://freesound.org/s/426021/) | Car Accident with Squeal and Crash | HoBoTrails |
+| [432910](https://freesound.org/s/432910/) | clap.wav | Kyanite_ |
 | [433578](https://freesound.org/s/433578/) | Nissan Altima car horn honk (raw) | ChrisReierson |
-| [431841](https://freesound.org/s/431841/) | Car Horn | Audy_Leonard |
-| [387983](https://freesound.org/s/387983/) | Car Door Open and Close 01.wav | DCPoke |
-| [399012](https://freesound.org/s/399012/) | wrench 01.wav | Anthousai |
-| [386203](https://freesound.org/s/386203/) | Ratchet - Vlc - Tighten 1 | ldezem |
-| [398897](https://freesound.org/s/398897/) | paper - crumple 02.wav | Anthousai |
+| [434430](https://freesound.org/s/434430/) | explosion05.wav | V-ktor |
 
 ## The rest of Plaxo
 

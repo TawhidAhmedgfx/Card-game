@@ -3,6 +3,7 @@ import { bn, L } from '../../shared/cards';
 import { checkRules, dayOf, DUEL, duelled, goalsOf, HEROES, levelOf, MISSIONS, rankOf, RULES, season, SIZES, type HeroId, type Rules, type Style } from '../../shared/dz/config';
 import type { Row, Seat } from '../../shared/dz/match';
 import { checkStyle, NEW_CARD, ROOM_MAX, type BoardRow, type Card, type DzDo, type FightDo, type FightInfo, type FightView, type Mine, type Seated } from '../../shared/dz/lobby';
+import { checkFace, EMOTES, mayUse, takeOver } from '../../shared/dz/road';
 import { dmId, isGroup, type ToClient } from '../../shared/protocol';
 import { id, type Hub } from './index';
 
@@ -26,7 +27,7 @@ export class Fights {
   showAll() { for (const u of this.h.awake()) { const list = this.list(u); this.h.to(u, { t: 'fights', list, users: this.users(list) }); } }
   /** What travels in an inbox. */
   has(code: string) { return this.rooms.has(code); }
-  private seated(uid: string, team: number): Seated { const c = this.card(uid), lv = levelOf(c.xp).lv; return { uid, team, ready: false, style: checkStyle(c.style, lv), lv, sit: false }; }
+  private seated(uid: string, team: number): Seated { const c = this.card(uid), lv = levelOf(c.xp).lv; return { uid, team, ready: false, style: checkStyle(c.style, lv, c.keep), lv, sit: false }; }
 
   async handle(uid: string, m: FightDo, err: (code: string, name?: string) => void) {
     const h = this.h, r = this.of(uid), boss = !!r && r.host === uid, lobby = r?.status === 'lobby', me = r?.players.find(p => p.uid === uid);
@@ -57,7 +58,7 @@ export class Fights {
         if (h.isAdmin(uid)) h.social.note(m.uid, 'invite', uid, r.code, 'jhor', L(`ডেড জোন খেলতে ডাকছে, রুম ${bn(r.code)}`, `Invites you to Dead Zone, room ${r.code}`)); return;
       }
       case 'say': { const text = String(m.text ?? '').trim().slice(0, 120); if (!r || !me || !text || h.off.chat) return; for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, text }); return; }
-      case 'emo': if (r && me && Number.isInteger(m.i) && m.i >= 0 && m.i < 6) for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, emo: m.i }); return;
+      case 'emo': if (r && me && Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length && (() => { const c = this.card(uid); return mayUse('emote', m.i, levelOf(c.xp).lv, c.keep); })()) for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, emo: m.i }); return;
       case 'cancel': if (!r || r.status !== 'finding' || !me) return; { const g = this.group(r).filter(x => x !== r); this.idle(r); this.show(r); for (const x of g) this.show(x, false); } return;
       case 'start': {
         if (!r || !boss || !lobby) return; if (h.off.games || h.off.zone) return err('off_games'); const here = r.players.filter(p => h.here(p.uid)); if (!here.length) return; if (here.some(p => p.uid !== uid && !p.ready)) return err('not_ready');
@@ -107,14 +108,18 @@ export class Fights {
   async shut() { for (const a of new Set([...this.rooms.values()].map(r => r.arena).filter(Boolean))) try { await this.h.arena(a).stop(); } catch (e) { console.error(e); } for (const r of [...this.rooms.values()]) if (r.status === 'finding') { this.idle(r); this.show(r); } }
 
   // ---- what accounts have reached ----
-  card(uid: string): Mine { const x = this.h.sql.exec<{ d: string }>('SELECT d FROM dz WHERE uid=?', uid).toArray()[0], c = x ? { ...NEW_CARD(uid), ...JSON.parse(x.d) } as Mine : NEW_CARD(uid), s = season(Date.now()), d = dayOf(Date.now()); if (c.season !== s) { c.rp = Math.round(c.rp * 0.5); c.season = s; } if (c.day !== d) { c.day = d; c.got = {}; c.paid = []; } return c; }
+  card(uid: string): Mine { const x = this.h.sql.exec<{ d: string }>('SELECT d FROM dz WHERE uid=?', uid).toArray()[0], c = x ? { ...NEW_CARD(uid), ...takeOver(JSON.parse(x.d)) } as Mine : NEW_CARD(uid), s = season(Date.now()), d = dayOf(Date.now()); if (c.season !== s) { c.rp = Math.round(c.rp * 0.5); c.season = s; } if (c.day !== d) { c.day = d; c.got = {}; c.paid = []; } return c; }
   private store(c: Mine) { this.h.sql.exec('INSERT INTO dz VALUES(?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET d=excluded.d, xp=excluded.xp, rp=excluded.rp, season=excluded.season, wins=excluded.wins, kills=excluded.kills', c.uid, JSON.stringify(c), c.xp, c.rp, c.season, c.n.wins, c.n.kills); }
-  private open(c: Mine): Card { const { day: _d, got: _g, paid: _p, keys: _k, ...rest } = c; return rest; }
+  private open(c: Mine): Card { const { day: _d, got: _g, paid: _p, keys: _k, v: _v, keep: _o, shown: _s, ...rest } = c; return rest; }
+  /** Since 3.5 a level needs other steps. Every account is taken over once, with the same level and all it had. */
+  takeOver() { for (const x of this.h.sql.exec<{ uid: string; d: string }>('SELECT uid, d FROM dz').toArray()) { const o = JSON.parse(x.d); if ((o.v ?? 1) < 2) this.h.sql.exec('UPDATE dz SET d=?, xp=? WHERE uid=?', JSON.stringify({ ...o, ...takeOver(o) }), takeOver(o).xp!, x.uid); } }
   say(uid: string, m: DzDo) {
     const h = this.h; switch (m.do) {
       case 'me': return h.to(uid, { t: 'dz', me: this.card(uid) });
       case 'who': return h.getUser(m.uid) ? h.to(uid, { t: 'dz', who: this.open(this.card(m.uid)) }) : undefined;
-      case 'style': { const c = this.card(uid), lv = levelOf(c.xp).lv; c.style = checkStyle(m.style, lv); this.store(c); const r = this.of(uid), p = r?.players.find(x => x.uid === uid); if (r && p) { p.style = c.style; p.lv = lv; this.show(r, false); } return h.to(uid, { t: 'dz', me: c }); }
+      case 'style': { const c = this.card(uid), lv = levelOf(c.xp).lv; c.style = checkStyle(m.style, lv, c.keep); this.store(c); const r = this.of(uid), p = r?.players.find(x => x.uid === uid); if (r && p) { p.style = c.style; p.lv = lv; this.show(r, false); } return h.to(uid, { t: 'dz', me: c }); }
+      case 'face': { const c = this.card(uid), f = checkFace(m.face, c); c.face = { ...f, line: clean(f.line, 80) }; this.store(c); return h.to(uid, { t: 'dz', me: c }); }
+      case 'shown': { const c = this.card(uid), lv = Math.min(levelOf(c.xp).lv, Math.floor(Number(m.lv) || 0)); if (lv <= c.shown) return; c.shown = lv; this.store(c); return h.to(uid, { t: 'dz', me: c }); }
       case 'keys': { if (JSON.stringify(m.keys ?? null).length > 9000) return; const c = this.card(uid); c.keys = m.keys ?? null; this.store(c); return; }
       case 'board': { const s = season(Date.now()), pals = new Set([uid, ...h.social.friends(uid)]), l = h.sql.exec<BoardRow & { season: number }>('SELECT uid, xp, rp, season, wins, kills FROM dz WHERE xp > 0').toArray().filter(x => h.getUser(x.uid) && (m.all || pals.has(x.uid))).map(x => ({ uid: x.uid, xp: x.xp, rp: x.season === s ? x.rp : Math.round(x.rp * 0.5), wins: x.wins, kills: x.kills })).sort((a, b) => b.rp - a.rp || b.xp - a.xp).slice(0, 50); return h.to(uid, { t: 'dzBoard', all: !!m.all, list: l, users: h.social.users(l.map(x => x.uid)) }); }
     }

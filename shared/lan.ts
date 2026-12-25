@@ -1,12 +1,12 @@
 // Playing by hotspot: the phone of the host is the small server. One room, either a card table or Dead Zone, with the same messages as on the internet, so all screens stay the same.
-import { secureRng } from './cards'; import { checkRules, DUEL, HEROES, MISSIONS, RULES, type HeroId, type Rules } from './dz/config'; import { checkStyle, type FightDo, type FightView, type Seated } from './dz/lobby'; import type { Row, Seat } from './dz/match'; import { Referee } from './dz/referee';
+import { secureRng } from './cards'; import { checkRules, DUEL, HEROES, MISSIONS, RULES, type HeroId, type Rules } from './dz/config'; import { checkStyle, type FightDo, type FightView, type Seated } from './dz/lobby'; import { EMOTES } from './dz/road'; import type { Row, Seat } from './dz/match'; import { Referee } from './dz/referee';
 import { REACTIONS, type Match, type RoomView, type ToClient, type ToServer, type User } from './protocol'; import { actor, applyAction, botSeat, cleanOpts, comeBack, GAMES, newTable, openHands, runDue, schedule, scoresOf, startGame, viewFor, type GameId, type Opts, type Said, type Table } from './table';
 export { AWAY_MS } from './dz/referee'; import { AWAY_MS } from './dz/referee';
 /** both sides have to speak the same: raised when a message changes */
 export const LAN = 1, LAN_MOST = 10;
 export type LanGame = GameId | 'jhor';
 /** Who somebody is, without the internet. key: a secret of his phone, so that nobody else can take his place. */
-export interface LanMe { id: string; key: string; name: string; color: number; pic: string; style: unknown; lv: number }
+export interface LanMe { id: string; key: string; name: string; color: number; pic: string; style: unknown; lv: number; /** the level before 3.5: what was open then stays open. Phones before 3.5 do not send it, they get what their level had opened in the old way */ keep?: number }
 export interface LanPerson { uid: string; here: boolean; ms: number }
 export type ToHost = ToServer | { t: 'lanHi'; lan: number; v: string; me: LanMe } | { t: 'lanPing'; ms: number };
 export type LanMatch = Match & { key: string; lan: true };
@@ -21,7 +21,7 @@ export const kin = (v: string) => v.split('.').slice(0, 2).join('.'), older = (a
 const FACES = Object.keys(HEROES) as HeroId[], NAMES = ['রাজু', 'সুমন', 'টুটুল', 'মিলন', 'রতন', 'বাবু', 'শিমুল', 'পলাশ', 'সোহাগ', 'নয়ন', 'কাজল', 'লিটন', 'মামুন', 'রিপন', 'শাকিল', 'রনি', 'ইমন', 'সজীব', 'আরিফ', 'সাগর', 'আকাশ', 'বৃষ্টি', 'শিউলি', 'লাবণী', 'সুমি', 'মিতু'];
 /** a picture is a small JPEG or WebP inside the text, nothing else */
 const picOk = (p: unknown) => typeof p === 'string' && p.length < 60_000 && /^data:image\/(jpeg|webp|png);base64,[\w+/=]+$/.test(p) ? p : '';
-export const cleanMe = (x: LanMe): LanMe => ({ id: String(x.id).replace(/[^\w-]/g, '').slice(0, 40), key: String(x.key).slice(0, 60), name: clean1(x.name, 24) || '?', color: Math.abs(Math.floor(Number(x.color) || 0)) % 8, pic: picOk(x.pic), lv: Math.max(1, Math.min(100, Math.floor(Number(x.lv) || 1))), style: checkStyle(x.style, Math.max(1, Number(x.lv) || 1)) });
+export const cleanMe = (x: LanMe): LanMe => ({ id: String(x.id).replace(/[^\w-]/g, '').slice(0, 40), key: String(x.key).slice(0, 60), name: clean1(x.name, 24) || '?', color: Math.abs(Math.floor(Number(x.color) || 0)) % 8, pic: picOk(x.pic), lv: Math.max(1, Math.min(100, Math.floor(Number(x.lv) || 1))), keep: Math.max(0, Math.min(100, Math.floor(Number(x.keep ?? x.lv) || 0))), style: checkStyle(x.style, Math.max(1, Number(x.lv) || 1), Number(x.keep ?? x.lv) || 0) });
 
 export class LanHub {
   people = new Map<string, P>(); table: Table | null = null; fight: Room | null = null; ref: Referee | null = null; private out = new Set<string>(); private held = 0; private dead = false; private last = 0; private code: string;
@@ -58,7 +58,7 @@ export class LanHub {
   // ---- what they say ----
   hear(uid: string, m: ToHost) {
     const p = this.people.get(uid); if (!p || this.dead) return; p.heard = Date.now(); if (m.t === 'lanPing') { this.ref?.alive(uid); const was = p.ms; p.ms = Math.max(0, Math.min(9999, Number(m.ms) || 0)); this.to(uid, { t: 'lanPong' }); if (Math.abs(was - p.ms) > 25) this.showPeople(); return; }
-    if (m.t === 'dz') { if (m.do === 'style') { p.me.style = checkStyle(m.style, p.me.lv); const q = this.fight?.players.find(x => x.uid === uid); if (q && this.fight!.status === 'lobby') { q.style = checkStyle(m.style, q.lv); this.showFight(); } } return; }
+    if (m.t === 'dz') { if (m.do === 'style') { p.me.style = checkStyle(m.style, p.me.lv, p.me.keep); const q = this.fight?.players.find(x => x.uid === uid); if (q && this.fight!.status === 'lobby') { q.style = checkStyle(m.style, q.lv, p.me.keep); this.showFight(); } } return; }
     if (m.t === 'fight') return this.onFight(uid, m); if (m.t === 'leave' && uid !== this.host) return this.go(uid); if (this.table) this.onTable(uid, m as ToServer, this.table);
   }
   // ---- cards ----
@@ -99,7 +99,7 @@ export class LanHub {
   private places(f: Room) { return f.rules.side || DUEL.most; }
   private free(f: Room) { if (f.rules.mode !== 'all') { const n = [0, 1].map(t => f.players.filter(p => p.team === t && !p.sit).length), t = n[0]! <= n[1]! ? 0 : 1; return n[t]! >= this.places(f) ? -1 : t; } for (let t = 0; ; t++) if (!f.players.some(p => p.team === t && !p.sit)) return t; }
   private two(f: Room) { const n = [0, 0], most = this.places(f); for (const p of f.players) { if (p.sit) continue; let t = p.team === 1 ? 1 : p.team === 0 ? 0 : n[0]! <= n[1]! ? 0 : 1; if (n[t]! >= most) t = 1 - t; if (n[t]! >= most) { p.sit = true; continue; } p.team = t; n[t]!++; } }
-  private enterFight(uid: string) { const f = this.fight; if (!f) return; if (!f.players.some(p => p.uid === uid)) { const m = this.people.get(uid)!.me, t = this.free(f), lv = m.lv; f.players.push({ uid, team: Math.max(0, t), ready: false, style: checkStyle(m.style, lv), lv, sit: t < 0 }); } this.showFight(); }
+  private enterFight(uid: string) { const f = this.fight; if (!f) return; if (!f.players.some(p => p.uid === uid)) { const m = this.people.get(uid)!.me, t = this.free(f), lv = m.lv; f.players.push({ uid, team: Math.max(0, t), ready: false, style: checkStyle(m.style, lv, m.keep), lv, sit: t < 0 }); } this.showFight(); }
   private showFight() { const f = this.fight; if (!f) return; for (const p of f.players) { const v: FightView = { id: f.id, code: this.code, host: f.host, kind: 'custom', rules: f.rules, open: false, status: f.status, uids: f.players.map(q => q.uid), players: f.players, arena: f.status === 'playing' && f.tickets[p.uid] ? `/arena/${f.arena}?k=${f.tickets[p.uid]}` : null, voice: '', since: f.since, found: 0, left: 0 }; this.to(p.uid, { t: 'fight', room: structuredClone(v) }); } }
   private leaveFight(uid: string) { const f = this.fight; if (!f) return; if (f.in.includes(uid)) this.ref?.leave(uid); f.players = f.players.filter(p => p.uid !== uid); delete f.tickets[uid]; f.in = f.in.filter(x => x !== uid); this.to(uid, { t: 'fight', room: null }); this.showFight(); }
   private onFight(uid: string, m: FightDo) {
@@ -112,7 +112,7 @@ export class LanHub {
       case 'swap': if (!boss || !lobby || f.rules.mode === 'all') return; for (const p of f.players) if (!p.sit) p.team = 1 - p.team; f.rules.names = [f.rules.names[1], f.rules.names[0]]; return show();
       case 'sit': if (!lobby || (m.on && !f.rules.watch)) return; if (!m.on) { const t = this.free(f); if (t < 0) return err('team_full'); me.team = t; } me.sit = !!m.on; return show();
       case 'ready': if (lobby) { me.ready = !!m.on; show(); } return; case 'kick': if (boss && m.uid !== uid) this.go(m.uid, 'kicked'); return;
-      case 'say': { const text = clean1(m.text, 120); if (text) for (const p of f.players) this.to(p.uid, { t: 'fightSay', uid, text }); return; } case 'emo': if (Number.isInteger(m.i) && m.i >= 0 && m.i < 6) for (const p of f.players) this.to(p.uid, { t: 'fightSay', uid, emo: m.i }); return;
+      case 'say': { const text = clean1(m.text, 120); if (text) for (const p of f.players) this.to(p.uid, { t: 'fightSay', uid, text }); return; } case 'emo': if (Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length) for (const p of f.players) this.to(p.uid, { t: 'fightSay', uid, emo: m.i }); return;
       case 'start': if (boss && lobby) this.startFight(f, err); return;
     }
   }

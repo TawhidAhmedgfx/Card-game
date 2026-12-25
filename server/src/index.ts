@@ -123,6 +123,7 @@ export class Hub extends DurableObject<Env> {
     if (!cols.includes('banned')) this.sql.exec('ALTER TABLE users ADD COLUMN banned INT DEFAULT 0');
     if (!cols.includes('told')) this.sql.exec("ALTER TABLE users ADD COLUMN told TEXT DEFAULT ''");
     if (!this.sql.exec<{ name: string }>('PRAGMA table_info(comments)').toArray().some(c => c.name === 'parent')) this.sql.exec("ALTER TABLE comments ADD COLUMN parent INT DEFAULT 0; ALTER TABLE comments ADD COLUMN whom TEXT DEFAULT ''");
+    this.fights.takeOver();
     let v2 = false;
     for (const r of this.sql.exec<{ k: string; v: string }>('SELECT k, v FROM live')) {
       if (r.k === 'code') this.code = JSON.parse(r.v);

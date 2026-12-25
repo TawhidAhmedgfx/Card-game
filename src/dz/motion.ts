@@ -16,6 +16,10 @@ export async function loadMotion() {
   PARENT.set(head.parent); [head.male, head.female].forEach((b, s) => b.forEach((p, i) => REST[s]!.set(p, i * 3)));
   for (const c of head.clips) clips.set(c.n, { ...c, q: new Int16Array(buf, at + c.o, c.f * N * 4), h: new Int16Array(buf, at + c.o + c.f * N * 8, c.f * 3) });
 }
+/** motions of a second file, for emotes */
+let more: Promise<void> | null = null; export const loadMore = (file: string) => more ??= open<{ clips: Clip[] }>(file).then(({ head, at, buf }) => { for (const c of head.clips) clips.set(c.n, { ...c, q: new Int16Array(buf, at + c.o, c.f * N * 4), h: new Int16Array(buf, at + c.o + c.f * N * 8, c.f * 3) }); }).catch(e => { more = null; throw e; });
+/** a motion that was worked out here, not recorded */
+export const addClip = (n: string, t: number, f: number, loop: boolean, q: Int16Array, h: Int16Array) => { clips.set(n, { n, t, f, loop: +loop, v: 0, o: 0, q, h }); }; export const hasClip = (n: string) => clips.has(n);
 export const clip = (n: string) => clips.get(n) ?? (() => { throw new Error('no motion ' + n); })();
 
 /** Reads a motion at a time in seconds. Loops go round, others stop on the last picture. */

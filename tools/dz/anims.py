@@ -68,7 +68,8 @@ def feet(D, hip, bones):
         out.append(p)
     return out
 # name in the game, file, loops, frames per second, options (hold = body stays on its place)
-G = [l.split() for l in open('/home/claude/tash-adda/tools/dz/anims.txt') if l.strip() and l[0] != '#']
+import os; HERE = os.path.dirname(os.path.abspath(__file__)); LIST, OUT = (sys.argv[1:3] + ['anims.txt', 'motion.bin.gz'])[:2] if len(sys.argv) > 2 else ('anims.txt', 'motion.bin.gz')  # python3 anims.py emotes.txt emotes.bin.gz makes the second file
+G = [l.split() for l in open(f'{HERE}/{LIST}') if l.strip() and l[0] != '#']
 def main():
     head, blob = [], b''
     for n, f, loop, fps in G:
@@ -82,5 +83,5 @@ def main():
         q = (loc * 32767).round().astype('<i2'); h = (hip * 1000).round().clip(-32000, 32000).astype('<i2')
         head.append(dict(n=n, t=round(c.T, 3), f=len(c.t), loop=int(loop in ('loop', 'walk')), v=round(speed, 2), o=len(blob))); blob += q.tobytes() + h.tobytes(); print(n, round(c.T, 2), len(c.t), round(speed, 2), 'hip', hip.min(0).round(2), hip.max(0).round(2))
     j = json.dumps(dict(bones=KEEP, parent=[KEEP.index(PAR[k]) if PAR[k] else -1 for k in KEEP], male=P['bones'].round(4).tolist(), female=PF['bones'].round(4).tolist(), clips=head)).encode(); j += b' ' * (-(len(j) + 4) % 8)
-    import gzip; open('/home/claude/tash-adda/dzpack/motion.bin.gz', 'wb').write(gzip.compress(struct.pack('<I', len(j)) + j + blob, 9)); print(len(blob) // 1024, 'KB')
+    import gzip; open(f'{HERE}/../../dzpack/{OUT}', 'wb').write(gzip.compress(struct.pack('<I', len(j)) + j + blob, 9)); print(len(blob) // 1024, 'KB')
 if __name__ == '__main__': main()
