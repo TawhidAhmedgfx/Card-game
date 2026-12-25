@@ -45,8 +45,8 @@ with sync_playwright() as pw:
         p.goto(URL); P.append(p); return p
     try:
         size = (412, 915) if WHAT != 'zone' else (915, 412)
-        if WHAT == 'zone': NAMES = ['Tawhid', 'Ayon', 'Sadia']   # three towns are enough for one processor
-        A, B, *CD = [window(n, *size) for n in NAMES]; C, D = CD if len(CD) == 2 else (B, CD[0])
+        if WHAT == 'zone': NAMES = ['Tawhid', 'Ayon']   # two towns are enough for one processor: with three each picture takes seconds. Four phones: test/lan/steps.mjs
+        A, B, *CD = [window(n, *size) for n in NAMES]; C, D = CD or (B, B)
         b(A, 'হটস্পটে খেলো').wait_for(); shot(A, 'lan_login'); ok('the button is there without internet and without an account')
         for p, n in list(zip(P, NAMES))[1:]: b(p, 'হটস্পটে খেলো').click(); p.get_by_label('তোমার নাম').fill(n); p == B and shot(B, 'lan_name'); b(p, 'ঢোকো').click(); b(p, 'আমি রুম বানাবো').wait_for()
         b(A, 'হটস্পটে খেলো').click(); b(A, 'আমি রুম বানাবো').wait_for(); shot(A, 'lan_start')
