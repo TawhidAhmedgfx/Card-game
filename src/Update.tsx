@@ -10,7 +10,7 @@ export const newer = (a: string | null) => { if (!a) return false; const x = a.s
 /** The new version is on the phone: a short finish, then it opens by itself. */
 function open() { set({ update: 'open' }); sfx('good', 0.7); setTimeout(restart, 750); }
 /** The phone tells us how it goes: a percentage, "ready", or when Android has to install: "install", "allow", "done". "fail" when it did not work. */
-onUpdate(x => { const n = Number(x); if (x === 'ready') open(); else if (x === 'fail') { set({ update: null }); toast(t('upFail'), { bad: true }); } else if (x === 'done') set({ update: null }); else set({ update: Number.isFinite(n) ? n : (x as 'install' | 'allow') }); });
+onUpdate(x => { const n = Number(x); if (x === 'ready') open(); else if (x === 'fail') { set({ update: null }); toast(t('upFail'), { bad: true }); } else if (x === 'apk') { set({ update: null }); toast(t('lan_apkN'), { bad: true, long: true }); } else if (x === 'done') set({ update: null }); else set({ update: Number.isFinite(n) ? n : (x as 'install' | 'allow') }); });
 export function runUpdate() {
   const { server, latest } = get(); if (!latest || !server) return; set({ update: 0 });
   if (startUpdate(server)) return;

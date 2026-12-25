@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Armchair, Bot, Eye, GraduationCap, Hand as HandIcon, LogOut, Menu, MessageSquareText, Mic, MicOff, Music2, PhoneOff, Plus, RotateCw, SendHorizontal, Share2, Smile, UserMinus, UserPlus, Video, VideoOff, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Armchair, Bot, Eye, GraduationCap, Hand as HandIcon, LogOut, Menu, MessageSquareText, Mic, MicOff, Music2, PhoneOff, Plus, RotateCw, SendHorizontal, QrCode, Share2, Smile, UserMinus, UserPlus, Video, VideoOff, Volume2, X } from 'lucide-react';
 import { GAMES, isDeal, scoresOf, type GameView } from '../shared/table';
 import { REACTIONS, type RoomView, type VoiceMember } from '../shared/protocol';
 import { again, leaveTable, react, say, set, setIdeas, setPrefs, skipDeal, toast, useStore } from './store';
 import { num, pick, seatName, signed, t } from './i18n';
 import { voice } from './rtc';
 import { sfx } from './sound';
+import { LanChip, LanSheet } from './Lan';
 import { Avatar, Btn, Icon, Sheet, Switch, cx, tableSrc } from './ui';
 import { Rules } from './rules';
 import { OptsForm } from './Games';
@@ -52,7 +53,7 @@ export function TableScreen({ room }: { room: RoomView }) {
             {room.watchers.length > 0 && <button aria-label={t('watchers')} onClick={() => setPanel('eyes')} className={cx('flex h-10.5 items-center gap-1.5 rounded-full bg-black/45 px-3.5 text-sm font-semibold backdrop-blur-md', !box.wide && 'absolute top-[calc(100%-2px)] left-2.5')}><Eye size={18} />{num(room.watchers.length)}</button>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {!practice && mayTalk && (inVoice ? <>
+            {s.lan && <LanChip bare />}{!practice && !s.lan && mayTalk && (inVoice ? <>
               <Icon label={t(s.mic ? 'micOff' : 'micOn')} onClick={() => voice.setMic(!s.mic)} className={s.mic ? cx(round, 'bg-good/85') : 'size-10.5 bg-bad text-white'}>{s.mic ? <Mic size={19} /> : <MicOff size={19} />}</Icon>
               {box.wide && <Icon label={t(s.cam ? 'camOff' : 'camOn')} onClick={cam} className={cx(round, s.off.video && 'opacity-45')}>{s.cam ? <Video size={20} /> : <VideoOff size={20} />}</Icon>}
               <Icon label={t('leaveVoice')} onClick={() => voice.leave()} className="size-10.5 bg-bad text-white"><PhoneOff size={18} /></Icon>
@@ -79,7 +80,7 @@ export function TableScreen({ room }: { room: RoomView }) {
         <div className="r divide-y divide-line bg-s2 px-4">
           {practice ? <Switch on={s.prefs.teach} onChange={teach => setPrefs({ teach })} label={t('tutorTrain')} note={t('tutorTrainNote')} icon={<GraduationCap size={21} className="text-acc" />} /> : !watching && <Switch on={s.prefs.ideas} onChange={setIdeas} label={t('tutorReal')} note={t('tutorRealNote')} icon={<GraduationCap size={21} className="text-acc" />} />}
           <button onClick={() => { close(); void rotate(); }} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><RotateCw size={21} className="text-acc" />{t('turnPhone')}</button>
-          {!practice && !watching && <button onClick={() => setPanel('ask')} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><Share2 size={21} className="text-acc" /><span className="flex-1">{t('shareCode')}</span><b className="title text-lg tracking-wider">{num(room.code)}</b></button>}
+          {!practice && !watching && <button onClick={() => setPanel('ask')} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium">{s.lan ? <QrCode size={21} className="text-acc" /> : <Share2 size={21} className="text-acc" />}<span className="flex-1">{t(s.lan ? 'lan_share' : 'shareCode')}</span><b className="title text-lg tracking-wider">{num(room.code)}</b></button>}
           {inVoice && !box?.wide && <Switch on={s.cam} onChange={cam} label={t('camOn')} icon={<Video size={21} className="text-acc" />} />}
           <Switch on={s.prefs.sfx} onChange={x => setPrefs({ sfx: x })} label={t('sfx')} icon={<Volume2 size={21} className="text-acc" />} /><Switch on={s.prefs.music} onChange={x => setPrefs({ music: x })} label={t('music')} icon={<Music2 size={21} className="text-acc" />} />
         </div>
@@ -88,7 +89,7 @@ export function TableScreen({ room }: { room: RoomView }) {
         <h3 className="title mt-5 mb-3 text-lg">{t('rules')}</h3><Rules game={room.game} />
         <Btn kind="bad" className="mt-5 w-full" onClick={() => setPanel('quit')}><LogOut size={19} />{t('leave')}</Btn></Sheet>}
       {panel === 'quit' && <Sheet title={t('leaveQ')} onClose={close}><p className="text-mute">{t(practice ? 'leavePractice' : v && !watching ? 'leavePlay' : 'leaveLobby')}</p><div className="mt-5 flex gap-3"><Btn kind="soft" className="flex-1" onClick={close}>{t('stay')}</Btn><Btn kind="bad" className="flex-1" onClick={() => { close(); leaveTable(); }}>{t('leave')}</Btn></div></Sheet>}
-      {panel === 'ask' && <ShareSheet room={room} onClose={close} />}
+      {panel === 'ask' && (s.lan ? <LanSheet onClose={close} /> : <ShareSheet room={room} onClose={close} />)}
       {panel === 'want' && <WantSheet room={room} onClose={close} onCode={() => setPanel('code')} />}{panel === 'code' && <CodeSheet onClose={close} />}
       {panel === 'swap' && want && <SwapSheet room={room} uid={want.uid} onClose={close} />}
     </div></div>
@@ -139,12 +140,12 @@ function Lobby({ room, members, box }: { room: RoomView; members: VoiceMember[];
       <div className="absolute left-1/2 z-20 flex w-[min(56%,360px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-center max-sm:w-[50%]" style={{ top: box.wide ? '49%' : '39%' }}>
         {res ? <div><p className="title text-2xl">{(() => { const w = res.rows.slice(0, res.winners), me = practice ? 'me' : s.me; return w.length === 1 && w[0].uid === me ? t('youWon') : t('xWon', w.map(r => (r.uid === me ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r))).join(t('and'))); })()}</p><p className="mt-1 text-sm leading-snug text-white/70">{res.rows.map(r => `${r.uid === (practice ? 'me' : s.me) ? t('you') : r.uid ? s.users[r.uid]?.name ?? r.name : seatName(r)} ${signed(r.score)}`).join(', ')}</p></div>
           : !practice && !watching && <button aria-label={t('shareCode')} onClick={() => { sfx('tap'); setAsk(true); }} className="tapp">{!small && <span className="block text-sm text-white/65">{t('code')}</span>}<span data-code className={cx('title block tracking-[.14em]', small ? 'pt-3 text-4xl' : 'text-5xl')}>{num(room.code)}</span></button>}
-        <div className={cx('flex items-center gap-2.5', !box.wide && 'flex-col')}>{!practice && !watching && <button onClick={() => { sfx('tap'); setAsk(true); }} className={cx('tapp flex items-center gap-2 rounded-full bg-white font-bold whitespace-nowrap text-[#14151f]', box.wide ? 'min-h-12 px-5' : 'min-h-10 px-4 text-[15px]')}><Share2 size={17} />{t('shareCode')}</button>}
+        <div className={cx('flex items-center gap-2.5', !box.wide && 'flex-col')}>{!practice && !watching && <button onClick={() => { sfx('tap'); setAsk(true); }} className={cx('tapp flex items-center gap-2 rounded-full bg-white font-bold whitespace-nowrap text-[#14151f]', box.wide ? 'min-h-12 px-5' : 'min-h-10 px-4 text-[15px]')}>{s.lan ? <QrCode size={17} /> : <Share2 size={17} />}{t(s.lan ? 'lan_share' : 'shareCode')}</button>}
           {host ? <Btn className="min-h-12 px-9 text-lg" onClick={again}>{t(res ? 'again' : 'start')}</Btn> : <p className="rounded-full bg-black/45 px-5 py-2.5 font-medium">{t('hostStarts', s.users[room.host]?.name ?? '')}</p>}</div>
         {!practice && host && room.seats.length < g.max && <button onClick={() => { sfx('tap'); say({ t: 'bot' }); }} className="tapp flex min-h-10 items-center gap-2 rounded-full bg-black/40 px-4 text-[15px] font-semibold"><Bot size={18} />{t('addBot')}</button>}
         {!practice && !watching && !small && room.seats.length < g.min && <p className="text-[13px] text-white/65">{g.min === 4 ? t('botsFill') : ''}</p>}
       </div>
-      {ask && <ShareSheet room={room} onClose={() => setAsk(false)} />}
+      {ask && (s.lan ? <LanSheet onClose={() => setAsk(false)} /> : <ShareSheet room={room} onClose={() => setAsk(false)} />)}
     </>
   );
 }

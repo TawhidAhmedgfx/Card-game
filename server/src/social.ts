@@ -270,6 +270,6 @@ export class Social {
     for (const g of this.groups(uid)) { if (g.members.length < 2) { this.dropConv(g.id); this.sql.exec('DELETE FROM groups WHERE id=?', g.id); } else if (g.owner === uid) { const heir = g.members.find(m => m.uid !== uid)!.uid; this.sql.exec('UPDATE groups SET owner=? WHERE id=?', heir, g.id); this.sql.exec("UPDATE members SET state='admin' WHERE gid=? AND uid=?", g.id, heir); } }
     for (const { conv } of this.rows<{ conv: string }>('SELECT conv FROM dms WHERE uid=?', uid)) { this.dropConv(conv); this.sql.exec('DELETE FROM dms WHERE conv=?', conv); }
     for (const p of this.rows<{ id: number }>('SELECT id FROM posts WHERE uid=?', uid)) this.removePost(p.id);
-    for (const q of ['friends WHERE a', 'friends WHERE b', 'likes WHERE uid', 'clikes WHERE uid', 'comments WHERE uid', 'reports WHERE uid', 'members WHERE uid', 'nicks WHERE uid', 'files WHERE uid', 'notes WHERE uid', 'notes WHERE sender', 'played WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
+    for (const q of ['friends WHERE a', 'friends WHERE b', 'likes WHERE uid', 'clikes WHERE uid', 'comments WHERE uid', 'reports WHERE uid', 'members WHERE uid', 'nicks WHERE uid', 'files WHERE uid', 'notes WHERE uid', 'notes WHERE sender', 'played WHERE uid', 'hotspot WHERE uid']) this.sql.exec(`DELETE FROM ${q}=?`, uid);
   }
 }

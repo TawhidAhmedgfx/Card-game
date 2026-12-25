@@ -1,7 +1,7 @@
 // The real app on an Android emulator, against a server on this machine. Run by .github/workflows/build.yml
 import { _android as android } from 'playwright';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { cpSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 
 const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -157,6 +157,33 @@ await step('news still arrives when Android has closed the connection', async ()
   await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); const how = /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0]; must(how, 'it came another way'); return how;
   } finally { sh(`su 0 pm enable ${PKG}/.NotifyService`); }
 });
+// ---- playing by hotspot. The internet is really cut: only 10.0.2.0/24 is left, that is this machine, like the other phones in a hotspot ----
+let kit; const hotspot = async () => { if (!kit) { execSync('npx esbuild test/lan/steps.mjs --bundle --platform=node --format=esm --outfile=lansteps.gen.mjs --log-level=error'); kit = await import('../lansteps.gen.mjs'); } return kit; };
+const su = c => { try { return sh(`su 0 ${c}`); } catch (e) { console.log('     ', c, String(e.stderr ?? e.message).slice(0, 120)); return ''; } };
+const internet = async on => {
+  if (!on) { swapping = true; su('iptables -N HOT'); su('iptables -F HOT'); su('iptables -A HOT -o lo -j RETURN'); su('iptables -A HOT -d 10.0.2.0/24 -j RETURN'); su('iptables -A HOT -j REJECT'); su('iptables -I OUTPUT 1 -j HOT'); su('ip6tables -I OUTPUT 1 ! -o lo -j REJECT'); try { adb('reverse', '--remove', 'tcp:8787'); } catch { /* was not there */ } return; }
+  su('iptables -D OUTPUT -j HOT'); su('ip6tables -D OUTPUT ! -o lo -j REJECT'); adb('reverse', 'tcp:8787', 'tcp:8787'); await sleep(500); swapping = false;
+};
+const fresh = async () => { sh(`am force-stop ${PKG}`); await sleep(800); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(3500); await attach(); };
+const outside = async (g, held, back) => { sh('input keyevent 3'); await until(held, 'the others see that the host is away', 12000); await sleep(4000); shot('lan-home'); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await until(back, 'it goes on', 15000); };
+let lans = 0; if (!ONLY || ONLY === 'hotspot') { await internet(false); await fresh(); }
+await step('hotspot: without internet the app opens and offers it', async () => { await btn('হটস্পটে খেলো').first().waitFor({ timeout: 20000 }); const out = await page.evaluate(async () => { const r = []; for (const u of ['https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json', 'https://example.com', 'http://localhost:8787/api/health']) try { await fetch(u, { mode: 'no-cors', signal: AbortSignal.timeout(6000) }); r.push(u); } catch { /* good */ } return r; }); must(!out.length, `the internet is not off: ${out}`); });
+await step('hotspot: this phone opens the room, a whole game of every card game', async () => {
+  const { hostCards } = await hotspot(), took = []; adb('forward', 'tcp:45454', 'tcp:45454'); let heard = 'nobody asked';
+  for (const g of ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge']) { took.push(await hostCards(page, 'localhost:45454', g, g === 'callbridge' ? { mid: async l => { shot('lan-table'); const ip = /inet (10\.0\.2\.\d+)/.exec(sh('ip -4 addr show wlan0'))?.[1]; heard = su(`sh -c "echo -n 'PLAXO?1' | nc -u -W 2 ${ip} 45453"`).slice(0, 60) || `no answer at ${ip}`; must(/mKeepScreenOn=true|KEEP_SCREEN_ON/.test(sh('dumpsys window')), 'the screen stays on'); await outside(l, () => l.every(x => x.held), () => l.every(x => !x.held)); } } : {})); lans++; }
+  return `${took.join(', ')}; asked who is there: ${heard}`;
+});
+await step('hotspot: a whole match of Dead Zone, two against two, this phone is the referee', async () => {
+  await page.evaluate(() => localStorage.setItem('dz-settings', JSON.stringify({ picked: true, preset: 'low', own: { res: .35, view: 120 } }))); await fresh(); const { hostZone } = await hotspot(), v = await hostZone(page, 'localhost:45454', { shot, mid: async ph => { await outside(ph, () => ph.every(p => p.tells.some(t => t[0] === 'hold')), () => ph.every(p => (p.hellos ?? 0) > 1)); } }); lans++; return v;
+});
+await step('hotspot: this phone comes into the room of another one, loses the line and is back', async () => {
+  await fresh(); const { joinCards } = await hotspot(), nc = spawn('adb', ['shell', `su 0 sh -c "echo '{\\\"p\\\":45460,\\\"n\\\":\\\"Ayon\\\",\\\"g\\\":\\\"callbridge\\\",\\\"v\\\":\\\"9\\\",\\\"c\\\":2,\\\"id\\\":\\\"x\\\",\\\"count\\\":3}' | nc -u -l -p 45453 -w 40"`], { stdio: 'ignore' }); const v = await joinCards(page, '10.0.2.2', 45460, 'dist', { shot }); nc.kill(); lans++; return v;
+});
+await step('hotspot: the results wait and go to the history with the next internet', async () => {
+  must(lans > 0, 'nothing was played'); const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('lan-done') ?? '[]').length); must(kept === lans, `${kept} of ${lans} are kept`); await internet(true); await fresh(); await page.locator('nav').waitFor({ timeout: 30000 });
+  await until(async () => (await page.evaluate(() => __lan.matches().filter(m => m.lan && m.id < 0).length)) >= Math.min(lans, 12), 'they are in the history', 30000); must((await page.evaluate(() => JSON.parse(localStorage.getItem('lan-done') ?? '[]').length)) === 0, 'nothing is sent twice'); await tab('আমি').catch(() => {}); await sleep(900); shot('lan-history'); return `${lans} results`;
+});
+await internet(true); if (await page.locator('.page, [data-dz]').count().catch(() => 1)) await fresh(); await page.locator('nav').waitFor({ timeout: 30000 }).catch(() => {});
 await step('new version is announced on Home and in a notification', async () => {
   sh(`am force-stop ${PKG}`); await sleep(800); await film('opening'); await attach(); await btn('আপডেট করো').waitFor({ timeout: 15000 }); must(/Plaxo 9\.0\.0/.test(sh('dumpsys notification --noredact')) || adb('logcat', '-d', '-s', 'TashNotify').includes('shown update'), 'notification about the update');
 });
@@ -181,6 +208,13 @@ await step('the next update opens inside the app, without installing', async () 
 });
 await step('a broken update heals itself', async () => {
   await serve('dist-92', '9.2.0'); await btn('আপডেট করো').waitFor({ timeout: 45000 }); await startUpdate(); await until(() => /the new version did not open, going back/.test(adb('logcat', '-d', '-s', 'TashWeb')), 'giving up', 60000); await sleep(3500); await attach(); await page.locator('nav').waitFor({ timeout: 20000 }); must((await shown()) === '9.0.0', 'back on the packed version'); return 'still signed in';
+});
+await step('a newer version comes from the phone of a friend, only with our mark', async () => {
+  const { takeNewer } = await hotspot(), sig = readFileSync('dist-93/files.sig'); await internet(false); await page.locator('nav').waitFor(); const door = async () => { if (!(await btn('হটস্পটে খেলো').count())) await tab('তাসঘর').catch(() => btn('তাসঘর').first().click()); await btn('হটস্পটে খেলো').first().waitFor({ timeout: 20000 }); };
+  try {
+    writeFileSync('dist-93/files.sig', Buffer.from(sig.toString().split('').reverse().join(''))); await door(); let x = await takeNewer(page, '10.0.2.2', 45470, 'dist-93', '9.3.0'); shot('lan-update'); await x.take(); await until(() => /this list was not made by us/.test(adb('logcat', '-d', '-s', 'TashWeb')), 'a wrong mark is refused', 30000); must((await shown()) === '9.0.0', 'nothing changed'); x.h.close(); await sleep(4000);
+    writeFileSync('dist-93/files.sig', sig); if (await page.locator('.page').count()) { await btn('ফিরে যাও').last().click(); await sleep(500); } await door(); x = await takeNewer(page, '10.0.2.2', 45471, 'dist-93', '9.3.0'); await x.take(); await until(async () => { try { return (await shown()) === '9.3.0'; } catch { await attach(); return false; } }, 'version 9.3.0 on the screen', 60000); x.h.close(); return 'refused with a wrong mark, taken with ours, no internet';
+  } finally { writeFileSync('dist-93/files.sig', sig); await internet(true); }
 });
 await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }

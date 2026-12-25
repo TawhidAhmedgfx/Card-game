@@ -10,6 +10,7 @@ import { sfx } from './sound';
 import { Btn, Chip, Head, Icon, PageView, Pick, Sheet, Stack, Switch, backSrc, cardSrc, cx } from './ui';
 import { Rules } from './rules';
 import { CodeSheet } from './Share';
+import { LanButton } from './Lan';
 
 export const PLAYS: CardId[] = ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge', 'solitaire'];
 export const gameName = (id: PlayId) => pick(id === 'jhor' ? L('ডেড জোন', 'Dead Zone') : id === 'solitaire' ? L('সলিটেয়ার', 'Solitaire') : GAMES[id].name);
@@ -48,6 +49,7 @@ export function CardRoom() {
     <PageView title={t('cards')} right={<Icon label={t('cardSettings')} onClick={() => go({ k: 'cardSettings' })} className="bg-s2"><Gear size={21} /></Icon>}>
       <div className="space-y-6">
         {token && <div className="grid grid-cols-2 gap-3">{([[KeyRound, 'makeCode', 'makeShort', 'makeNote', () => setMake('pick')], [Hash, 'haveCode', 'haveShort', 'haveNote', () => setCode(true)]] as const).map(([I, k, short, note, run]) => <button key={k} aria-label={t(k)} onClick={() => { sfx('tap'); run(); }} className="tapp r flex min-h-17 min-w-0 items-center gap-2.5 bg-s1 px-3 text-left ring-1 ring-line ring-inset"><span className={cx('grid size-9.5 shrink-0 place-items-center rounded-full', k === 'makeCode' ? 'bg-acc text-on' : 'bg-s2')}><I size={20} /></span><span className="min-w-0 flex-1 leading-tight"><b className="block text-[15px] font-bold whitespace-nowrap">{t(short)}</b><span className="text-[13px] text-mute">{t(note)}</span></span></button>)}</div>}
+        <LanButton game="cards" />
         {token && rooms.length > 0 && <section><Head more={rooms.length > 2 && !all ? t('seeAll') : undefined} onMore={() => setAll(true)}>{t('liveNow')}</Head><div className="space-y-3">{list.map(r => <LiveCard key={r.id} r={r} />)}</div></section>}
         <section><h2 className="title mb-3 text-lg">{t('pickGame')}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{PLAYS.map(g => (
@@ -101,14 +103,15 @@ export function LiveCard({ r }: { r: RoomInfo }) {
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => <div><p className="mb-1.5 text-[15px] font-semibold">{label}</p>{children}</div>;
 /** The table rules. Used when opening a table and later by its host. */
 export function OptsForm({ game, opts, onChange, live }: { game: GameId; opts: Opts; onChange: (o: Partial<Opts>) => void; live?: boolean }) {
+  const lan = useStore(s => !!s.lan);
   return (
     <div className="space-y-4">
       {!live && <><Row label={t('rounds')}><Pick value={opts.rounds} options={GAMES[game].rounds.map(r => [r, num(r)])} onChange={rounds => onChange({ rounds })} label={t('rounds')} /></Row>
         <Row label={t('turnTime')}><Pick value={opts.turn} options={TURNS.map(x => [x, t('secs', num(x))])} onChange={turn => onChange({ turn })} label={t('turnTime')} /></Row></>}
       <div className="divide-y divide-line">
-        <Switch on={opts.open} onChange={open => onChange({ open })} label={t('openAll')} note={t('openAllNote')} />
+        {!lan && <Switch on={opts.open} onChange={open => onChange({ open })} label={t('openAll')} note={t('openAllNote')} />}
         {!live && game === 'callbridge' && <Switch on={opts.mustBeat} onChange={mustBeat => onChange({ mustBeat })} label={t('mustBeat')} note={t('mustBeatNote')} />}
-        <Switch on={opts.watch} onChange={watch => onChange({ watch })} label={t('allowWatch')} note={t('allowWatchNote')} />
+        <Switch on={opts.watch} onChange={watch => onChange({ watch })} label={t('allowWatch')} note={t(lan ? 'lan_watchN' : 'allowWatchNote')} />
         {!live && opts.watch && <Switch on={opts.showHands} onChange={showHands => onChange({ showHands })} label={t('showHands')} note={t('showHandsNote')} />}
       </div>
     </div>

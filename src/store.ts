@@ -4,6 +4,7 @@ import { actor, applyAction, botSeat, dealMs, isDeal, newTable, runDue, startGam
 import { ACCOUNT, ALL_ON, isGroup, type Account, type AdminInfo, type Call, type Comment, type Group, type Match, type Msg, type Note, type Off, type PlayId, type Post, type Rel, type Row, type RoomInfo, type RoomView, type Stat, type ToClient, type ToServer, type User, type VoiceMember } from '../shared/protocol';
 import { isFightCode, type BoardRow, type Card as DzCard, type FightDo, type FightInfo, type FightView, type Mine } from '../shared/dz/lobby';
 import type { Setup } from '../shared/dz/match';
+import type { LanGame, LanPerson } from '../shared/lan';
 import { errText, getLang, num, setLang, t, type Lang } from './i18n';
 import { background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
 import { voice } from './rtc';
@@ -20,7 +21,9 @@ export interface Prefs {
 const PREFS: Prefs = { lang: 'bn', theme: 'plaxo', table: 'emerald', back: 'red', sfx: true, sfxVol: 0.8, music: true, musicVol: 0.35, track: 'lounge', vibrate: true, shuffle: 'full', tapPlay: true, bigCards: false, teach: true, ideas: true, speak: false, bg: true };
 
 /** Screens that open on top of the tabs, one over the other. Back closes the last one. */
-export type Page = { k: 'cards' } | { k: 'dz' } | { k: 'game'; id: Exclude<PlayId, 'jhor'> } | { k: 'solo' } | { k: 'chat'; id: string } | { k: 'group'; id: string } | { k: 'newGroup' } | { k: 'settings' } | { k: 'cardSettings' } | { k: 'notes' } | { k: 'find' } | { k: 'post'; id: number } | { k: 'compose'; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { k: 'admin' };
+export type Page = { k: 'cards' } | { k: 'dz' } | { k: 'game'; id: Exclude<PlayId, 'jhor'> } | { k: 'solo' } | { k: 'chat'; id: string } | { k: 'group'; id: string } | { k: 'newGroup' } | { k: 'settings' } | { k: 'cardSettings' } | { k: 'notes' } | { k: 'lan'; game?: LanGame | 'cards' } | { k: 'find' } | { k: 'post'; id: number } | { k: 'compose'; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { k: 'admin' };
+/** hosting: the room runs in this phone. line: how the phone of the host can be reached */
+export interface LanState { hosting: boolean; game: LanGame; code: string; host: string; hostName: string; ips: string[]; port: number; people: LanPerson[]; line: 'wait' | 'on'; ms: number; hold: { name: string; left: number } | null }
 export interface Feed { ids: number[]; end: boolean; busy: boolean }
 export interface State {
   token: string | null; server: string | null; latest: string | null; me: string; sid: string; link: 'off' | 'wait' | 'on'; ready: boolean; away: boolean;
@@ -30,7 +33,8 @@ export interface State {
   found: { q: string; ids: string[]; end: boolean } | null; board: { week: boolean; rows: Row[] } | null; who: Record<string, { stats: Stat[]; friends: number; matches: Match[] }>; admin: AdminInfo | null; update: number | 'install' | 'allow' | 'open' | null;
   room: RoomView | null; skew: number; practice: Table | null; reacts: { k: number; seat: number; uid: string; e: string }[]; bubbles: Record<string, Said>; unsaid: number;
   win: { result: Result; game: GameId } | null;
-  fight: FightView | null; fights: FightInfo[]; arena: { practice: Setup } | { url: string } | null; arenaDone: boolean; leaving: boolean; dz: Mine | null; dzWho: Record<string, DzCard>; dzBoard: { all: boolean; list: BoardRow[] } | null; lobbySay: Record<string, { k: number; text?: string; emo?: number }>;
+  /** playing by hotspot, see lan.ts */ lan: LanState | null; /** the host has a newer app */ lanOld: { v: string; base: string } | null;
+  fight: FightView | null; fights: FightInfo[]; arena: { practice: Setup } | { url: string | (() => WebSocket); id: string } | null; arenaDone: boolean; leaving: boolean; dz: Mine | null; dzWho: Record<string, DzCard>; dzBoard: { all: boolean; list: BoardRow[] } | null; lobbySay: Record<string, { k: number; text?: string; emo?: number }>;
   call: Call | null; members: VoiceMember[]; voiceCh: string | null; off: Off; mic: boolean; cam: boolean; speaker: boolean; speaking: Record<string, boolean>; streams: number;
   toast: { k: number; text: string; from?: string; open?: string; bad?: boolean } | null; prefs: Prefs;
   tab: 'home' | 'friends' | 'inbox' | 'me'; stack: Page[]; person: string | null; tableOpen: boolean; ice: any[];
@@ -54,7 +58,7 @@ export async function findServer() {
   } catch { /* offline: use the address from last time */ }
 }
 
-const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, dz: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
+const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, lan: null, lanOld: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, dz: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
 let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, away: false, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
@@ -84,8 +88,12 @@ export const toast = (text: string, x: { from?: string; open?: string; bad?: boo
 
 // ---------- Connection ----------
 let ws: WebSocket | null = null, retry = 0, timer: ReturnType<typeof setTimeout> | undefined, visible = !document.hidden, heard = 0;
+/** While somebody plays by hotspot, everything about tables and matches goes to the phone of the host. */
+const NEAR = new Set<string>(['create', 'opts', 'join', 'watch', 'leave', 'start', 'bot', 'kick', 'resume', 'closeTable', 'act', 'tutor', 'react', 'say', 'askPlay', 'letPlay', 'askTalk', 'allowTalk', 'share', 'invite', 'fight'] satisfies ToServer['t'][]), FAR = new Set<string>(['room', 'fight', 'fightSay', 'react', 'said'] satisfies ToClient['t'][]);
+export const near: { say: ((m: ToServer) => boolean) | null; arena: ((path: string) => string | (() => WebSocket)) | null; hello: (() => void) | null } = { say: null, arena: null, hello: null };
 /** Returns false when offline, so the caller can keep what the person typed. */
 export function say(m: ToServer): boolean {
+  if (S.lan && near.say && NEAR.has(m.t)) return near.say(m);
   if (ws?.readyState === WebSocket.OPEN && S.link === 'on') { ws.send(JSON.stringify(m)); return true; }
   toast(t('offline'), { bad: true }); return false;
 }
@@ -95,7 +103,7 @@ export function connect() {
   clearTimeout(timer); set({ link: 'wait' });
   const w = (ws = new WebSocket(`${S.server.replace(/^http/, 'ws')}/ws`)); heard = Date.now(); w.binaryType = 'arraybuffer';
   w.onopen = () => w.send(JSON.stringify({ t: 'auth', token: S.token!, active: visible, v: __VERSION__ } satisfies ToServer));
-  w.onmessage = e => { heard = Date.now(); if (typeof e.data !== 'string') voice.bytes(new Uint8Array(e.data)); else if (e.data !== 'pong') receive(JSON.parse(e.data)); };
+  w.onmessage = e => { heard = Date.now(); if (typeof e.data !== 'string') voice.bytes(new Uint8Array(e.data)); else if (e.data !== 'pong') { const m = JSON.parse(e.data) as ToClient; if (!(S.lan && FAR.has(m.t))) receive(m); } };
   w.onclose = () => { if (ws !== w) return; ws = null; set({ link: 'off' }); if (S.token) timer = setTimeout(connect, Math.min(15_000, 600 * 2 ** retry++)); };
 }
 setInterval(() => {
@@ -130,7 +138,7 @@ export async function enter(kind: 'signup' | 'login', name: string, pin: string,
 export async function signOut(remove = false) { if (remove) await api('/api/delete', '{}'); else await api('/api/logout', '{}').catch(() => {}); forget(); }
 function forget() { voice.leave(); ring(null); signOutShell(); keep('token', null); const w = ws; ws = null; w?.close(); set({ ...fresh, token: null, tab: 'home' }); }
 
-function receive(m: ToClient) {
+export function receive(m: ToClient) {
   switch (m.t) {
     case 'hello': {
       retry = 0;
@@ -138,7 +146,7 @@ function receive(m: ToClient) {
       for (const x of m.msgs) (msgs[x.conv] ??= []).push(x);
       for (const r of m.reads) (reads[r.conv] ??= {})[r.uid] = r.id;
       newest(m.latest); const wasIn = S.voiceCh, first = !S.ready;
-      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, off: m.off ?? ALL_ON, link: 'on', ready: true, ...(!S.practice && { room: null }) });
+      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, off: m.off ?? ALL_ON, link: 'on', ready: true, ...(!S.practice && !S.lan && { room: null }) }); near.hello?.();
       if (S.call && !m.calls.includes(S.call.id)) gotCall(null, S.call.id); // ended while we were away
       if (wasIn && S.voiceCh) voice.rejoin();
       { const c = chatNow(); if (c) markRead(c); }
@@ -165,7 +173,7 @@ function receive(m: ToClient) {
     case 'read': return set({ reads: { ...S.reads, [m.conv]: { ...S.reads[m.conv], [m.uid]: Math.max(m.id, S.reads[m.conv]?.[m.uid] ?? 0) } } });
     case 'typing': return set({ typing: { ...S.typing, [m.conv]: { uid: m.uid, at: Date.now() } } });
     case 'rooms': return set({ rooms: m.rooms, ...mix(m.users) });
-    case 'match': return set({ matches: [m.match, ...S.matches], stats: m.stats });
+    case 'match': return set({ matches: [m.match, ...S.matches.filter(x => !(m.match.key && x.key === m.match.key))], stats: m.stats });
     case 'room': if (m.users) set(mix(m.users)); return gotRoom(m.room, m.now - Date.now());
     case 'fights': return set({ fights: m.list, ...mix(m.users) });
     case 'fight': return gotFight(m.room, m.users);
@@ -321,12 +329,13 @@ export const fight = (m: { [K in FightDo['do']]: Omit<Extract<FightDo, { do: K }
 const joinFight = (code: string) => { endPractice(); set({ person: null }); if (S.fight?.code === code) return go({ k: 'dz' }); fight({ do: 'join', code }); };
 function gotFight(room: FightView | null, users?: User[]) {
   const old = S.fight; if (users) set(mix(users)); if (!room && S.voiceCh?.startsWith('dz:')) voice.leave();
-  const url = room?.arena && room.arena !== old?.arena ? `${S.server!.replace(/^http/, 'ws')}${room.arena}` : null;
-  set({ fight: room, ...(!room && S.arena && 'url' in S.arena && !S.arenaDone && { arena: null, leaving: false }), ...(url && { arena: { url }, arenaDone: false, leaving: false }) });
+  const url = room?.arena && room.arena !== old?.arena ? S.lan && near.arena ? near.arena(room.arena) : `${S.server!.replace(/^http/, 'ws')}${room.arena}` : null;
+  set({ fight: room, ...(!room && S.arena && 'url' in S.arena && !S.arenaDone && { arena: null, leaving: false }), ...(url && { arena: { url, id: room!.arena! }, arenaDone: false, leaving: false }) });
   if (room && (!old || old.id !== room.id)) go({ k: 'dz' });
 }
 export const practiceFight = (p: Setup) => set({ arena: { practice: p }, arenaDone: false, leaving: false });
-export const leaveArena = () => { const a = S.arena, done = S.arenaDone; set({ arena: null, leaving: false, arenaDone: false }); if (a && 'url' in a && !done) fight({ do: 'leave' }); };
+/** lost: I did not want to go, so by hotspot I stay in the room */
+export const leaveArena = (lost = false) => { const a = S.arena, done = S.arenaDone || (lost && !!S.lan); set({ arena: null, leaving: false, arenaDone: false }); if (a && 'url' in a && !done) fight({ do: 'leave' }); };
 
 // ---------- Calls ----------
 function gotCall(call: Call | null, ended?: string) {

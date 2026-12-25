@@ -14,6 +14,8 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | Voices of the guards and of the quick words | Made by us with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its voice `bn_BD-google-medium`, which was trained on [OpenSLR 37](https://www.openslr.org/37/) by Google | Voice data: CC BY-SA 4.0 |
 | Bangla letters on signs and buttons | [Anek Bangla](https://github.com/EkType/Anek) | OFL 1.1 |
 | Icons of the buttons | [Lucide](https://lucide.dev) | ISC |
+| Making QR codes | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
+| Reading QR codes | [jsQR](https://github.com/cozmo/jsQR) | Apache-2.0 |
 | Some effects | Tawhid's own sound collection | his |
 
 **Made for Dead Zone by us:** the town Nadipur with all houses, shops, vehicles, signs and posters, the map, the weapons and their names, all things to pick up, trees, grass and leaves, lungi, saree, gamcha and sash, the ship and the parachute, the cover, logo and lobby picture, all music, the hum of the zone and the layers under every shot, and every line of the game itself.

@@ -3,17 +3,11 @@ import { Bot, Download, Hash, KeyRound, User } from 'lucide-react';
 import { ApiError, enter, findServer, go as openPage, setPrefs, useStore } from './store';
 import { t } from './i18n';
 import { isAndroid, isApp } from './native';
-import { Btn, Logo, Pick, Sheet } from './ui';
+import { Btn, Logo, Pick, Sheet, Field } from './ui';
+import { LanButton } from './Lan';
 import { GameArt } from './Games';
 
 const latin = (x: string) => x.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
-function Field({ icon, label, note, value, onChange, ...p }: { icon: React.ReactNode; label: string; note?: string; value: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
-  return (
-    <label className="block"><span className="mb-1.5 block text-[15px] font-semibold">{label}</span>
-      <span className="rk flex h-13 items-center gap-3 bg-s2 px-4.5 text-mute ring-1 ring-line focus-within:ring-2 focus-within:ring-acc">{icon}<input {...p} value={value} onChange={e => onChange(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent text-lg text-ink outline-none" /></span>
-      {note && <span className="mt-1 block text-[13px] leading-snug text-mute">{note}</span>}</label>
-  );
-}
 export function Login() {
   const { server, prefs } = useStore(s => s), [kind, setKind] = useState<'signup' | 'login'>('signup'), [locked, setLocked] = useState(false), [form, setForm] = useState(false);
   const [name, setName] = useState(''), [pin, setPin] = useState(''), [code, setCode] = useState(() => new URLSearchParams(location.search).get('g') ?? ''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
@@ -36,6 +30,7 @@ export function Login() {
         <h1 className="flex justify-center"><Logo h={70} /></h1><p className="mt-1 mb-7 text-center text-lg text-mute">{t('tagline')}</p>
         {server ? <><Btn kind="white" className="min-h-14 w-full text-lg" onClick={() => open('signup')}>{t('newAcc')}</Btn><Btn kind="soft" className="mt-3 min-h-14 w-full text-lg" onClick={() => open('login')}>{t('oldAcc')}</Btn></>
           : <p className="box p-4 text-center leading-snug text-mute">{t('noServer')}</p>}
+        {isApp && <LanButton className="mt-3" />}
         <button onClick={() => openPage({ k: 'cards' })} className="mt-2 flex min-h-13 items-center justify-center gap-2 font-semibold text-mute"><Bot size={20} />{t('practiceNoAcc')}</button>
         {!isApp && isAndroid && server && <a href={`${server}/app`} className="flex items-center justify-center gap-2 py-2 font-semibold"><Download size={19} />{t('getApp')}</a>}
         <p className="mt-2 text-center text-[13px] text-mute">Made by Tawhid Ahmed</p>

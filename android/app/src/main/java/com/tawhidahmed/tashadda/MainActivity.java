@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private PermissionRequest waiting;
     private ValueCallback<Uri[]> picker;
     private TextToSpeech tts;
+    private final Lan lan = new Lan(this);
     private boolean ttsReady;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -200,7 +201,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 table = on;
                 if (!on) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER); // the button below may have turned it
-                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                keepAwake();
                 fullScreen();
             });
         }
@@ -246,9 +247,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void callAudio(boolean on, boolean speaker) { runOnUiThread(() -> route(on, speaker)); }
         @JavascriptInterface public String takeOpen() { String o = target; target = ""; return o; }
         @JavascriptInterface public void clearNotices() { runOnUiThread(MainActivity.this::clear); }
+        // ----- playing by hotspot -----
+        @JavascriptInterface public String lanHost(String json) { try { return lan.host(json); } catch (Exception e) { Log.w("Tash", "hotspot", e); return "{}"; } }
+        @JavascriptInterface public void lanWho(String json) { lan.who(json); }
+        @JavascriptInterface public void lanStop() { lan.stop(); }
+        @JavascriptInterface public void lanFind(boolean on) { lan.find(on); }
+        @JavascriptInterface public String lanJoin(String ip, int port) { try { return lan.join(ip, port); } catch (Exception e) { Log.w("Tash", "hotspot", e); return "{}"; } }
+        @JavascriptInterface public void lanLeave() { lan.leave(); }
+        @JavascriptInterface public String lanIps() { return lan.ips().toString(); }
+        @JavascriptInterface public void lanUpdate() { lan.update(); }
+        @JavascriptInterface public void netSettings(String what) { runOnUiThread(() -> lan.settings(what)); }
         @JavascriptInterface public String version() { return MainActivity.version(MainActivity.this); }
     }
     static String version(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; } }
+    /** at a table, and in the phone everybody plays on */
+    void keepAwake() { if (table || lan.hosting()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
     void js(String code) { web.evaluateJavascript(code, null); }
     private void clear() { NotificationManager m = getSystemService(NotificationManager.class); for (StatusBarNotification n : m.getActiveNotifications()) if (n.getId() == 2) m.cancel(n.getTag(), 2); }
     private void route(boolean on, boolean speaker) {
@@ -290,6 +303,7 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has && table) fullScreen(); }
     @Override public void onBackPressed() { web.evaluateJavascript("window.onShellBack ? (onShellBack(), 1) : 0", r -> { if (!"1".equals(r)) moveTaskToBack(true); }); }
     @Override protected void onDestroy() {
+        lan.end();
         if (tts != null) tts.shutdown();
         root.removeCallbacks(watch);
         route(false, false);

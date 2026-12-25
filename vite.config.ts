@@ -14,23 +14,24 @@ const list = (): Plugin => ({
   transformIndexHtml: html => html.replace('src="/p-wink.webp"', () => `decoding="sync" src="data:image/webp;base64,${readFileSync('public/p-wink.webp').toString('base64')}"`),
   closeBundle() {
     writeFileSync('dist/get.html', readFileSync('dist/get.html', 'utf8').replaceAll('__SERVER__', app.server));
-    const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).filter(f => !/dist\/(files\.json|get\.html|_headers)$/.test(f.replaceAll('\\', '/'))).sort();
+    const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).filter(f => !/dist\/(files\.json|files\.sig|get\.html|_headers)$/.test(f.replaceAll('\\', '/'))).sort();
     writeFileSync('dist/files.json', JSON.stringify({ version: pkg.version, shell: app.shell, files: Object.fromEntries(files.map(f => { const d = readFileSync(f); return [f.replaceAll('\\', '/').slice(4), [createHash('sha256').update(d).digest('hex'), d.length]]; })) }));
   },
 });
+const dzNames = () => readdirSync('dzpack', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).replaceAll('\\', '/').slice(7)).filter(n => n !== 'people.json').sort();
+const dzPart = (fine: boolean) => { let total = 0; const files = Object.fromEntries(dzNames().filter(n => n.startsWith('fine/') === fine).map(n => { const d = readFileSync(`dzpack/${n}`); total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return { total, files }; };
+const dzList = JSON.stringify({ v: pkg.version, ...dzPart(false), extra: dzPart(true) }); // extra: pictures for close up, only High and Ultra fetch them
 /** The large files of Dead Zone. The server offers them under /dz; they are not in the list above, so the app and its updates stay small. */
 const deadzone = (): Plugin => {
-  const names = () => readdirSync('dzpack', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).replaceAll('\\', '/').slice(7)).filter(n => n !== 'people.json').sort();
-  const part = (fine: boolean) => { let total = 0; const files = Object.fromEntries(names().filter(n => n.startsWith('fine/') === fine).map(n => { const d = readFileSync(`dzpack/${n}`); total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return { total, files }; }, files = () => JSON.stringify({ v: pkg.version, ...part(false), extra: part(true) });  // extra: pictures for close up, only High and Ultra fetch them
   return {
     name: 'dead-zone',
-    configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'files.json') return void r.end(files()); if (!existsSync(`dzpack/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`dzpack/${n}`)); }); },
+    configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'files.json') return void r.end(dzList); if (!existsSync(`dzpack/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`dzpack/${n}`)); }); },
     generateBundle(_, b) { for (const k of Object.keys(b)) if (k.includes('basis_transcoder')) delete b[k]; },  // the pack brings its own
-    closeBundle() { cpSync('dzpack', 'dist/dz', { recursive: true, filter: f => !f.endsWith('people.json') }); writeFileSync('dist/dz/files.json', files()); },
+    closeBundle() { cpSync('dzpack', 'dist/dz', { recursive: true, filter: f => !f.endsWith('people.json') }); writeFileSync('dist/dz/files.json', dzList); },
   };
 };
 export default defineConfig({
   plugins: [react(), tailwind(), list(), deadzone()],
-  define: { __VERSION__: JSON.stringify(pkg.version), __SERVER__: JSON.stringify(app.server) },
+  define: { __VERSION__: JSON.stringify(pkg.version), __SERVER__: JSON.stringify(app.server), __DZLIST__: JSON.stringify(createHash('sha256').update(dzList).digest('hex')) },
   build: { target: 'es2022', assetsInlineLimit: 0 },
 });

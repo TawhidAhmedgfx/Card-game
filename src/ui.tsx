@@ -31,7 +31,7 @@ export function Avatar({ u, name, bot, size = 44, dot, className }: { u?: User |
   const server = useStore(s => s.server), label = (u?.name ?? name ?? '?').trim(), tone = u ? COLORS[u.color % 8] : BOT[[...label].reduce((a, c) => a + c.charCodeAt(0), 0) % BOT.length];
   return (
     <span className={cx('relative block shrink-0', className)} style={{ width: size, height: size }}>
-      {u?.avatar ? <img src={`${server}/api/avatar/${u.id}?v=${u.avatar}`} alt="" className="block size-full rounded-full bg-s2 object-cover" draggable={false} />
+      {u?.pic || u?.avatar ? <img src={u.pic || `${server}/api/avatar/${u.id}?v=${u.avatar}`} alt="" className="block size-full rounded-full bg-s2 object-cover" draggable={false} />
         : bot ? <span className="grid size-full place-items-center rounded-full bg-[#3b4056] text-white"><Bot size={size * 0.52} strokeWidth={1.8} /></span>
         : <span className="grid size-full place-items-center rounded-full font-bold text-white" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${tone} 78%, #fff), ${tone} 60%)`, fontSize: size * 0.42, lineHeight: 1 }}>{[...label][0]?.toUpperCase()}</span>}
       {dot && u?.online && <span className="absolute right-0 bottom-0 rounded-full border-[2.5px] border-bg bg-good" style={{ width: size * 0.28, height: size * 0.28 }} />}
@@ -92,3 +92,11 @@ export const Head = ({ children, more, onMore }: { children: ReactNode; more?: s
 /** A small button that looks like one: filled, with an icon. */
 export const Pill = ({ icon, children, onClick, on, className }: { icon?: ReactNode; children: ReactNode; onClick?: () => void; on?: boolean; className?: string }) => <button type="button" onClick={() => { sfx('tap', 0.8); onClick?.(); }} className={cx('tapp rk flex min-h-10 shrink-0 items-center gap-1.5 px-3.5 text-[15px] leading-tight font-semibold', on ? 'bg-acc text-on' : 'bg-s2 text-ink', className)}>{icon}{children}{!icon && <ChevronRight size={17} className="-mr-1 text-mute" />}</button>;
 export const Empty = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => <div className="box flex items-center gap-3.5 p-4 text-mute"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-s2">{icon}</span><p className="leading-snug">{children}</p></div>;
+
+export function Field({ icon, label, note, value, onChange, ...p }: { icon: React.ReactNode; label: string; note?: string; value: string; onChange: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>) {
+  return (
+    <label className="block"><span className="mb-1.5 block text-[15px] font-semibold">{label}</span>
+      <span className="rk flex h-13 items-center gap-3 bg-s2 px-4.5 text-mute ring-1 ring-line focus-within:ring-2 focus-within:ring-acc">{icon}<input {...p} value={value} onChange={e => onChange(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent text-lg text-ink outline-none" /></span>
+      {note && <span className="mt-1 block text-[13px] leading-snug text-mute">{note}</span>}</label>
+  );
+}

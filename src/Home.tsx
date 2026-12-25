@@ -69,7 +69,7 @@ export function MatchList({ list, focus }: { list: Match[]; focus?: string }) {
   return <ul className="box divide-y divide-line px-4">{list.map(m => {
     const i = m.rows.findIndex(r => r.uid === who), won = i >= 0 && i < m.winners, top = m.rows.slice(0, m.winners);
     return <li key={m.id} className="flex items-center gap-3 py-3"><Stack users={top.map(r => (r.uid ? users[r.uid] ?? ({ id: '', name: r.name, color: 7, avatar: 0 } as any) : null))} size={34} max={2} />
-      <span className="min-w-0 flex-1"><span className="block truncate leading-tight font-semibold">{t('xWon', top.map(r => (r.uid ? users[r.uid]?.name ?? r.name : seatName({ uid: null, name: r.name }))).join(t('and')))}</span><span className="text-sm text-mute">{gameName(m.game)}, {day(m.at)}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate leading-tight font-semibold">{t('xWon', top.map(r => (r.uid ? users[r.uid]?.name ?? r.name : seatName({ uid: null, name: r.name }))).join(t('and')))}</span><span className="text-sm text-mute">{gameName(m.game)}, {day(m.at)}{m.lan && <span className="ml-1.5 rounded-md bg-good/16 px-1.5 py-0.5 text-[12.500px] font-semibold text-good">{t('lan_tag')}</span>}</span></span>
       {i >= 0 && <span className={cx('font-bold', won ? 'text-good' : 'text-mute')}>{signed(m.rows[i].score)}</span>}</li>;
   })}</ul>;
 }

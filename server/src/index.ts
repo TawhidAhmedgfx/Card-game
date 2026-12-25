@@ -116,6 +116,7 @@ export class Hub extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS reads(conv TEXT, uid TEXT, id INT, PRIMARY KEY(conv, uid));
       CREATE TABLE IF NOT EXISTS stats(uid TEXT, game TEXT, played INT, won INT, points REAL, best REAL, PRIMARY KEY(uid, game));
       CREATE TABLE IF NOT EXISTS matches(id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT, at INT, winners INT, rows TEXT);
+      CREATE TABLE IF NOT EXISTS hotspot(uid TEXT, k TEXT, game TEXT, at INT, winners INT, rows TEXT, PRIMARY KEY(uid, k));
       CREATE TABLE IF NOT EXISTS live(k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS fails(k TEXT PRIMARY KEY, n INT, until INT);` + TABLES + DZ_TABLES);
     const cols = this.sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map(c => c.name);
@@ -331,7 +332,17 @@ export class Hub extends DurableObject<Env> {
     return this.sql.exec<any>('SELECT id, conv, sender AS "from", text, kind, at FROM msgs WHERE conv=? AND id<? ORDER BY id DESC LIMIT 40', conv, before).toArray().reverse();
   }
   stats(uid: string) { return this.sql.exec<any>('SELECT uid, game, played, won, points, best FROM stats WHERE uid=?', uid).toArray() as Stat[]; }
-  matches(uid: string, n: number): Match[] { return this.sql.exec<any>('SELECT m.* FROM played p JOIN matches m ON m.id=p.mid WHERE p.uid=? ORDER BY p.mid DESC LIMIT ?', uid, n).toArray().map(r => ({ ...r, rows: JSON.parse(r.rows) })); }
+  matches(uid: string, n: number): Match[] { return this.sql.exec<any>('SELECT m.* FROM played p JOIN matches m ON m.id=p.mid WHERE p.uid=? ORDER BY p.mid DESC LIMIT ?', uid, n).toArray().map(r => ({ ...r, rows: JSON.parse(r.rows) })).concat(this.sql.exec<any>('SELECT rowid, k, game, at, winners, rows FROM hotspot WHERE uid=? ORDER BY at DESC LIMIT ?', uid, Math.min(n, 30)).toArray().map(r => ({ id: -r.rowid, key: r.k, lan: true, game: r.game, at: r.at, winners: r.winners, rows: JSON.parse(r.rows) }))).sort((a: Match, b: Match) => b.at - a.at).slice(0, n); }
+  /** Matches played by hotspot, sent afterwards. Nobody can check them: they only stand in the history of the one who sends them, no rank, no list of the best, and a few points of experience. */
+  private hotspot(uid: string, list: unknown) {
+    if (!Array.isArray(list)) return; const now = Date.now(); let fresh = 0;
+    for (const m of list.slice(0, 40) as Match[]) {
+      if (!m || !/^[a-z2-9]{16}$/.test(String(m.key)) || !(m.game === 'jhor' || Object.hasOwn(GAMES, String(m.game))) || !Array.isArray(m.rows) || !(m.at > now - 60 * 864e5 && m.at < now + 36e5)) continue;
+      const n = (v: unknown) => Math.max(-99_999, Math.min(99_999, Math.round(Number(v) || 0))), rows = m.rows.slice(0, 12).map(r => ({ name: clean(r?.name, 24), uid: typeof r?.uid === 'string' ? r.uid.slice(0, 40) : null, score: n(r?.score), ...(m.game === 'jhor' && { kills: n(r?.kills), dmg: n(r?.dmg) }) })); if (!rows.some(r => r.uid === uid)) continue;
+      fresh += this.sql.exec('INSERT OR IGNORE INTO hotspot VALUES(?,?,?,?,?,?)', uid, m.key!, m.game, Math.floor(m.at), Math.max(1, Math.min(rows.length, n(m.winners) || 1)), JSON.stringify(rows)).rowsWritten > 0 && m.game === 'jhor' ? 1 : 0;
+    }
+    this.sql.exec('DELETE FROM hotspot WHERE uid=? AND k NOT IN (SELECT k FROM hotspot WHERE uid=? ORDER BY at DESC LIMIT 60)', uid, uid); if (fresh) this.fights.hotspot(uid, fresh); this.pushUser(uid);
+  }
   async iceServers() {
     const stun = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
     if (!this.env.TURN_KEY_ID || !this.env.TURN_KEY_TOKEN) return stun;
@@ -413,6 +424,7 @@ export class Hub extends DurableObject<Env> {
         if (!t.watchers.includes(uid)) t.watchers.push(uid);
         return this.changed(t);
       }
+      case 'hotspot': return this.hotspot(uid, m.list);
       case 'leave': return this.leaveRoom(uid);
       case 'bot': if (room?.host === uid && room.status === 'lobby' && room.seats.length < GAMES[room.game].max) { room.seats.push(botSeat(room)); this.changed(room); } return;
       case 'kick': { // the host of the table, or the owner of the app who sits or watches there

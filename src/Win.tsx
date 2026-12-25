@@ -33,7 +33,7 @@ function Count({ to }: { to: number }) {
 export function Win({ box }: { box: Box }) {
   const { win, users, me, practice, room, matches } = useStore(s => s); if (!win || !room) return null;
   const { rows, winners } = win.result, uid = practice ? 'me' : me, face = (u: string | null) => (u === 'me' ? users[me] ?? null : u ? users[u] ?? null : null), label = (r: (typeof rows)[0]) => (r.uid === uid ? t('you') : r.uid ? face(r.uid)?.name ?? r.name : seatName(r));
-  const mine = !practice && rows.slice(0, winners).some(r => r.uid === me) ? matches.find(m => m.at === win.result.id) : undefined;
+  const mine = !practice && rows.slice(0, winners).some(r => r.uid === me) ? matches.find(m => m.at === win.result.id && !m.lan) : undefined;
   const top = rows.slice(0, winners), rest = rows.slice(winners), iWon = top.some(r => r.uid === uid), host = practice || room.host === me, big = Math.min(box.wide ? box.h * 0.36 : box.w * 0.34, 150) * (winners > 1 ? 0.76 : 1);
   return (
     <div role="dialog" aria-label={t('ended')} className="fade absolute inset-0 z-45 overflow-hidden text-white" style={{ background: 'radial-gradient(circle at 50% 40%, rgb(18 18 34 / .88), rgb(5 5 11 / .97) 70%)' }}>

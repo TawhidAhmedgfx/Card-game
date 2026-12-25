@@ -7,7 +7,7 @@ export type Way = 'video' | 'voice' | 'chat';
 /** What the owner has closed for everybody, for now. */
 export type Off = Record<Way | 'posts' | 'games' | 'zone', boolean>;
 export const ALL_ON: Off = { video: false, voice: false, chat: false, posts: false, games: false, zone: false };
-export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | 'jhor' | null; admin: boolean; joined: number; no: Way[] }
+export interface User { id: string; name: string; bio: string; color: number; avatar: number; online: boolean; lastSeen: number; playing: GameId | 'jhor' | null; admin: boolean; joined: number; no: Way[]; /** the picture itself, only by hotspot */ pic?: string }
 /** friend = both agreed, in = they asked you, out = you asked them, blocked = you blocked them */
 export type Rel = 'friend' | 'in' | 'out' | 'blocked';
 /** text holds: a message; image "file|width|height"; voice "file|seconds"; info = something that happened in a group, as JSON */
@@ -16,7 +16,7 @@ export interface Info { k: 'made' | 'add' | 'left' | 'kick' | 'ban' | 'name' | '
 export interface Group { id: string; name: string; photo: number; owner: string; members: { uid: string; admin: boolean }[]; banned: string[] }
 export interface Nick { conv: string; uid: string; name: string }
 export interface Stat { uid: string; game: GameId | 'jhor'; played: number; won: number; points: number; best: number }
-export interface Match { id: number; game: GameId | 'jhor'; at: number; winners: number; rows: { name: string; uid: string | null; score: number; kills?: number; dmg?: number }[] }
+export interface Match { /** played by hotspot: it counts for nothing. key: the same match from several phones */ lan?: boolean; key?: string; id: number; game: GameId | 'jhor'; at: number; winners: number; rows: { name: string; uid: string | null; score: number; kills?: number; dmg?: number }[] }
 export interface Row { uid: string; won: number; played: number }
 
 export type PlayId = GameId | 'solitaire' | 'jhor';
@@ -66,6 +66,7 @@ export type ToServer =
   | { t: 'invite'; uid: string } | { t: 'share'; convs: string[] } | { t: 'askPlay'; seat: number } | { t: 'letPlay'; uid: string; ok: boolean; seat?: number }
   | { t: 'act'; a: GameAction } | { t: 'tutor'; on: boolean } | { t: 'react'; e: string } | { t: 'say'; text: string }
   | { t: 'askTalk' } | { t: 'allowTalk'; uid: string; ok: boolean }
+  | { t: 'hotspot'; list: Match[] }
   | FightDo | DzDo
   // calls
   | { t: 'call'; to: string; video: boolean } | { t: 'accept'; id: string } | { t: 'hangup'; id: string }

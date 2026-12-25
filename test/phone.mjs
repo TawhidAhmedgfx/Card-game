@@ -6,7 +6,7 @@ export class Phone {
   open() {
     this.first = new Promise(ok => {
       const w = this.w = new WebSocket(this.url); w.binaryType = 'arraybuffer'; w.onmessage = e => {
-        if (typeof e.data === 'string') { const m = JSON.parse(e.data); if (m.hello) { this.hello = m.hello; this.skew = m.time - Date.now(); this.slot = m.hello.slot; const [x, y, z] = m.hello.pos; this.pos = { x, y, z }; } else this.gone = m.gone; ok(this); return; }
+        if (typeof e.data === 'string') { const m = JSON.parse(e.data); if (m.hello) { this.hellos = (this.hellos ?? 0) + 1; this.hello = m.hello; this.skew = m.time - Date.now(); this.slot = m.hello.slot; const [x, y, z] = m.hello.pos; this.pos = { x, y, z }; } else this.gone = m.gone; ok(this); return; }
         this.in++; this.inBytes += e.data.byteLength; const d = unpack(e.data); for (const p of d.poses) this.men.set(p.id, p); for (const t of d.tells) { if (t[0] === 'pong') { this.rtt = performance.now() - this.asked; continue; } if (t[0] === 'lead') for (let i = 0; i < t[1].length; i += 2) if (t[1][i + 1] === this.slot) this.lead.set(t[1][i], this.men.get(t[1][i]) ?? { id: t[1][i], x: 0, y: 1, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, f: 0, w: 0, hp: 100 }); else this.lead.delete(t[1][i]); this.tells.push(t); }
       }; w.onclose = () => { this.closed = true; };
     }); return this.first;

@@ -22,6 +22,7 @@ import { Solitaire } from './Solitaire';
 import { CardSettings, Settings } from './Settings';
 import { TableScreen } from './Table';
 import { CallScreen } from './Call';
+import { LanButton, LanOld, LanPage, LanWait } from './Lan';
 
 /** The 3D game is a file of its own, fetched only when somebody plays it. */
 const DeadZone = lazy(() => import('./dz/Dz'));
@@ -34,7 +35,7 @@ function Screen({ p }: { p: Page }) {
     case 'cards': return <CardRoom />; case 'dz': return null; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
     case 'chat': return <Chat conv={p.id} />; case 'group': return <GroupPage id={p.id} />; case 'newGroup': return <NewGroup />;
     case 'settings': return <Settings />; case 'cardSettings': return <CardSettings />; case 'notes': return <Notes />; case 'find': return <Find />;
-    case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />;
+    case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />; case 'lan': return <LanPage game={p.game} />;
   }
 }
 function App() {
@@ -45,12 +46,12 @@ function App() {
   useEffect(() => { tableMode(table); }, [table]);
   return (
     <>
-      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : ready ? <Main /> : <div className="grid h-full place-items-center p-8 text-center"><div><img src="/icon-192.png" alt="" className="mx-auto mb-5 size-24 rounded-[26px]" /><Logo h={52} /><p className="mt-1 text-mute">{link === 'off' ? t('e_net') : t('connecting')}</p></div></div>}</div>
+      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : ready ? <Main /> : <NoLine />}</div>
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
       {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
       {code && ready && !table && <CodeSheet first={code} onClose={() => { linkCode = ''; setCode(''); }} />}
-      <CallScreen /><UpdateScreen /><Toast />
+      <LanWait /><LanOld /><CallScreen /><UpdateScreen /><Toast />
     </>
   );
 }
@@ -68,6 +69,11 @@ class Safe extends Component<{ children: ReactNode }, { broken: boolean }> {
   static getDerivedStateFromError() { return { broken: true }; }
   componentDidCatch(e: unknown) { console.error(e); }
   render() { return this.state.broken ? <div className="grid h-full place-items-center p-8 text-center"><div className="space-y-4"><p className="font-medium">{t('crashed')}</p><Btn onClick={() => location.reload()}>{t('reopen')}</Btn></div></div> : this.props.children; }
+}
+/** signed in, but the server has not answered yet. As soon as it is clear that there is no internet, the hotspot is offered, and stays while it goes on trying */
+function NoLine() {
+  const link = useStore(s => s.link), [late, setLate] = useState(false); useEffect(() => { const k = setTimeout(() => setLate(true), link === 'off' ? 700 : 2500); return () => clearTimeout(k); }, [link]);
+  return <div className="grid h-full place-items-center p-8 text-center"><div className="w-full max-w-md"><img src="/icon-192.png" alt="" className="mx-auto mb-5 size-24 rounded-[26px]" /><Logo h={52} /><p className="mt-1 text-mute">{late ? t('e_net') : t('connecting')}</p>{late && <LanButton className="mt-8 text-ink" />}</div></div>;
 }
 const Root = () => <App key={useStore(s => s.prefs.lang)} />;
 document.documentElement.dataset.v = __VERSION__; applyPrefs(); wakeSound();

@@ -2,6 +2,10 @@ package com.tawhidahmed.tashadda;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.util.Base64;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -12,6 +16,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.cert.CertificateFactory;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -80,6 +87,7 @@ final class Web {
     }
     static InputStream open(Context c, String path) throws Exception {
         JSONObject m = active;
+        if (path.equals("/files.json") || path.equals("/files.sig")) return m == null ? c.getAssets().open("www" + path) : new FileInputStream(new File(dir(c), path.substring(1))); // for somebody in the same hotspot whose app is older
         if (m == null) return c.getAssets().open("www" + path);
         JSONArray f = m.getJSONObject("files").optJSONArray(path);
         if (f == null) throw new FileNotFoundException(path);
@@ -97,7 +105,7 @@ final class Web {
             JSONObject m = active; Set<String> keep = new HashSet<>();
             if (m != null) {
                 Store.of(c).edit().putString("webOk", m.getString("version")).putInt("webTries", 0).apply();
-                JSONObject files = m.getJSONObject("files"); keep.add("files.json");
+                JSONObject files = m.getJSONObject("files"); keep.add("files.json"); keep.add("files.sig");
                 for (Iterator<String> i = files.keys(); i.hasNext(); ) keep.add(files.getJSONArray(i.next()).getString(0));
             }
             File[] all = dir(c).listFiles();
@@ -118,13 +126,15 @@ final class Web {
     private static void fetch(MainActivity a, Context c, String server) throws Exception {
         Updater.tell("0");
         OkHttpClient http = new OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build();
-        JSONObject m;
+        JSONObject m; String raw, sig = ""; boolean near = server.startsWith("http://localhost:") && server.indexOf('/', 17) > 0; // from the phone of a friend, not from our server
         try (Response r = http.newCall(new Request.Builder().url(server + "/files.json?t=" + System.currentTimeMillis()).build()).execute()) {
             if (!r.isSuccessful() || r.body() == null) throw new IOException("server said " + r.code());
-            m = new JSONObject(r.body().string());
+            m = new JSONObject(raw = r.body().string());
         }
+        try (Response r = http.newCall(new Request.Builder().url(server + "/files.sig?t=" + System.currentTimeMillis()).build()).execute()) { if (r.isSuccessful() && r.body() != null) sig = r.body().string().trim(); } catch (IOException e) { if (near) throw e; }
+        if (near && !ours(c, raw, sig)) throw new IOException("this list was not made by us");
         if (!newer(m.getString("version"), version(c))) throw new IOException("the server still has " + m.getString("version"));
-        if (newer(m.getString("shell"), MainActivity.version(c))) { a.runOnUiThread(() -> Updater.run(a, server + "/app")); return; }
+        if (newer(m.getString("shell"), MainActivity.version(c))) { if (near) { Updater.tell("apk"); return; } a.runOnUiThread(() -> Updater.run(a, server + "/app")); return; }
         JSONObject files = m.getJSONObject("files"); Map<String, String> need = new LinkedHashMap<>(); long total = 0, done = 0; int shown = 0;
         for (Iterator<String> i = files.keys(); i.hasNext(); ) {
             String path = i.next(), sha = files.getJSONArray(path).getString(0); long size = files.getJSONArray(path).getLong(1);
@@ -150,9 +160,19 @@ final class Web {
             if (!got.toString().equals(f.getKey()) || !part.renameTo(new File(dir(c), f.getKey()))) { part.delete(); throw new IOException("damaged: " + f.getValue()); }
         }
         File next = new File(dir(c), "files.next");
-        try (FileOutputStream out = new FileOutputStream(next)) { out.write(m.toString().getBytes(StandardCharsets.UTF_8)); out.getFD().sync(); }
+        try (FileOutputStream out = new FileOutputStream(next)) { out.write(raw.getBytes(StandardCharsets.UTF_8)); out.getFD().sync(); }
+        try (FileOutputStream out = new FileOutputStream(new File(dir(c), "files.sig"))) { out.write(sig.getBytes(StandardCharsets.UTF_8)); }
         Store.of(c).edit().putInt("webTries", 0).commit();
         if (!next.renameTo(list(c))) throw new IOException("could not save the list");
         Updater.tell("ready");
+    }
+    /** A version from the phone of a friend is only taken when it carries the mark of the key this app itself is signed with. */
+    private static boolean ours(Context c, String list, String sig) {
+        try {
+            PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES);
+            android.content.pm.Signature[] l = Build.VERSION.SDK_INT >= 28 ? p.signingInfo.getApkContentsSigners() : p.signatures;
+            for (android.content.pm.Signature x : l) { PublicKey k = CertificateFactory.getInstance("X.509").generateCertificate(new java.io.ByteArrayInputStream(x.toByteArray())).getPublicKey(); Signature s = Signature.getInstance("RSA".equals(k.getAlgorithm()) ? "SHA256withRSA" : "SHA256withECDSA"); s.initVerify(k); s.update(list.getBytes(StandardCharsets.UTF_8)); if (s.verify(Base64.decode(sig, Base64.DEFAULT))) return true; }
+        } catch (Exception e) { Log.w(TAG, "mark", e); }
+        return false;
     }
 }

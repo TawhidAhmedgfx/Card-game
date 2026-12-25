@@ -45,3 +45,20 @@ export function speak(text: string, lang: 'bn' | 'en') {
   if (shell) return void safe(() => shell.speak(text, lang), undefined);
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'bn' ? 'bn-BD' : 'en-US'; speechSynthesis.speak(u); } catch { /* no voice here */ }
 }
+
+// ---------- Playing by hotspot ----------
+interface LanShell { lanHost(json: string): string; lanWho(json: string): void; lanStop(): void; lanFind(on: boolean): void; lanJoin(ip: string, port: number): string; lanLeave(): void; lanIps(): string; lanUpdate(): void; netSettings(what: string): void }
+const lan = shell as unknown as LanShell | undefined, asked = <T,>(f: (l: LanShell) => string): T | null => { try { return lan?.lanHost ? JSON.parse(f(lan)) as T : null; } catch (e) { console.error('lan', e); return null; } };
+/** the Android part of the app is new enough for it */
+export const canLan = () => !!lan?.lanHost;
+export const lanHost = (x: { code: string; who: unknown }) => asked<{ port: number; secret: string; ips: string[] }>(l => l.lanHost(JSON.stringify(x)));
+export const lanWho = (who: unknown) => { try { lan?.lanWho?.(JSON.stringify(who)); } catch { /* not there */ } };
+export const lanStop = () => { try { lan?.lanStop?.(); } catch { /* not there */ } };
+export const lanFind = (on: boolean) => { try { lan?.lanFind?.(on); } catch { /* not there */ } };
+export const lanJoin = (ip: string, port: number) => asked<{ port: number; secret: string }>(l => l.lanJoin(ip, port));
+export const lanLeave = () => { try { lan?.lanLeave?.(); } catch { /* not there */ } };
+export const lanIps = () => asked<string[]>(l => l.lanIps()) ?? [];
+export const lanUpdate = () => { try { lan?.lanUpdate?.(); } catch { /* not there */ } };
+export const netSettings = (what: 'hotspot' | 'wifi') => { try { lan?.netSettings?.(what); } catch { /* not there */ } };
+export type LanEvent = { t: 'in' | 'out' | 'want'; id: number; a: string } | { t: 'found'; ip: string; port: number; n: string; g: string; v: string; c: number; color: number; pic: string; id: string } | { t: 'net'; wifi: boolean; ips: string[] };
+export function onLan(cb: (e: LanEvent) => void) { (globalThis as any).onShellLan = cb; }

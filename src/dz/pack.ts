@@ -7,13 +7,21 @@ const SHELF = 'deadzone';
 let base = '', list: Files | null = null, ktx: KTX2Loader | null = null;
 const ready = new Map<string, ArrayBuffer>();
 export const setBase = (server: string) => { base = `${server}/dz`; };
+/** By hotspot what is missing comes from the phone of the host. Only what this very version of the app knows is taken: the list has to have the right sum, and every file the one in the list. */
+let near: ((n: string) => string) | null = null; export const setSource = (f: ((n: string) => string) | null) => { near = f; };
+const sum = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
+/** a file of mine, for somebody in the same hotspot */
+export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match('list'); if (n === 'files.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!list.files[n] && !list.extra?.files[n]) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
 const url = (n: string) => `${base}/${n}?${(list!.files[n] ?? list!.extra!.files[n])![1]}`;
 const shelf = async () => { try { return await caches.open(SHELF); } catch { return null; } };  // no cache storage: files then live only as long as the page
 
 export async function plan(): Promise<{ total: number; have: number }> {
   const c = await shelf();
   try { const r = await fetch(`${base}/files.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); list = await r.json() as Files; await c?.put('list', new Response(JSON.stringify(list))); }
-  catch (e) { const old = await c?.match('list'); if (!old) throw e; list = await old.json() as Files; }
+  catch (e) {
+    const old = await (await c?.match('list'))?.arrayBuffer(); let own = old && await sum(old) === __DZLIST__ ? old : null; if (!own && near) try { const b = await (await fetch(near('files.json'))).arrayBuffer(); if (await sum(b) === __DZLIST__) { own = b; await c?.put('list', new Response(b.slice(0))); } } catch (x) { console.error('the list of the host', x); }
+    const b = own ?? old; if (!b) throw e; list = JSON.parse(new TextDecoder().decode(b)) as Files;
+  }
   let have = 0; const keys = new Set((await c?.keys())?.map(k => k.url) ?? []), got = (n: string) => ready.has(n) || keys.has(new URL(url(n), location.href).href);
   for (const [n, [size]] of Object.entries(list.files)) if (got(n)) have += size;
   const more = Object.keys(list.extra?.files ?? {}); extra.total = list.extra?.total ?? 0; extra.have = more.length > 0 && more.every(got);
@@ -29,10 +37,10 @@ export async function fetchAll(step: (done: number, total: number) => void, stop
       for (let k = 0; ; k++) {
         let got = 0;
         try {
-          const r = await fetch(url(n), { signal: stop }); if (!r.ok || !r.body) throw new Error(`${n} ${r.status}`); const bits: Uint8Array[] = [], rd = r.body.getReader();
+          const r = await fetch(near ? near(n) : url(n), { signal: stop }); if (!r.ok || !r.body) throw new Error(`${n} ${r.status}`); const bits: Uint8Array[] = [], rd = r.body.getReader();
           for (;;) { const x = await rd.read(); if (x.done) break; bits.push(x.value); got += x.value.length; done += x.value.length; step(Math.min(done, what.total), what.total); }
           if (got !== what.files[n]![0]) throw new Error(`${n}: ${got} bytes`);
-          const b = new Blob(bits as BlobPart[]); if (c) await c.put(url(n), new Response(b)); else ready.set(n, await b.arrayBuffer()); break;
+          const b = new Blob(bits as BlobPart[]); if (near && !(await sum(await b.arrayBuffer())).startsWith(what.files[n]![1])) throw new Error(`${n}: not the right file`); if (c) await c.put(url(n), new Response(b)); else ready.set(n, await b.arrayBuffer()); break;
         } catch (e) { done -= got; if (stop.aborted || k >= 4) throw e; await new Promise(ok => setTimeout(ok, 700 * (k + 1))); }
       }
     }

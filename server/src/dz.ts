@@ -119,6 +119,8 @@ export class Fights {
       case 'board': { const s = season(Date.now()), pals = new Set([uid, ...h.social.friends(uid)]), l = h.sql.exec<BoardRow & { season: number }>('SELECT uid, xp, rp, season, wins, kills FROM dz WHERE xp > 0').toArray().filter(x => h.getUser(x.uid) && (m.all || pals.has(x.uid))).map(x => ({ uid: x.uid, xp: x.xp, rp: x.season === s ? x.rp : Math.round(x.rp * 0.5), wins: x.wins, kills: x.kills })).sort((a, b) => b.rp - a.rp || b.xp - a.xp).slice(0, 50); return h.to(uid, { t: 'dzBoard', all: !!m.all, list: l, users: h.social.users(l.map(x => x.uid)) }); }
     }
   }
+  /** Matches played by hotspot: a little experience, at most five of them a day. */
+  hotspot(uid: string, n: number) { const c = this.card(uid), k = Math.min(n, Math.max(0, 5 - (c.got.hotspot ?? 0))); if (k <= 0) return; c.got.hotspot = (c.got.hotspot ?? 0) + k; c.xp += 8 * k; this.store(c); this.h.to(uid, { t: 'dz', me: c }); }
   /** An arena reports how its match ended. */
   done(arena: string, rows: Row[], R: Rules) {
     const h = this.h, rooms = [...this.rooms.values()].filter(x => x.arena === arena), winners = rows.filter(x => x.win).length, people = rows.filter(x => x.uid && h.getUser(x.uid)), now = Date.now(), range = R.mission === 'range', small = duelled(R);
