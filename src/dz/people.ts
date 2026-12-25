@@ -1,4 +1,4 @@
-import { BackSide, BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, DoubleSide, FloatType, FrontSide, Group, InterleavedBufferAttribute, Matrix4, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, ShaderChunk, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4, type IUniform, type Material, type Object3D, type Texture } from 'three';
+import { BackSide, BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, DoubleSide, FloatType, FrontSide, Group, InterleavedBufferAttribute, Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, RGBADepthPacking, RGBAFormat, ShaderChunk, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4, type IUniform, type Material, type Object3D, type Texture } from 'three';
 import { open, texture } from './pack';
 import { B, Body, N, Pose, REST } from './motion';
 import { Q } from './quality';
@@ -51,6 +51,8 @@ function tuck(low: Part, top: string): Tuck {
 }
 const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`people/${n}.ktx2`, Q.texSkip).catch(e => { console.error(e); return null; }); pics.set(n, t); } return t; };
 
+/** The shadow of a wall starts 13 cm behind it, or walls get stripes. A shoe is thinner than that and people seemed to float, so in the shadow picture people stand 10 cm nearer to the sun. */
+const near = new MeshDepthMaterial({ depthPacking: RGBADepthPacking }); near.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z -= .00063;'); };
 /** fetches the pictures of these people before they are shown */
 export const preload = (l: Look[]) => { const t = new Set<string>(); for (const k of l) for (const n of [`body:${k.top}`, `body:${k.bottom}`, `head:${k.face}`, `hair:${k.face}`, ...(k.gear ?? []).map(g => `gear:${g}`)]) { const p = parts!.get(n); if (p) { t.add(`${p.t}.c`); if (Q.normals && p.k !== 'hair') t.add(`${p.t}.n`); } } return Promise.all([...t].map(picture)); };
 export const SKINS = [0xe0ac86, 0xc98f66, 0xb07850, 0x96603d, 0x7a4a2e, 0x5a3521], HAIRS = [0x0f0c0a, 0x2a1a12, 0x4a2c1a, 0x6b6660, 0x7a2b18];
@@ -122,7 +124,7 @@ export class Person extends Group {
   ready = false; private wait: Promise<unknown>[] = [];
   /** things of our own that are cut to fit this body: lungi, saree, vest, helmet */
   private put(id: string) {
-    { const look = this.look, { g, m } = wear(id, look.sex, look.bottomColor, look.top, look.face, this.u), x = new SkinnedMesh(g, m); x.userData.id = id; x.bindMode = DetachedBindMode; x.bind(this.rig, ONE); x.castShadow = Q.shadows > 0; x.receiveShadow = true; x.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6); x.matrixAutoUpdate = false; this.cloth.push(x); this.add(x); }
+    { const look = this.look, { g, m } = wear(id, look.sex, look.bottomColor, look.top, look.face, this.u), x = new SkinnedMesh(g, m); x.userData.id = id; x.bindMode = DetachedBindMode; x.bind(this.rig, ONE); x.castShadow = Q.shadows > 0; x.customDepthMaterial = near; x.receiveShadow = true; x.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6); x.matrixAutoUpdate = false; this.cloth.push(x); this.add(x); }
   }
   private hair() { const helm = this.look.gear?.some(g => g.startsWith('#helm')); const h = headOf(this.look.face), low = this.look.face === 'ayesha' && this.look.gear?.some(g => g.startsWith('#vest')) ? 1.37 : 0; if (helm) this.u.uCap.value.set(h.brow + 0.035, h.z + h.rz + 0.004, low); else this.u.uCap.value.set(9, 9, low); for (const x of this.meshes) if (x.p.k === 'hair') x.m.visible = !helm && this.lod < 2; }
   private add1(key: string, from: number, to: number) {
@@ -131,7 +133,7 @@ export class Person extends Group {
     const mat = Q.pbr ? new MeshStandardMaterial({ roughness: 0.9, metalness: 0, normalScale: new Vector2(0.9, 0.9) }) : new MeshLambertMaterial(); mat.side = p.k === 'head' ? FrontSide : DoubleSide; if (p.k === 'body') mat.shadowSide = BackSide;  /* one can look into a sleeve and a collar */ mat.visible = false; dress(mat, p.k, u, false); mat.userData = { u, kind: p.k };
     this.wait.push(Promise.all([picture(`${p.t}.c`), Q.normals && p.k !== 'hair' ? picture(`${p.t}.n`) : null]).then(([c, n]) => { mat.map = c; mat.normalMap = n; mat.visible = true; mat.needsUpdate = true; }));
     const under = p.k === 'body' && to > 1 ? this.look.top : '', g = geometry(p, 0, from, to, under); if (p.k === 'body' && !g.getAttribute('piece')) piece(g);
-    const m = new SkinnedMesh(g, mat as Material); m.bindMode = DetachedBindMode; m.bind(this.rig, ONE); m.castShadow = Q.shadows > 0; m.receiveShadow = true; m.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6); m.matrixAutoUpdate = false; this.meshes.push({ m, p, from, to, under }); this.add(m); return m;
+    const m = new SkinnedMesh(g, mat as Material); m.bindMode = DetachedBindMode; m.bind(this.rig, ONE); m.castShadow = Q.shadows > 0; m.customDepthMaterial = near; m.receiveShadow = true; m.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6); m.matrixAutoUpdate = false; this.meshes.push({ m, p, from, to, under }); this.add(m); return m;
   }
   /** what somebody wears on top can change during a match */
   gear(list: string[]) {
