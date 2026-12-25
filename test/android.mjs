@@ -4,7 +4,7 @@ import { execFileSync, execSync, spawn } from 'node:child_process';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 
 const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7, timeout: 120_000 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
 const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }));
 // ONLY="Dead Zone" runs just that step after the sign-up. Such a short run never counts as passed
 const ONLY = process.env.ONLY; let fails = 0, n = 0;
@@ -159,7 +159,7 @@ await step('news still arrives when Android has closed the connection', async ()
 });
 // ---- playing by hotspot. The internet is really cut: only 10.0.2.0/24 is left, that is this machine, like the other phones in a hotspot ----
 let kit; const hotspot = async () => { if (!kit) { execSync('npx esbuild test/lan/steps.mjs --bundle --platform=node --format=esm --outfile=lansteps.gen.mjs --log-level=error'); kit = await import('../lansteps.gen.mjs'); } return kit; };
-const su = c => { try { return sh(`su 0 ${c}`); } catch (e) { console.log('     ', c, String(e.stderr ?? e.message).slice(0, 120)); return ''; } };
+const su = c => { try { return sh(`su 0 ${c}`); } catch (e) { if (e.stdout) return String(e.stdout); /* ended by its time limit */ console.log('     ', c, String(e.stderr || e.message).slice(0, 120)); return ''; } };
 const internet = async on => {
   if (!on) { swapping = true; su('iptables -N HOT'); su('iptables -F HOT'); su('iptables -A HOT -o lo -j RETURN'); su('iptables -A HOT -d 10.0.2.0/24 -j RETURN'); su('iptables -A HOT -j REJECT'); su('iptables -I OUTPUT 1 -j HOT'); su('ip6tables -I OUTPUT 1 ! -o lo -j REJECT'); try { adb('reverse', '--remove', 'tcp:8787'); } catch { /* was not there */ } return; }
   su('iptables -D OUTPUT -j HOT'); su('ip6tables -D OUTPUT ! -o lo -j REJECT'); adb('reverse', 'tcp:8787', 'tcp:8787'); await sleep(500); swapping = false;
@@ -170,7 +170,7 @@ let lans = 0; if (!ONLY || ONLY === 'hotspot') { await internet(false); await fr
 await step('hotspot: without internet the app opens and offers it', async () => { await btn('হটস্পটে খেলো').first().waitFor({ timeout: 20000 }); const out = await page.evaluate(async () => { const r = []; for (const u of ['https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json', 'https://example.com', 'http://localhost:8787/api/health']) try { await fetch(u, { mode: 'no-cors', signal: AbortSignal.timeout(6000) }); r.push(u); } catch { /* good */ } return r; }); must(!out.length, `the internet is not off: ${out}`); });
 await step('hotspot: this phone opens the room, a whole game of every card game', async () => {
   const { hostCards } = await hotspot(), took = []; adb('forward', 'tcp:45454', 'tcp:45454'); let heard = 'nobody asked';
-  for (const g of ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge']) { took.push(await hostCards(page, 'localhost:45454', g, g === 'callbridge' ? { mid: async l => { shot('lan-table'); const ip = /inet (10\.0\.2\.\d+)/.exec(sh('ip -4 addr show wlan0'))?.[1]; heard = su(`sh -c "echo -n 'PLAXO?1' | nc -u -W 2 ${ip} 45453"`).slice(0, 60) || `no answer at ${ip}`; must(/mKeepScreenOn=true|KEEP_SCREEN_ON/.test(sh('dumpsys window')), 'the screen stays on'); await outside(l, () => l.every(x => x.held), () => l.every(x => !x.held)); } } : {})); lans++; }
+  for (const g of ['callbridge', 'twentynine', 'marriage', 'rummy', 'teenpatti', 'bridge']) { took.push(await hostCards(page, 'localhost:45454', g, g === 'callbridge' ? { mid: async l => { shot('lan-table'); const ip = /inet (10\.0\.2\.\d+)/.exec(sh('ip -4 addr show wlan0'))?.[1]; heard = su(`sh -c "echo -n 'PLAXO?1' | timeout 3 nc -u ${ip} 45453"`).slice(0, 60) || `no answer at ${ip}`; must(/mKeepScreenOn=true|KEEP_SCREEN_ON/.test(sh('dumpsys window')), 'the screen stays on'); await outside(l, () => l.every(x => x.held), () => l.every(x => !x.held)); } } : {})); lans++; }
   return `${took.join(', ')}; asked who is there: ${heard}`;
 });
 await step('hotspot: a whole match of Dead Zone, two against two, this phone is the referee', async () => {
