@@ -46,6 +46,8 @@ let beat: ReturnType<typeof setInterval> | undefined, again: ReturnType<typeof s
 let hub: LanHub | null = null, own = '', door = { port: 0, secret: '' };
 /** the town is loaded in this phone: the referee can begin */
 export const hostTown = (w: World) => { hub?.ref?.begin(w); };
+/** called with every picture of the game: a phone that is busy drawing hardly lets its clocks tick, and the match of all others hangs on them */
+export const hostBeat = () => { hub?.ref?.nudge(); };
 const whoNow = () => { const c = card()!, l = get().lan; return { n: c.name, c: c.color, mini: (c.mini?.length ?? 0) < 2600 ? c.mini : '', g: l?.game ?? '', v: __VERSION__, count: hub?.people.size ?? 1, id: c.id, lan: LAN }; };
 export function host(game: LanGame, x: { opts?: Partial<Opts>; rules?: Partial<Rules> } = {}): boolean {
   if (get().lan) quit(); const me = meNow(), code = String(1000 + crypto.getRandomValues(new Uint16Array(1))[0]! % 9000), r = lanHost({ code, who: { ...whoNow(), g: game } }); if (!r?.port) { toast(t('lan_fail'), { bad: true }); return false; }

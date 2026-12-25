@@ -34,8 +34,10 @@ export class Referee {
     if (!this.held && x.poses.length < 140) for (const p of x.poses) if (Number.isFinite(p.x + p.y + p.z)) m.pose(l.slot, p, now);
     for (const t of x.tells.slice(0, 120)) { if (t[0] === 'ping?') { this.give(e, pack(now, [], [['pong']])); continue; } if (this.held) continue; if (t[0] === 'eye') { const q = Number(t[1]); if (m.at(l.slot)?.dead && m.at(q)) l.eye = q; continue; } try { m.tell(l.slot, t, now); } catch (err) { console.error('referee', t[0], err); } }
   }
-  private beat() {
-    const m = this.m; if (!m) return; if (this.held) { const left = AWAY_MS - (Date.now() - this.held); if (left <= 0) this.stop(); else if (this.n++ % TICK === 0) for (const e of [...this.lines.keys()]) this.halt(e); return; }
+  /** A phone that is busy drawing hardly lets its clocks tick: then every picture sees to it that the match goes on. */
+  nudge() { if (this.m && Date.now() - this.last > 1150 / TICK) this.beat(); }
+  private last = 0; private beat() {
+    const m = this.m; if (!m) return; this.last = Date.now(); if (this.held) { const left = AWAY_MS - (Date.now() - this.held); if (left <= 0) this.stop(); else if (this.n++ % TICK === 0) for (const e of [...this.lines.keys()]) this.halt(e); return; }
     const now = this.now(); this.n++; if (!m.over) { try { m.tick(now); } catch (e) { console.error('referee tick', e); } for (const f of m.all) if (!f.bot && f.here && now - (this.seen.get(f.slot) ?? now) > LOST_MS) m.leave(f.slot, now); }
     const box = m.box; m.box = []; const poses = m.over ? [] : m.poses(now);
     for (const [e, l] of [...this.lines]) {
