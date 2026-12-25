@@ -48,11 +48,11 @@ with sync_playwright() as pw:
         if WHAT == 'zone': NAMES = ['Tawhid', 'Ayon', 'Sadia']   # three towns are enough for one processor
         A, B, *CD = [window(n, *size) for n in NAMES]; C, D = CD if len(CD) == 2 else (B, CD[0])
         b(A, 'হটস্পটে খেলো').wait_for(); shot(A, 'lan_login'); ok('the button is there without internet and without an account')
-        for p, n in list(zip(P, NAMES))[1:]: b(p, 'হটস্পটে খেলো').click(); p.get_by_label('তোমার নাম').fill(n); p == B and shot(B, 'lan_name'); b(p, 'ঢোকো').click(); b(p, 'আমি রুম বানাব').wait_for()
-        b(A, 'হটস্পটে খেলো').click(); b(A, 'আমি রুম বানাব').wait_for(); shot(A, 'lan_start')
+        for p, n in list(zip(P, NAMES))[1:]: b(p, 'হটস্পটে খেলো').click(); p.get_by_label('তোমার নাম').fill(n); p == B and shot(B, 'lan_name'); b(p, 'ঢোকো').click(); b(p, 'আমি রুম বানাবো').wait_for()
+        b(A, 'হটস্পটে খেলো').click(); b(A, 'আমি রুম বানাবো').wait_for(); shot(A, 'lan_start')
         ok('no name is asked when the phone knows me', A.get_by_text('Tawhid').count() > 0)
         def host(game):
-            phone('Tawhid', 'net', False); b(A, 'আমি রুম বানাব').click(); A.get_by_role('radio', name=game, exact=True).click(); until('without a hotspot no room', lambda: b(A, 'রুম খোলো').is_disabled(), 8); shot(A, 'lan_host0'); b(A, 'হটস্পট সেটিংস').click(); ok('the settings of the hotspot open', json.loads(phone('Tawhid', 'state'))['asked'] == 'hotspot'); phone('Tawhid', 'net', True); until('it sees the hotspot', lambda: not b(A, 'রুম খোলো').is_disabled(), 8); shot(A, 'lan_host1'); b(A, 'রুম খোলো').click(); b(A, 'কে কে আছে').or_(b(A, 'নামানো শুরু')).first.wait_for()
+            phone('Tawhid', 'net', False); b(A, 'আমি রুম বানাবো').click(); A.get_by_role('radio', name=game, exact=True).click(); until('without a hotspot no room', lambda: b(A, 'রুম খোলো').is_disabled(), 8); shot(A, 'lan_host0'); b(A, 'হটস্পট সেটিংস').click(); ok('the settings of the hotspot open', json.loads(phone('Tawhid', 'state'))['asked'] == 'hotspot'); phone('Tawhid', 'net', True); until('it sees the hotspot', lambda: not b(A, 'রুম খোলো').is_disabled(), 8); shot(A, 'lan_host1'); b(A, 'রুম খোলো').click(); b(A, 'কে কে আছে').or_(b(A, 'নামানো শুরু')).first.wait_for()
         def code(): b(A, 'কে কে আছে').first.click(); d = A.get_by_role('dialog', name='কে কে আছে'); d.wait_for(); shot(A, 'lan_sheet'); t = d.locator('p.text-5xl').inner_text(); b(d, 'বন্ধ করো', True).first.click(); d.wait_for(state='detached'); return t
         def enter(p, c, hand=False):
             b(p, 'রুম খোঁজো').click(); l = p.locator('li button', has_text='Tawhid'); l.wait_for(); p is B and shot(B, 'lan_seek')
@@ -83,7 +83,7 @@ with sync_playwright() as pw:
         if WHAT in ('all', 'zone'):
             for p in P: p.set_viewport_size({'width': 915, 'height': 412}); p.wait_for_timeout(200)
             dz = lambda p: p.locator('[data-dz]').first; panel = lambda p: p.locator('[data-dz] section[role=dialog]').last
-            host('ডেড জোন') if WHAT == 'zone' else (b(A, 'হটস্পটে খেলো').first.click() if not b(A, 'আমি রুম বানাব').count() else None, host('ডেড জোন'))
+            host('ডেড জোন') if WHAT == 'zone' else (b(A, 'হটস্পটে খেলো').first.click() if not b(A, 'আমি রুম বানাবো').count() else None, host('ডেড জোন'))
             if b(A, 'নামানো শুরু').count(): b(A, 'নামানো শুরু').click()
             b(A, 'কে কে আছে').first.wait_for(timeout=180000); A.wait_for_timeout(2500); shot(A, 'lanz_room'); k = code(); shot(A, 'lanz_sheet')
             others = P[1:]

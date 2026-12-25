@@ -4,7 +4,7 @@ const latin = s => s.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'
 const NAMES = { callbridge: 'কল ব্রিজ', twentynine: '২৯', marriage: 'ম্যারেজ', rummy: 'রামি', teenpatti: 'তিন পাত্তি', bridge: 'ব্রিজ', jhor: 'ডেড জোন' }, b = (page, name, exact = false) => page.getByRole('button', { name, exact });
 const lan = (page, what, ...a) => page.evaluate(([w, a]) => __lan[w](...a), [what, a]);
 export async function openRoom(page, game) {
-  await b(page, 'হটস্পটে খেলো').first().click(); await b(page, 'আমি রুম বানাব').click(); await page.getByRole('radio', { name: NAMES[game], exact: true }).click(); const go = b(page, 'রুম খোলো'); await till(() => go.isEnabled(), 'a network', 15_000); await go.click(); return till(async () => (await lan(page, 'lan'))?.code, 'a room', 15_000);
+  await b(page, 'হটস্পটে খেলো').first().click(); await b(page, 'আমি রুম বানাবো').click(); await page.getByRole('radio', { name: NAMES[game], exact: true }).click(); const go = b(page, 'রুম খোলো'); await till(() => go.isEnabled(), 'a network', 15_000); await go.click(); return till(async () => (await lan(page, 'lan'))?.code, 'a room', 15_000);
 }
 export async function closeRoom(page) { await b(page, 'কে কে আছে').first().click(); const d = page.getByRole('dialog', { name: 'কে কে আছে' }); await b(d, 'রুম বন্ধ করো').click(); if (await b(d, 'থাকি').count()) await b(d, 'রুম বন্ধ করো').last().click(); await till(async () => !(await lan(page, 'lan')), 'the room is closed'); }
 /** one whole game, the app is the host and plays with its own cards */

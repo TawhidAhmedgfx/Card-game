@@ -42,7 +42,7 @@ jobs:
             edit("dist", j => { j.version = j.shell = "9.0.0"; });
             const bad = Buffer.from("<!doctype html><title>x</title>"); fs.writeFileSync("dist-92/index.html", bad); edit("dist-92", j => { j.files["/index.html"] = [sha(bad), bad.length]; });'
           # The mark a version needs when it comes from the phone of a friend, here made with the test key the emulator app is signed with
-          keytool -importkeystore -srckeystore ~/.android/debug.keystore -srcstorepass android -destkeystore /tmp/d.p12 -deststoretype pkcs12 -deststorepass android 2>/dev/null; openssl pkcs12 -in /tmp/d.p12 -nodes -nocerts -passin pass:android -out /tmp/d.pem
+          keytool -importkeystore -srckeystore "$(find ~ -name debug.keystore 2>/dev/null | head -1)" -srcstorepass android -destkeystore /tmp/d.p12 -deststoretype pkcs12 -deststorepass android 2>/dev/null; openssl pkcs12 -in /tmp/d.p12 -nodes -nocerts -passin pass:android -out /tmp/d.pem
           openssl dgst -sha256 -sign /tmp/d.pem dist-93/files.json | base64 -w0 > dist-93/files.sig
       - name: Start the server and test it
         run: |
