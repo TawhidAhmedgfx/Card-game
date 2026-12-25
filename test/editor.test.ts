@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest'; import { away, free, type Box } from '../src/dz/panel';
+import { describe, expect, it } from 'vitest'; import { away, free, type Box } from '../src/dz/panel'; import { complete, LAYOUTS, SIZE, type BtnId, type Layout } from '../src/dz/settings';
 const room: Box = { x: 6, y: 6, w: 903, h: 400 }, size = { w: 340, h: 280 }, at = (p: { x: number; y: number }, s = size, r = room): Box => ({ x: r.x + p.x * (r.w - s.w), y: r.y + p.y * (r.h - s.h), ...s });
 describe('the panel of the button editor', () => {
   it('goes away from a chosen button wherever that lies, and stays on the screen', () => { for (let x = 30; x < 880; x += 25) for (let y = 30; y < 380; y += 25) { const b = { x: x - 27, y: y - 27, w: 54, h: 54 }, p = away(b, { x: 0.36, y: 0.3 }, size, room), q = at(p); expect(free(q, b), `${x},${y}`).toBe(true); expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(1); expect(p.y).toBeGreaterThanOrEqual(0); expect(p.y).toBeLessThanOrEqual(1); } });
   it('hides as little as it can where nothing is free', () => { const r = { x: 6, y: 6, w: 556, h: 308 }, s = { w: 300, h: 290 }, b = { x: 250, y: 120, w: 80, h: 80 }, q = at(away(b, { x: 0.5, y: 0.5 }, s, r), s, r); expect(q.x === 6 || q.x + q.w === 562).toBe(true); });
   it('takes the nearest free place', () => { const b = { x: 200, y: 100, w: 54, h: 54 }, p = at(away(b, { x: 0.36, y: 0.3 }, size, room)); expect(Math.abs(p.x - (6 + 0.36 * 563))).toBeLessThan(150); });
+});
+
+describe('buttons that came with 3.1.1 (run, quick change)', () => {
+  const W = 914, H = 411, box = (k: BtnId, l: Layout) => ({ x: l[k]!.x * W, y: l[k]!.y * H, w: SIZE[k][0] * l[k]!.s, h: SIZE[k][1] * l[k]!.s }), hit = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+  const old = (l: Layout) => { const o = structuredClone(l); delete (o as Partial<Layout>).run; delete (o as Partial<Layout>).change; return o; };
+  it.each(Object.keys(LAYOUTS) as (keyof typeof LAYOUTS)[])('a layout saved before (%s) keeps every button where it was, the new ones lie on nothing', name => {
+    const saved = old(LAYOUTS[name]), all = complete(saved); for (const k of Object.keys(saved) as BtnId[]) expect(all[k]).toEqual(saved[k]); for (const k of ['run', 'change'] as BtnId[]) { const b = box(k, all); expect(b.x).toBeGreaterThan(20); expect(b.x).toBeLessThan(W - 20); expect(b.y).toBeGreaterThan(20); expect(b.y).toBeLessThan(H - 10); for (const o of Object.keys(all) as BtnId[]) if (o !== k) expect(hit(b, box(o, all)), `${k} on ${o}`).toBe(false); }
+  });
+  it('finds a free place also when somebody has moved his buttons there', () => { for (let i = 0; i < 40; i++) { const saved = old(LAYOUTS.two); let r = i * 7919; const rnd = () => (r = (r * 16807 + 11) % 2147483647) / 2147483647; for (const k of ['jump', 'crouch', 'aim', 'heal', 'bomb', 'eye'] as BtnId[]) saved[k] = { ...saved[k]!, x: 0.05 + rnd() * 0.9, y: 0.1 + rnd() * 0.8 }; saved.jump = { ...saved.jump!, x: LAYOUTS.two.run!.x, y: LAYOUTS.two.run!.y }; const all = complete(saved); for (const k of Object.keys(saved) as BtnId[]) expect(all[k]).toEqual(saved[k]); for (const k of ['run', 'change'] as BtnId[]) for (const o of Object.keys(saved) as BtnId[]) expect(hit(box(k, all), box(o, all)), `${i}: ${k} on ${o}`).toBe(false); } });
 });

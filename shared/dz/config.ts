@@ -4,6 +4,8 @@ export type L2 = { bn: string; en: string }; const L = (bn: string, en: string):
 export const HP = 200, TICK = 12, MAX = 50, KNOCK_HP = 100, REVIVE_MS = 5000, STEAL_MS = 5000, REACH = 2.6, PICK = 2.4;
 /** On foot, metres a second. fight: while shooting or aiming. quick: how fast the legs reach the wanted speed (13 took a quarter of a second, 30 takes a tenth). */
 export const MOVE = { run: 6.4, sprint: 8.2, fight: 4.8, crouch: 3.6, lie: 1.4, knocked: 1, swim: 2.2, quick: 30, stop: 38, air: 3.6, dash: 1.4, jump: 6.5, /** what the referee lets through: sprint x the setting (at most 1.2) x light weapon x boost, and a little for the line */ limit: 12.6, dashLimit: 16.5 };
+/** walls up to this height are stepped over while running, without the jump button, metres */
+export const LOW_WALL = 0.95;
 /** bots, guards and zombies run faster in the same proportion as people do now (6.4 / 5.6) */
 export const FOE_PACE = 1.14;
 // ---- weapons ----

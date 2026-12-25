@@ -40,7 +40,7 @@ Work at High on a screen of 914 × 411 (Galaxy S20 FE), per second, 3.0.0 → 3.
 ## Bodies, clothes, hands (3.1)
 - `tools/dz/people.py` parts clothes by the pieces of their picture (UV islands, table `FIX`), sews hidden bands to waists, necks and necklines, evens out painted-in shade and prints, and stores how far every top stands off the body (`r`). In the app `people.ts` tucks trousers into any top and leaves out what nobody can see. A person is shown only when all his pictures are there (`Person.ready`).
 - Vests, helmets, rig and belt are made to measure over the top that is worn (`wear.ts`), in one colour each.
-- The soles are put on the ground after every pose; a small dark place lies under each shoe; people are 10 cm nearer to the sun in the shadow picture, or their shadow would start beside the shoe.
+- The soles are put on the ground after every pose; a small dark place lies under each shoe.
 - `test/figure.test.ts` checks every gun, man and woman, in 16 poses: palm to grip less than 2 cm, arms beside body and vest and not through them, soles on the ground, trousers inside the top, helmets in the middle. `test/signs.test.ts` checks every signboard and poster of the town.
 
 ## Numbers measured (`test/load.mjs`, local server)

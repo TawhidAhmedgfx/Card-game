@@ -22,13 +22,16 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 
 | Material | Made by | Link |
 |---|---|---|
+| acg_asphalt_027_a | ambientCG | https://www.ambientcg.com/view?id=Asphalt027A |
 | acg_bamboo_001_a | ambientCG | https://www.ambientcg.com/view?id=Bamboo001A |
 | acg_bark_012 | ambientCG | https://www.ambientcg.com/view?id=Bark012 |
 | acg_fabric_030 | ambientCG | https://www.ambientcg.com/view?id=Fabric030 |
 | acg_fabric_061 | ambientCG | https://www.ambientcg.com/view?id=Fabric061 |
+| acg_leather_028 | ambientCG | https://www.ambientcg.com/view?id=Leather028 |
 | acg_marble_012 | ambientCG | https://www.ambientcg.com/view?id=Marble012 |
 | acg_painted_plaster_006 | ambientCG | https://www.ambientcg.com/view?id=PaintedPlaster006 |
 | acg_painted_plaster_010 | ambientCG | https://www.ambientcg.com/view?id=PaintedPlaster010 |
+| acg_plaster_001 | ambientCG | https://www.ambientcg.com/view?id=Plaster001 |
 | acg_wicker_010_a | ambientCG | https://www.ambientcg.com/view?id=Wicker010A |
 | acg_wood_049 | ambientCG | https://www.ambientcg.com/view?id=Wood049 |
 | cgbc_rusty_corrugated_metal_panel_001 | cgbookcase | https://www.cgbookcase.com/textures/rusty-corrugated-metal-panel-01 |
@@ -50,10 +53,12 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | th_corrugated_iron | Poly Haven (Dimitrios Savva, Jandre van Heerden) | https://polyhaven.com/a/corrugated_iron |
 | th_dirty_concrete | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/dirty_concrete |
 | th_floor_tiles_006 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/floor_tiles_06 |
+| th_granular_concrete | Poly Haven (Dario Barresi, Michael Jenkins) | https://polyhaven.com/a/granular_concrete |
 | th_green_metal_rust | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/green_metal_rust |
 | th_grey_plaster_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/grey_plaster_02 |
 | th_painted_metal_shutter | Poly Haven (Dario Barresi, Rico Cilliers, Charlotte Baglioni) | https://polyhaven.com/a/painted_metal_shutter |
 | th_red_brick_plaster_patch_002 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/red_brick_plaster_patch_02 |
+| th_red_laterite_soil_stones | Poly Haven (Amal Kumar) | https://polyhaven.com/a/red_laterite_soil_stones |
 | th_roof_009 | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/roof_09 |
 | th_rough_plaster_broken | Poly Haven (Rob Tuytel) | https://polyhaven.com/a/rough_plaster_broken |
 | th_rusty_metal_sheet | Poly Haven (Amal Kumar) | https://polyhaven.com/a/rusty_metal_sheet |
