@@ -7,6 +7,8 @@
 [data-dz] .dzb svg { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .7)); }
 [data-dz] .dzb[data-on], [data-dz] .dzb.on { background: rgb(255 197 49 / .55); box-shadow: inset 0 0 0 1.5px #ffe39a; }
 [data-dz] .dzb.fire { background: radial-gradient(circle at 50% 42%, rgb(255 90 60 / .55), rgb(120 24 10 / .5)); box-shadow: inset 0 0 0 2px rgb(255 214 190 / .75); }
+[data-dz] .dzb.go { background: radial-gradient(circle at 50% 42%, rgb(70 190 120 / .55), rgb(12 74 44 / .5)); box-shadow: inset 0 0 0 2px rgb(200 255 220 / .7); }
+[data-dz] .dzb.halt { background: radial-gradient(circle at 50% 42%, rgb(255 110 84 / .42), rgb(96 24 14 / .45)); }
 [data-dz] .dzb.off { opacity: .45 !important; }
 [data-dz] .take { animation: dz-in .16s ease-out; } @keyframes dz-in { from { opacity: 0; transform: translateX(8px); } }
 [data-dz] .say { animation: dz-say .2s ease-out; } @keyframes dz-say { from { opacity: 0; transform: translateY(-6px); } }

@@ -27,7 +27,7 @@ export class Folk {
   private door(i: number, open: boolean) { const g = this.g, t = g.time; if (g.doorsOpen.has(i) === open || t - (this.asked.get(i) ?? -9) < 1.6) return; this.asked.set(i, t); g.link.send(['shut', i, open ? 1 : 0]); }
   // ---- the shop ----
   /** he shows what he has */ show(id: number) { const o = this.keepers[id]; if (o && !o.busy) o.busy = { task: 'point', to: this.g.time + 1.3 }; }
-  sold(id: number, k: string) { const o = this.keepers[id]; if (!o) return; o.busy = { task: 'give', to: this.g.time + 1.15 }; if (o.fig) o.fig.gift = k === 'fix' ? '' : k; this.speak(o, `k_give${o.id % 3 + 1}`, 0.05, 5); }
+  sold(id: number, k: string) { const o = this.keepers[id]; if (!o) return; o.busy = { task: 'give', to: this.g.time + 1.15 }; if (o.fig) o.fig.gift = k === 'fix' || k === 'fuel' ? '' : k; this.speak(o, `k_give${o.id % 3 + 1}`, 0.05, 5); }
   out(id: number) { const o = this.keepers[id]; if (o) this.speak(o, 'k_out1', 0, 4); }
   // ---- one picture ----
   /** goes on along his way; true when he has arrived */

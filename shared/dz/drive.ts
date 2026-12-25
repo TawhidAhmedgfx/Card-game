@@ -6,7 +6,7 @@ export type Feel = { max: number; back: number; acc: number; brake: number; len:
 export const FEEL: Record<CarK, Feel> = {
   bike: { max: 21, back: 2.2, acc: 7, brake: 10, len: 1.27, wide: 0, lock: 0.62, grip: 1.0, body: [[0.35, 0.36, 0], [-0.4, 0.36, 0]], h: 1.5, t: 0.2, soft: 0 },
   cng: { max: 13, back: 3, acc: 4.2, brake: 8, len: 1.68, wide: 1.0, lock: 0.7, grip: 0.8, body: [[0.7, 0.56, 0], [-0.5, 0.64, 0]], h: 1.65, t: 0.5, soft: 1.1 },
-  car: { max: 27, back: 6, acc: 6.2, brake: 9.5, len: 2.5, wide: 1.46, lock: 0.62, grip: 0.95, body: [[1.32, 0.8, 0], [0, 0.84, 0], [-1.3, 0.8, 0]], h: 1.4, t: 1.2, soft: 0.8 },
+  car: { max: 27, back: 6, acc: 6.2, brake: 9.5, len: 2.5, wide: 1.46, lock: 0.62, grip: 0.95, body: [[1.32, 0.8, 0], [0, 0.84, 0], [-1.3, 0.8, 0]], h: 1.45, t: 1.2, soft: 0.8 },
   jeep: { max: 24, back: 6, acc: 6.4, brake: 9, len: 2.5, wide: 1.5, lock: 0.62, grip: 0.9, body: [[1.35, 0.86, 0], [0, 0.88, 0], [-1.5, 0.86, 0]], h: 1.75, t: 1.7, soft: 1.2 },
   micro: { max: 23, back: 5, acc: 4.6, brake: 8.5, len: 2.6, wide: 1.5, lock: 0.66, grip: 0.85, body: [[1.55, 0.84, 0], [0.3, 0.88, 0], [-0.95, 0.88, 0], [-1.6, 0.84, 0]], h: 1.95, t: 2, soft: 1.25 },
   heli: { max: 21, back: 9, acc: 5.5, brake: 6, len: 2.2, wide: 1.9, lock: 0, grip: 0, body: [[0.7, 1.0, 0], [-0.6, 0.95, 0], [-3.2, 0.4, 0], [-5.0, 0.35, 0]], h: 2.1, t: 1.3, soft: 0 },
