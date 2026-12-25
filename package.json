@@ -8,6 +8,7 @@
     "build": "vite build",
     "server": "grep -v '\"build\"' wrangler.jsonc > wrangler.dev.jsonc && wrangler dev -c wrangler.dev.jsonc --port 8787",
     "test": "vitest run",
+    "test:teams": "esbuild test/teams.e2e.mjs --bundle --platform=node --format=esm --outfile=/tmp/ta-teams.mjs --log-level=error && node /tmp/ta-teams.mjs",
     "test:server": "esbuild test/server.e2e.mjs --bundle --platform=node --format=esm --outfile=/tmp/ta-e2e.mjs --log-level=error && node /tmp/ta-e2e.mjs",
     "deploy": "wrangler deploy",
     "check": "tsc --noEmit && tsc -p server/tsconfig.json"

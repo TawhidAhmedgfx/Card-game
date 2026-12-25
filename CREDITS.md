@@ -123,6 +123,9 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [394784](https://freesound.org/s/394784/) | Shaking Pill Bottles.mp3 | galoomayeepos |
 | [394859](https://freesound.org/s/394859/) | tlf-walking_running_gravel_02.wav | islandan |
 | [395207](https://freesound.org/s/395207/) | cricketsDSC741.wav | AGC66 |
+| [54545](https://freesound.org/s/54545/) | distant_dog.wav | Heigh-hoo |
+| [196127](https://freesound.org/s/196127/) | barking across street.wav | Yuval |
+| [400407](https://freesound.org/s/400407/) | oheň_v_lese_v_noci-flame_in_night_in_woods.wav | speedyrce |
 | [395264](https://freesound.org/s/395264/) | Sword Movement Single 3 | deleted_user_6479820 |
 | [395265](https://freesound.org/s/395265/) | Sword Movement Single 2 | deleted_user_6479820 |
 | [395356](https://freesound.org/s/395356/) | Hand 2 | ihitokage |

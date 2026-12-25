@@ -112,13 +112,21 @@ b=np.zeros(int(22*SR));
 for at,k,a,z,g in ((0,'414710',.2,7,.7),(5.5,'427085',2,12,.55),(14.5,'414710',.2,7,.5),(3.2,'398080',.1,4.3,.35),(17.0,'418337',0,1.7,.3),(9.5,'391841',2.2,5,.16),(12.8,'391841',12.6,14.5,.12)): x=fade(filt(S(k,a,z),350,9000),.3,.5)*g; i=int(at*SR); x=x[:len(b)-i]; b[i:i+len(x)]+=x
 put('birds',loop(b+filt(noise(22),300,1500)*.006,1.0),.5,.06,56); t=np.arange(int(4*SR))/SR; put('zone',loop(sat(np.sin(2*np.pi*55*t)+.6*np.sin(2*np.pi*110.5*t)+.3*np.sin(2*np.pi*221*t)*(1+np.sin(2*np.pi*7*t)),1.6)+filt(noise(4),900,4200)*.12*(1+.6*np.sin(2*np.pi*3*t)),.5),.5,.12,48)
 put('engine',loop(filt(sat(S('378339',1.0,6.6),2.2),45,5200),.5),.7,.2,72); put('engine2',loop(filt(sat(S('378347',5.2,9.2,.86),2.4),55,4600),.5),.7,.2,72); put('enginestart',fade(mix((0,filt(sat(S('378341',1.4,4.6),2.0),50,6000))),.01,.8),.75,.18)
+put('dog1',fade(filt(S('54545',.55,9.9),220,3800),.2,.6),.6,.09,48); put('dog2',fade(filt(S('196127',2.7,13.2),200,3600),.2,.6),.6,.09,48); put('campfire',loop(mix((0,filt(S('400407',.2,10.9),120,9000)*.9),(0,filt(noise(10.5),70,420)*.03)),1.0),.7,.1,56)
 h=lambda g: mix((0,thump(75,42,.22,.06)*g),(.0,filt(noise(.1),40,160)*g*.4)); put('heart',mix((0.02,h(1)),(.3,h(.7)),dur=1.0),.8,.2,48)
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'music.py')).read())
-# ---- pack ----
+# ---- pack ----  ONLY=a,b: only these are made (again) and put into the pack that is there
+ONLY=[x for x in os.environ.get('ONLY','').split(',') if x]
+if ONLY:
+    P={n:P[n] for n in ONLY}
 import tempfile; tmp=tempfile.mkdtemp(); head={}; body=b''
+if ONLY: old=open(OUT,'rb').read(); n0=struct.unpack('<I',old[:4])[0]; was=json.loads(old[4:4+n0]); had=json.load(open(f'{R}/used.json')); USED|=set(had)
+if ONLY:
+    for n,(a,l) in was.items():
+        if n not in P: head[n]=[len(body),l]; body+=old[4+n0+a:4+n0+a+l]
 def enc(n):
     f=f'{tmp}/{n}.wav'; x=P[n]; sf.write(f,np.clip(x if x.ndim==1 else x.T,-1,1),SR); o=f'{tmp}/{n}.mp3'; subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-c:a','libmp3lame','-b:a',f'{RATE[n]}k','-ar','44100' if RATE[n]>48 else '32000',o],check=True); return n,open(o,'rb').read()
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(2) as p:
     for n,d in p.map(enc,P): head[n]=[len(body),len(d)]; body+=d
-j=json.dumps(head,separators=(',',':')).encode(); open(OUT,'wb').write(struct.pack('<I',len(j))+j+body); print(len(P),'sounds',(4+len(j)+len(body))//1024,'KB'); json.dump(sorted(USED),open(f'{R}/used.json','w'))
+j=json.dumps(head,separators=(',',':')).encode(); open(OUT,'wb').write(struct.pack('<I',len(j))+j+body); print(len(head),'sounds',(4+len(j)+len(body))//1024,'KB'); json.dump(sorted(USED),open(f'{R}/used.json','w'))
