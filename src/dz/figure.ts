@@ -43,7 +43,7 @@ export class Figure {
   /** the weapon in both hands: low while walking, at the shoulder while aiming */
   private hold(o: Spot, aim: number, dy: number, pitch: number, run: number) {
     const k = this.held[this.cur]!.k, d = GUNS[k], H = HOLDS[k]!, pistol = d.k === 'pistol', small = this.look.sex ? 0.9 : 1; this.bone(B.armR, a1); this.bone(B.spine2, a2); this.wq(B.spine2, q1); const cp = Math.cos(pitch), dir = v3(Math.sin(dy) * cp, Math.sin(pitch), Math.cos(dy) * cp), right = v3(-Math.cos(dy), 0, Math.sin(dy)), upw = right.clone().cross(dir).normalize(); if (upw.y < 0) upw.negate();
-    const lp = v3(), ld = v3(); if (pistol) { lp.set(-0.1, -0.2 - run * 0.02, 0.27); ld.set(0.25 + run * 0.3, -0.75 + run * 1.2, 0.6); } else { lp.set(-0.125 + run * 0.02, -0.19 - run * 0.03, 0.2); ld.set(0.62 + run * 0.12, -0.42 + run * 0.72, 0.64 - run * 0.12); } lp.multiplyScalar(small).applyQuaternion(q1).add(a2); ld.applyQuaternion(q1);
+    const lp = v3(), ld = v3(); if (pistol) { lp.set(-0.1 + run * 0.07, -0.2 - run * 0.02, 0.27 + run * 0.06); ld.set(0.25 + run * 0.3, -0.75 + run * 1.2, 0.6); } else { lp.set(-0.125 + run * 0.02, -0.19 - run * 0.03, 0.2); ld.set(0.62 + run * 0.12, -0.42 + run * 0.72, 0.64 - run * 0.12); } if (this.p.look.gear?.some(g => g.startsWith('#vest'))) { lp.z += pistol ? 0.09 : 0.045; if (pistol) lp.y += 0.04; } lp.multiplyScalar(small).applyQuaternion(q1).add(a2); ld.applyQuaternion(q1);
     const down = Math.max(this.low, this.lie); if (down > 0.02) { const f = v3(Math.sin(dy), 0, Math.cos(dy)), l = this.lie; lp.lerp(a2.clone().addScaledVector(f, (pistol ? 0.34 : 0.27) * small + l * 0.1).addScaledVector(right, 0.1 + l * 0.02).add(v3(0, -0.07 + l * 0.0, 0)), down); ld.lerp(f.clone().addScaledVector(right, pistol ? 0 : -0.32 * (1 - l)).add(v3(0, l > 0.5 ? 0.02 : -0.12, 0)), down); }  // bent forward the weapon is held out in front, not in the lap
     dirQ(ld, 0.15 * (1 - down), o.q); o.p.copy(lp);
     if (aim > 0) {
@@ -53,10 +53,13 @@ export class Figure {
         const [by, bz] = H.butt, plate = a1.clone().addScaledVector(right, -0.05 * small).addScaledVector(dir, 0.088 * small).addScaledVector(upw, 0.012); ap.copy(plate).addScaledVector(dir, -bz).addScaledVector(upw, -by); const to = a3.clone().sub(ap).sub(upw.clone().multiplyScalar(sy)); ap.addScaledVector(upw, clamp(to.dot(upw), -0.03, 0.035)).addScaledVector(right, clamp(to.dot(right), -0.02, 0.02)); }
       o.p.lerp(ap, aim); o.q.slerp(dirQ(dir, 0, q2), aim); }
     const b = this.kick; if (b) { a3.set(0, 0, 1).applyQuaternion(o.q); o.p.addScaledVector(a3, -b * 0.045); o.q.multiply(q2.setFromAxisAngle(X, -b * 0.07)); o.q.multiply(q2.setFromAxisAngle(UP, this.kickY * b)); }
-    this.near(o, H, aim); return o;
+    this.near(o, H, aim); if (aim < 1 && this.far < 2) { // no hand inside of the cloth: the weapon is held further away
+      const off = this.beside(), post = !!this.guns[this.cur]?.fit.grip; let need = this.push + Math.max(...this.tight) - 0.004; for (const [h, at] of [[H.r, H.r.c], post ? [AT_POST, this.post()] : [H.l, [H.l.c[0], H.l.c[1], H.l.c[2] - this.slide]]] as [Hold, Spot3][]) { wrist(h, at, this.hp, this.hq); need = Math.max(need, 0.05 - off(this.hp.applyQuaternion(o.q).add(o.p))); }
+      this.push += (Math.min(0.2, Math.max(0, need) * (1 - aim)) - this.push) * 0.3; if (this.push > 0.001) { this.shift = clamp(this.shift * 0.985 + (this.tight[0]! - this.tight[1]!) * 0.3, -0.05, 0.16) * (1 - aim); o.p.add(a3.set(this.shift, 0, this.push).applyQuaternion(this.wq(B.spine1, q3))); this.near(o, H, aim); } }
+    return o;
   }
   /** Can both arms get there? First the left hand comes back along the barrel, then the weapon comes nearer. */
-  private slide = 0; private near(o: Spot, H: { r: Hold; l: Hold; near: number }, aim: number) {
+  private push = 0; private shift = 0; private slide = 0; private near(o: Spot, H: { r: Hold; l: Hold; near: number }, aim: number) {
     const R = REST[this.look.sex]!, dist = (i: number, j: number) => Math.hypot(R[i * 3]! - R[j * 3]!, R[i * 3 + 1]! - R[j * 3 + 1]!, R[i * 3 + 2]! - R[j * 3 + 2]!), long = dist(B.armL, B.foreL) + dist(B.foreL, B.handL) - 0.012, post = !!this.guns[this.cur]?.fit.grip; this.slide = 0;
     for (let n = 0; n < 4; n++) { let ok = true; for (const right of [false, true]) { const h = right ? H.r : post ? AT_POST : H.l, at: Spot3 = right ? h.c : post ? this.post() : [h.c[0], h.c[1], h.c[2] - this.slide]; wrist(h, at, this.hp, this.hq); this.hp.applyQuaternion(o.q).add(o.p); this.bone(right ? B.armR : B.armL, a4); const far = this.hp.distanceTo(a4) - long; if (far <= 0) continue; ok = false; if (!right && H.near && !post && this.slide < H.l.c[2] - H.near) this.slide = Math.min(H.l.c[2] - H.near, this.slide + far * 1.6 + 0.005); else o.p.addScaledVector(a4.sub(this.hp).normalize(), far + 0.004); } if (ok) break; } void aim;
   }
@@ -65,8 +68,23 @@ export class Figure {
   private eyeOf(o: Vector3) { this.wq(B.head, q3); this.bone(B.head, o); const s = this.look.sex; return o.add(a4.set(-0.031, s ? 0.09 : 0.088, s ? 0.09 : 0.092).applyQuaternion(q3)); }
   /** brings a wrist to a place and turns the hand; the elbow hangs down and a little out */
   private hand(right: boolean, at: Vector3, q: Quaternion, w = 1, fingers: Bend | null = null) {
-    if (w <= 0) return; const b = this.p.body, p = this.p.pose, up = right ? B.armR : B.armL, h = right ? B.handR : B.handL, s = right ? -1 : 1, sd = side(this.look.sex, right); this.bone(up, a1); const c = Math.cos(this.dy), n = Math.sin(this.dy), px = s * (right ? 0.36 : this.p.look.gear?.length ? 0.5 : 0.24), pz = -0.1, pole = a1.clone().add(v3(px * c + pz * n, -0.62, -px * n + pz * c));
+    if (w <= 0) return; const b = this.p.body, p = this.p.pose, up = right ? B.armR : B.armL, h = right ? B.handR : B.handL, s = right ? -1 : 1, sd = side(this.look.sex, right); this.bone(up, a1); const c = Math.cos(this.dy), n = Math.sin(this.dy), t0 = this.out(right, at), px = s * ((right ? 0.36 : 0.24) + t0 * 0.75), pz = -0.1 + t0 * 0.15, pole = a1.clone().add(v3(px * c + pz * n, -0.62 * (1 - t0 * 0.95), -px * n + pz * c));
     reach(p, b, up, [at.x, at.y, at.z], [pole.x, pole.y, pole.z], w); const t = q2.copy(q).multiply(sd.q); if (w < 1) t.copy(this.wq(h, q1)).slerp(q2.copy(q).multiply(sd.q), w); setWorld(p, b, h, t.x, t.y, t.z, t.w); if (fingers && this.far < 2) bend(p, this.look.sex, right, fingers, w); b.solve(p, h);
+  }
+  /** measures how far a place is from the cloth of the body or from the vest over it; below 0 it is inside */
+  private beside() {
+    const S = shapeOf(this.look.top), R = REST[this.look.sex]!, back = this.wq(B.spine1, new Quaternion()).invert(), root = this.bone(B.spine1, v3()), vest = this.p.look.gear?.some(g => g.startsWith('#vest')) ? 0.04 : 0;
+    return (p: Vector3) => { const m = p.clone().sub(root).applyQuaternion(back), y = m.y + R[B.spine1 * 3 + 1]!, z = m.z + R[B.spine1 * 3 + 2]! - S.cz, x = m.x + R[B.spine1 * 3]!, b = around(S, y, Math.atan2(x, z)); return b ? Math.hypot(x, z) - b - vest : 1; };
+  }
+  /** for the test: how far the arm is from the cloth or the vest, measured at the elbow and along the forearm */
+  apart(right: boolean) { const off = this.beside(), e = this.bone(right ? B.foreR : B.foreL, v3()), h = this.bone(right ? B.handR : B.handL, v3()); return Math.min(...[0, 0.35, 0.65].map(q => off(e.clone().lerp(h, q)))); }
+  /** How far an elbow has to go outwards, 0 to 1, so that the arm passes beside the body and the vest and not through them. a1 is the shoulder. */
+  private outs = [0, 0]; private tight = [0, 0]; private out(right: boolean, at: Vector3): number {
+    const i = right ? 1 : 0; if (this.far > 1) return this.outs[i]!; const R = REST[this.look.sex]!, len = (a: number, b: number) => Math.hypot(R[a * 3]! - R[b * 3]!, R[a * 3 + 1]! - R[b * 3 + 1]!, R[a * 3 + 2]! - R[b * 3 + 2]!), A = len(B.armL, B.foreL), F = len(B.foreL, B.handL), s = right ? -1 : 1, c = Math.cos(this.dy), n = Math.sin(this.dy);
+    const u = at.clone().sub(a1), d = clamp(u.length(), 0.05, A + F - 0.002); u.normalize(); const k = (A * A - F * F + d * d) / (2 * d), h = Math.sqrt(Math.max(0, A * A - k * k)), off = this.beside();
+    const room = (t: number) => { const x = s * ((right ? 0.36 : 0.24) + t * 0.75), z = -0.1 + t * 0.15, p = v3(x * c + z * n, -0.62 * (1 - t * 0.95), -x * n + z * c); p.addScaledVector(u, -p.dot(u)).normalize(); const e = a1.clone().addScaledVector(u, k).addScaledVector(p, h); let w = 1; for (const [q, thick] of [[0, 0.05], [0.35, 0.045], [0.65, 0.04]] as const) w = Math.min(w, off(e.clone().lerp(at, q)) - thick); return w; };
+    let best = 0, most = room(0); for (let t = 1; t <= 6 && most < 0; t++) { const w = room(t / 6); if (w > most) { best = w >= 0 && most < 0 ? (t - 1 + -most / (w - most)) / 6 : t / 6; most = w; } }
+    this.tight[i] = Math.max(0, -most); return this.outs[i] = this.outs[i]! + (best - this.outs[i]!) * 0.25;
   }
   private dy = 0; private hp = v3(); private hq = new Quaternion();
   /** one hand on a weapon: at says where, when it is not the usual place */
