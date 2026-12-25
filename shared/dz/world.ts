@@ -9,8 +9,9 @@ export type RoadInfo = { p: [number, number][]; w: number; k: string };
 export type Head = { n: number; doors: DoorInfo[]; panes: PaneInfo[]; spots: SpotInfo[]; roads: RoadInfo[] };
 export type Hit = { t: number; x: number; y: number; z: number; nx: number; ny: number; nz: number; m: number; id: number; f: number };
 export type Body = { x: number; y: number; z: number; vy: number; ground: boolean; r: number; h: number; m: number; wet: number };
+export type Flight = { i: number; foot: [number, number, number]; head: [number, number, number] };
 export const newHit = (): Hit => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, m: 0, id: -1, f: 0 });
-const STEP = 0.48;
+const STEP = 0.48, STEPS = 8;  // every flight is drawn with eight steps; bodies move on a slope over them
 
 export class World {
   n: number; t: Uint8Array; m: Uint8Array; f: Uint8Array; off: Uint8Array; x: Float32Array; y: Float32Array; z: Float32Array; hx: Float32Array; hy: Float32Array; hz: Float32Array; c: Float32Array; s: Float32Array;
@@ -28,19 +29,21 @@ export class World {
   door(i: number, open: boolean) { this.off[this.doorAt + i] = open ? 1 : 0; } doorOpen(i: number) { return this.off[this.doorAt + i] === 1; }
   pane(i: number, gone: boolean) { this.off[this.paneAt + i] = gone ? 1 : 0; }
   land(x: number, z: number) { const u = Math.max(0, Math.min(HN - 1.001, (x - H0) / HS)), v = Math.max(0, Math.min(HN - 1.001, (z - H0) / HS)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * HN + i, H = this.H; return ((H[k]! * (1 - a) + H[k + 1]! * a) * (1 - b) + (H[k + HN]! * (1 - a) + H[k + HN + 1]! * a) * b) / 256; }
-  /** every solid whose square touches the box around x,z */
-  near(x: number, z: number, r: number, g: (i: number) => void) { const x0 = cell(x - r), x1 = cell(x + r), z0 = cell(z - r), z1 = cell(z + r), m = ++this.mark; for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) { const c = zz * GN + xx; for (let k = this.start[c]!, e = this.start[c + 1]!; k < e; k++) { const i = this.list[k]!; if (this.seen[i] !== m) { this.seen[i] = m; if (!this.off[i]) g(i); } } } }
+  /** every solid whose square touches the box around x,z. open: also doors that stand open and broken windows */
+  near(x: number, z: number, r: number, g: (i: number) => void, open = false) { const x0 = cell(x - r), x1 = cell(x + r), z0 = cell(z - r), z1 = cell(z + r), m = ++this.mark; for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) { const c = zz * GN + xx; for (let k = this.start[c]!, e = this.start[c + 1]!; k < e; k++) { const i = this.list[k]!; if (this.seen[i] !== m) { this.seen[i] = m; if (open || !this.off[i]) g(i); } } } }
   /** height of the top of solid i at a place, or -1e9 when the place is beside it (grow: how far feet may hang over) */
-  private top(i: number, x: number, z: number, grow: number) {
+  private top(i: number, x: number, z: number, grow: number, steps = false) {
     const dx = x - this.x[i]!, dz = z - this.z[i]!, t = this.t[i]!; if (t === 2) return dx * dx + dz * dz <= (this.hx[i]! + grow) ** 2 ? this.y[i]! + this.hy[i]! : -1e9;
     const c = this.c[i]!, s = this.s[i]!, lx = dx * c - dz * s, lz = dx * s + dz * c, hx = this.hx[i]!, hz = this.hz[i]!; if (Math.abs(lx) > hx + grow || Math.abs(lz) > hz + grow) return -1e9;
-    if (t === 0) return this.y[i]! + this.hy[i]!; const k = Math.max(0, Math.min(1, (lz + hz) / (2 * hz))); return this.y[i]! - this.hy[i]! + 2 * this.hy[i]! * k;
+    if (t === 0) return this.y[i]! + this.hy[i]!; let k = Math.max(0, Math.min(1, (lz + hz) / (2 * hz))); if (steps && this.f[i]! & STAIR) k = Math.max(1, Math.ceil(k * STEPS - 0.02)) / STEPS; return this.y[i]! - this.hy[i]! + 2 * this.hy[i]! * k;
   }
-  /** the floor under feet at height y (steps up to STEP are floor too) and what it is made of */
-  floor(x: number, y: number, z: number, r: number, up = STEP): { y: number; m: number; id: number } {
-    let best = this.land(x, z), m = 3, id = -1; if (best > y + up) best = y + up > best - 1.2 ? best : best;
-    this.near(x, z, r, i => { const h = this.top(i, x, z, r * 0.55); if (h > best && h <= y + up && !(this.f[i]! & (BARS | GLASS))) { best = h; m = this.m[i]!; id = i; } }); return { y: best, m, id };
+  /** the floor under feet at height y (steps up to STEP are floor too) and what it is made of. steps: what is drawn, step by step, instead of the slope */
+  floor(x: number, y: number, z: number, r: number, up = STEP, steps = false): { y: number; m: number; id: number } {
+    let best = this.land(x, z), m = 3, id = -1;
+    this.near(x, z, r, i => { const h = this.top(i, x, z, r * 0.55, steps); if (h > best && h <= y + up && !(this.f[i]! & (BARS | GLASS))) { best = h; m = this.m[i]!; id = i; } }); return { y: best, m, id };
   }
+  /** is there a floor over the ground here? Nothing grows in houses */
+  covered(x: number, z: number) { const l = this.land(x, z); return this.floor(x, l + 1.2, z, 0.3, 0).y > l + 0.03; }
   /** lowest thing above the head */
   roof(x: number, y: number, z: number, r: number) { let best = 1e9; this.near(x, z, r, i => { if (this.f[i]! & SHEET) return; const st = this.f[i]! & STAIR; let b = this.y[i]! - this.hy[i]!; if (!st && (b < y || b >= best)) return; const t = this.top(i, x, z, r * 0.6); if (t < -1e8) return; if (st) { b = Math.max(b, t - 0.34); if (b < y || b >= best) return; } best = b; }); return best; }
   /** pushes a standing round body out of the walls. Returns whether it touched something. */
@@ -85,6 +88,13 @@ export class World {
   clear(ax: number, ay: number, az: number, bx: number, by: number, bz: number, skip = SEE | BARS) { const x = bx - ax, y = by - ay, z = bz - az, l = Math.hypot(x, y, z); if (l < 0.05) return true; return !this.ray(ax, ay, az, x / l, y / l, z / l, l - 0.02, skip, this.h); }
   /** may a body of this size stand here? */
   fits(x: number, y: number, z: number, r: number, h: number) { const b = { x, y, z, r, h }; this.push(b); return Math.hypot(b.x - x, b.z - z) < 0.02 && this.roof(x, y + STEP, z, r) >= y + h; }
+  private stairs_: Flight[] | null = null; private marks: Uint8Array | null = null;
+  /** quick look: may there be stairs (1) or a door (2) in this square of 4 m or right beside it? */
+  marked(x: number, z: number) { if (!this.marks) { const M = this.marks = new Uint8Array(GN * GN); for (let i = 0; i < this.paneAt; i++) { const k = i >= this.doorAt ? 2 : this.f[i]! & STAIR ? 1 : 0; if (!k) continue; const r = Math.hypot(this.hx[i]!, this.hz[i]!) + 1.7; for (let a = cell(this.x[i]! - r); a <= cell(this.x[i]! + r); a++) for (let b = cell(this.z[i]! - r); b <= cell(this.z[i]! + r); b++) M[b * GN + a]! |= k; } } return this.marks[cell(z) * GN + cell(x)]!; }
+  /** every flight of stairs with its foot and its head */
+  get flights(): Flight[] { if (!this.stairs_) { const l: Flight[] = this.stairs_ = []; for (let i = 0; i < this.doorAt; i++) if (this.f[i]! & STAIR) { const a = this.s[i]! * (this.hz[i]! + 0.42), b = this.c[i]! * (this.hz[i]! + 0.42); l.push({ i, foot: [this.x[i]! - a, this.y[i]! - this.hy[i]!, this.z[i]! - b], head: [this.x[i]! + a, this.y[i]! + this.hy[i]!, this.z[i]! + b] }); } } return this.stairs_; }
+  /** the flight somebody at this place stands on */
+  flightAt(x: number, y: number, z: number): Flight | null { let r: Flight | null = null; if (!(this.marked(x, z) & 1)) return r; this.near(x, z, 0.1, i => { if (r || !(this.f[i]! & STAIR)) return; const lz = (x - this.x[i]!) * this.s[i]! + (z - this.z[i]!) * this.c[i]!; if (Math.abs(lz) > this.hz[i]! - 0.12) return; const t = this.top(i, x, z, 0.12); if (Math.abs(t - y) < 0.32) r = this.flights.find(q => q.i === i) ?? null; }); return r; }
   /** something to climb over or onto, right in front? */
   ledge(x: number, y: number, z: number, dx: number, dz: number, r = 0.3): { x: number; y: number; z: number; top: number; over: boolean } | null {
     let top = -1e9, at = 0; for (const d of [0.45, 0.65, 0.85]) { const px = x + dx * d, pz = z + dz * d; this.near(px, pz, 0.12, i => { if (this.f[i]! & (SHEET | GLASS)) return; const h = this.top(i, px, pz, 0.12); if (h > y + STEP && h < y + 2.15 && h > top) { const free = this.roof(px, h + 0.02, pz, 0.1) - h; if (free > 0.85) { top = h; at = d; } } }); if (top > -1e8) break; }

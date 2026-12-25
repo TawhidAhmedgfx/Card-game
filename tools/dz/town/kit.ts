@@ -22,6 +22,7 @@ export let ground = (_x: number, _z: number) => 0; export const setGround = (f: 
 // ---- numbers by chance, always the same ones ----
 let seed = 1; export const reseed = (n: number) => { seed = n >>> 0 || 1; };
 export const rnd = (a = 1, b?: number) => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; const r = ((t ^ (t >>> 14)) >>> 0) / 4294967296; return b === undefined ? r * a : a + r * (b - a); };
+/** builds something without using up chance: whatever comes after it stays as it was, so the places of loot do not move */ export const extra = (f: () => void) => { const s = seed; f(); seed = s; };
 export const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)]!; export const chance = (p: number) => rnd() < p;
 
 // ---- where we are building ----

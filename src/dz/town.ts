@@ -9,7 +9,7 @@ let tCol: Texture | null = null, tNor: Texture | null = null, pCol: Texture | nu
 export async function loadSurfaces(gl: WebGLRenderer) { pCol ??= await texture('town-color.ktx2', Q.texSkip); tCol = usable(gl, pCol); if (Q.normals) { pNor ??= await texture('town-normal.ktx2', Q.texSkip); tNor = usable(gl, pNor); } }
 /** The skin of everything built. inst: things placed many times carry their own light. */
 export function townMaterial(inst: boolean) {
-  const n = Q.normals && !!tNor, m = Q.pbr ? new MeshStandardMaterial({ roughness: 1, metalness: 0 }) : new MeshLambertMaterial(); m.name = inst ? 'things' : 'town'; mats.push(m);
+  const n = Q.normals && !!tNor, m = Q.pbr ? new MeshStandardMaterial({ roughness: 1, metalness: 0 }) : new MeshLambertMaterial(); m.name = inst ? 'things' : 'town'; mats.push(m); m.shadowSide = DoubleSide;  // the side towards the sun throws the shadow: otherwise a line of light creeps in along the foot of every wall
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { tCol: { value: tCol }, tNor: { value: tNor }, uMetal: { value: metal } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 pl, tint, lit; ${inst ? 'attribute vec4 ilit; attribute float ilam;' : ''} varying vec2 vTx; varying vec4 vTint, vLit; varying vec3 vPw; flat varying float vLay; varying float vUp;`)
