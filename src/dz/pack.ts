@@ -1,5 +1,5 @@
 import { Camera, CompressedArrayTexture, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
 export type Files = { v: string; total: number; files: { [name: string]: [size: number, hash: string] } };
@@ -54,7 +54,7 @@ export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await 
 export async function texture(n: string, skip = 0): Promise<Texture> {
   const b = await raw(n), t = await new Promise<CompressedTexture | CompressedArrayTexture>((ok, no) => ktx!.parse(b, x => ok(x as CompressedTexture), no));
   if (skip && t.mipmaps && t.mipmaps.length > skip + 3) { t.mipmaps = t.mipmaps.slice(skip); const m = t.mipmaps[0]!; t.image.width = m.width; t.image.height = m.height; }
-  t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+  t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = Q.aa ? 4 : 1; t.needsUpdate = true; return t;  // sharp floors far away cost twice as much for every point
 }
 
 /** Some graphics drivers take a stack of packed pictures and then show it black, though single packed pictures work. So the game looks at the stack before a match. When nothing can be seen, the graphics chip unpacks one picture after the other into a plain stack, 256 pixels wide. A plain stack belongs to one renderer. */
@@ -65,7 +65,7 @@ export function usable(gl: WebGLRenderer, t: Texture): Texture {
   const look = (x: Texture) => { const r = new WebGLRenderTarget(4, 1, { depthBuffer: false }), p = new Uint8Array(16); draw(`uniform sampler2DArray t; void main(){ o = textureLod(t, vec3(.37, .61, floor(gl_FragCoord.x) * 11.), 2.); }`, x, r); gl.readRenderTargetPixels(r, 0, 0, 4, 1, p); r.dispose(); return [0, 4, 8, 12].filter(i => p[i]! + p[i + 1]! + p[i + 2]! > 24).length > 1; };
   let out = t; stack.plain = !look(t) || localStorage.getItem('dz-plain') === '1';
   if (stack.plain) {
-    const ms = from.mipmaps.filter(m => m.width <= 256), { width: w, height: h } = ms[0]!, to = new WebGLArrayRenderTarget(w, h, N, { depthBuffer: false, generateMipmaps: false }); out = to.texture; out.colorSpace = t.colorSpace; out.wrapS = out.wrapT = RepeatWrapping; out.minFilter = LinearMipmapLinearFilter; out.magFilter = LinearFilter; out.anisotropy = 4;
+    const ms = from.mipmaps.filter(m => m.width <= 256), { width: w, height: h } = ms[0]!, to = new WebGLArrayRenderTarget(w, h, N, { depthBuffer: false, generateMipmaps: false }); out = to.texture; out.colorSpace = t.colorSpace; out.wrapS = out.wrapT = RepeatWrapping; out.minFilter = LinearMipmapLinearFilter; out.magFilter = LinearFilter; out.anisotropy = t.anisotropy;
     for (let i = 0; i < N; i++) { const one = new CompressedTexture(ms.map(m => { const l = m.data.length / N; return { data: m.data.subarray(i * l, (i + 1) * l), width: m.width, height: m.height }; }) as CompressedTexture['mipmaps'], w, h, from.format, from.type); one.colorSpace = t.colorSpace; one.minFilter = one.magFilter = LinearFilter; one.needsUpdate = true; out.generateMipmaps = i === N - 1; draw(`uniform highp sampler2D t; void main(){ o = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }`, one, to, i); one.dispose(); }
     t.dispose(); console.info('Dead Zone: plain pictures', w, look(out) ? 'ok' : 'also black');
   }

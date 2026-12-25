@@ -1,4 +1,6 @@
 import { S, CROSS } from './settings'; import type { Game } from './game'; import { isGun, USES, AMMO } from '../../shared/dz/config'; import { T } from './words';
+/** nothing on it moves: the same crosshair as in the last picture. Then it is not drawn again. */
+export function overSame(g: Game): string { const t = g.time, H = g.hud, me = g.me; if (H.phase === 'sky' || g.pings.length && g.pings.some(p => t - p.t < 12) || g.marks.some(m => t - m.t < 1.2) || g.hurtDirs.length || g.sounds.some(q => t - q.t < 1.8) || t - g.hitAt < 0.55 || g.flash > 0 || H.zone.out || H.knocked || !me.dead && H.me.hp < 70 || g.pins.size || H.ab.until > t) return ''; for (const m of g.men.values()) if (m.marked > t && !m.dead || m.kind === 'man' && m.team === me.team && m !== me && !m.dead) return ''; return [H.phase, me.dead, H.fall, H.chute, !!H.job, !!H.ride, g.scope, g.zoom.toFixed(2), g.spread.toFixed(1), g.cam.fov.toFixed(0), S.cross, S.crossC, me.cur, !!H.me.guns[me.cur], g.input.paused].join(); }
 /** Everything drawn flat over the picture each frame: the crosshair, hits, where it hurts from, names, pings, scopes, flashes. */
 const FONT = '"Anek Bangla Variable",sans-serif';
 export function drawOver(c: CanvasRenderingContext2D, g: Game, w: number, h: number, dpr: number) {

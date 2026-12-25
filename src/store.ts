@@ -23,7 +23,7 @@ const PREFS: Prefs = { lang: 'bn', theme: 'plaxo', table: 'emerald', back: 'red'
 export type Page = { k: 'cards' } | { k: 'dz' } | { k: 'game'; id: Exclude<PlayId, 'jhor'> } | { k: 'solo' } | { k: 'chat'; id: string } | { k: 'group'; id: string } | { k: 'newGroup' } | { k: 'settings' } | { k: 'cardSettings' } | { k: 'notes' } | { k: 'find' } | { k: 'post'; id: number } | { k: 'compose'; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { k: 'admin' };
 export interface Feed { ids: number[]; end: boolean; busy: boolean }
 export interface State {
-  token: string | null; server: string | null; latest: string | null; me: string; sid: string; link: 'off' | 'wait' | 'on'; ready: boolean;
+  token: string | null; server: string | null; latest: string | null; me: string; sid: string; link: 'off' | 'wait' | 'on'; ready: boolean; away: boolean;
   users: Record<string, User>; msgs: Record<string, Msg[]>; ended: Record<string, boolean>; reads: Record<string, Record<string, number>>;
   typing: Record<string, { uid: string; at: number }>; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; account: Account;
   rels: Record<string, Rel>; groups: Record<string, Group>; nicks: Record<string, string>; notes: Note[]; posts: Record<number, Post>; feeds: Record<string, Feed>; comments: Record<number, Comment[]>;
@@ -55,7 +55,7 @@ export async function findServer() {
 }
 
 const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, dz: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
-let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
+let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, away: false, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
 export const set = (p: Partial<State>) => { S = { ...S, ...p }; subs.forEach(f => f()); };
@@ -106,7 +106,7 @@ setInterval(() => {
 function reconnect() { const old = ws; ws = null; try { old?.close(); } catch { /* gone */ } retry = 0; connect(); }
 function seen(on: boolean) {
   if (on === visible) return;
-  visible = on; soundHidden(!on);
+  visible = on; soundHidden(!on); set({ away: !on });
   if (on) { clearNotices(); void findServer(); if (!ws) { retry = 0; connect(); } else if (Date.now() - heard > 25_000) reconnect(); }
   if (ws?.readyState === WebSocket.OPEN && S.link === 'on') ws.send(JSON.stringify({ t: 'active', on } satisfies ToServer));
   { const c = chatNow(); if (on && c) markRead(c); }

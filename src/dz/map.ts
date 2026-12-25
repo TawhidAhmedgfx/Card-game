@@ -19,6 +19,12 @@ export function route(roads: RoadInfo[], ax: number, az: number, bx: number, bz:
 }
 export type View = { x: number; z: number; k: number; w: number; h: number; dpr: number; full: boolean };  // middle of the picture, pixels a metre
 const way: { key: string; at: number; p: [number, number][] } = { key: '', at: 0, p: [] };
+/** what the map shows, in one line: while it stays the same, the map is not drawn again */
+export function mapSame(g: Game): string {
+  const r = (v: number) => Math.round(v), z = g.began ? zoneAt(g.zone, g.link.now() - g.go) : null, live = g.pings.some(p => g.time - p.t < 12) || g.sounds.some(q => g.time - q.t < 2.2) ? g.time.toFixed(1) : '';
+  let s = `${pic ? 1 : 0}${g.hud.phase}${g.hud.zone.out}${live}|${z ? `${r(z.x)},${r(z.z)},${r(z.r)}` : ''}|${g.hud.sites.map(q => q.left > 0 ? 1 : 0).join('')}|${[...g.pins].join(';')}`;
+  for (const q of g.cars) if (!q.who.some(w => w >= 0)) s += `|${r(q.x)},${r(q.z)}`; for (const m of g.men.values()) if (!m.dead && (m.kind === 'hostage' || m.kind === 'man' && m !== g.me && (m.team === g.me.team || g.me.dead))) s += `|${r(m.x)},${r(m.z)},${m.yaw.toFixed(1)}${m.f & 7}`; return s;
+}
 export function drawMap(c: CanvasRenderingContext2D, g: Game, v: View) {
   const { w, h, k } = v, X = (x: number) => (x - v.x) * k + w / 2, Z = (z: number) => (z - v.z) * k + h / 2, H = g.hud, W = g.w; c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); c.fillStyle = '#5a6a4a'; c.fillRect(0, 0, w, h); if (Z(505) < h) { c.fillStyle = '#4a5d5e'; c.fillRect(0, Z(505), w, h); } if (pic) { c.imageSmoothingQuality = 'medium'; c.drawImage(pic, X(-HALF), Z(-HALF), 1024 * k, 1024 * k); } const foc: Man = g.me.dead && g.watch >= 0 ? g.men.get(g.watch) ?? g.me : g.me, pve = !!MISSIONS[g.set.rules.mission].pve, t = g.link.now() - g.go, s = v.full ? 1.25 : 1;
   // guarded places and names
