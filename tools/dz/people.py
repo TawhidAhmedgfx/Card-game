@@ -66,7 +66,7 @@ def islands(a):
     p, u, f = a['body.p'], a['body.u'], a['body.f']; _, v = np.unique(np.round(np.c_[p, u], 5), axis=0, return_inverse=True); g = v.ravel()[f]; m = g.max() + 1; e = np.r_[g[:, [0, 1]], g[:, [1, 2]]]
     return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(m, m)), directed=False)[1][g[:, 0]]
 # what the rule below gets wrong, looked at by eye. top: dyed with the top, own: keeps its colour, low: dyed with the trousers, shoe: keeps its colour, belongs to the trousers, off: left out; cloth: looks like skin but is none; mixed: skin and shoe in one piece
-FIX = {'panjabi': dict(top=[4, 10], mixed=[5, 12]), 'camo': dict(top=[8]), 'vest': dict(own=[1, 23, 9, 13], cloth=[13]), 'shirt': dict(own=[7]), 'uniform': dict(shoe=[7]), 'jacket': dict(own=[9, 10, 11, 13, 15, 18, 19], cloth=[9, 10, 11, 13, 15, 18]), 'office': dict(own=[10]), 'tactical': dict(own=[12, 13]),
+FIX = {'panjabi': dict(top=[4, 10], mixed=[5, 12]), 'camo': dict(top=[8], off=[7]), 'vest': dict(own=[1, 23, 9, 13], cloth=[13]), 'shirt': dict(own=[7]), 'uniform': dict(shoe=[7]), 'jacket': dict(own=[9, 10, 11, 13, 15, 18, 19], cloth=[9, 10, 11, 13, 15, 18]), 'office': dict(own=[10]), 'tactical': dict(own=[12, 13]),
        'fcamo': dict(top=[8]), 'heavy': dict(off=[26, 27, 31, 32, 36, 42, 44, 45, 46]), 'fkameez': dict(top=[3, 8], mixed=[5, 10]), 'ftank': dict(own=[18, 19, 20, 21]), 'ftee': dict(own=[14, 15, 16, 17]), 'fjacket': dict(own=[14], cloth=[14]), 'fhoodie': dict(shoe=[7, 17], low=[10, 18]), 'fcoat': dict(top=[5, 2, 41], own=[7, 11, 12, 13, 23, 25], cloth=[2, 41], mixed=[3, 38]), 'fshirt': dict(top=[2, 3, 4, 8, 13, 15], cloth=[2, 3, 4, 8, 13, 15])}
 FING = {i for i, k in enumerate(KEEP) if 'Finger' in k}; ARM = {i for i, k in enumerate(KEEP) if 'Arm' in k or 'Fore' in k} | HAND
 def split(a, id, rgb):
@@ -113,14 +113,15 @@ def waist(a, groups, sex):
     p = a['body.p']; L = rims(a, 'body', np.concatenate(groups[2:])); L = [l for l in L if max(p[i, 1] for e in l for i in e) > .8 and len(l) > 5]; top = max(p[i, 1] for l in L for e in l for i in e); print('waist', [len(l) for l in L], end=' ')
     up = lambda h, s: lambda q: [q[0] * s, max(q[1] + .02, top + h), (q[2] - CZ[sex]) * s + CZ[sex]]
     for l in L: groups[2] = np.r_[groups[2], grow(a, 'body', l, ((up(.02, .985), .15, -.42), (up(.05, .97), .25, -.42), (up(.10, .9), .5, -.42)), (0, 1))]
-def neck(a, sex):
+def neck(a, sex, pic):
     """The neck goes on downwards, so that no collar shows a gap."""
     p = a['head.p']; L = [l for l in rims(a, 'head', np.arange(len(a['head.f']))) if len(l) > 5]; L.sort(key=lambda l: np.mean([p[i, 1] for e in l for i in e])); l = L[0]; q = np.array([p[i] for e in l for i in e]); c = q.mean(0); print('neck', len(l), q[:, 1].min().round(3), q[:, 1].max().round(3), end=' ')
-    dn = lambda h, s, b: lambda q: [c[0] + (q[0] - c[0]) * s, min(q[1], c[1] + .01) - h, c[2] + (q[2] - c[2]) * (b if q[2] < c[2] else s) - h * .1]; grow(a, 'head', l, ((dn(.018, 1.04, 1.06), 0, 0), (dn(.05, 1.06, 1.12), 0, 0)), (3, 4))
-def collar(a, h, groups, pic):
+    H = pic.shape[0]; uv = (np.c_[a['head.u'][:, 0], 1 - a['head.u'][:, 1]] * H).astype(int).clip(0, H - 1); low = np.clip(((1.46 if sex else 1.525) - p[:, 1]) / .07, 0, 1) * (skinmask(pic)[uv[:, 1], uv[:, 0]] | (np.hypot(p[:, 0], p[:, 2] + .04) < .085)); p -= a['head.n'] * (.02 * low)[:, None]; c = np.array([p[i] for e in l for i in e]).mean(0)  # what a head has of chest and back goes under the cloth
+    dn = lambda h, s, b: lambda q: [c[0] + (q[0] - c[0]) * s, min(q[1], c[1] + .01) - h, c[2] + (q[2] - c[2]) * (b if q[2] < c[2] else s) - h * .1]; grow(a, 'head', l, ((dn(.018, 1.04, 1.06), 0, 0), (dn(.05, 1.06, 1.12), 0, 0)) if not sex else ((dn(.018, 1, .93), 0, 0), (dn(.05, .96, .8), 0, 0)), (3, 4))
+def collar(a, h, groups, pic, own, back=True):
     """Every top brings the root of the neck it was made with, a little inside: with any other head on it no neckline shows a gap."""
-    p, f = h['head.p'], h['head.f']; L = [l for l in rims(h, 'head', np.arange(len(f))) if len(l) > 5]; L.sort(key=lambda l: np.mean([p[i, 1] for e in l for i in e])); R = np.array([p[i] for i in {i for e in L[0] for i in e}]); D = np.sqrt(((p[:, None] - R[None]) ** 2).sum(2)); near = R[D.argmin(1), 1]; D = D.min(1); H = pic.shape[0]; q = (np.c_[h['head.u'][:, 0], 1 - h['head.u'][:, 1]] * H).astype(int).clip(0, H - 1); S = cv2.erode(skinmask(pic).astype(np.uint8), np.ones((5, 5)))[q[:, 1], q[:, 0]] > 0; ok = S | (np.hypot(p[:, 0], p[:, 2] + .04) < .07) & (p[:, 1] < near + .02); f = f[(D[f] < .06).all(1) & (p[f][..., 1] < near[f] + .04).all(1) & ok[f].all(1)]; ids = np.unique(f); at = np.full(len(p), -1); at[ids] = np.arange(len(ids))
-    v = p[ids] - h['head.n'][ids] * .0055; hand = np.unique(a['body.f'][groups[1]]); j, w = a['body.j'], a['body.w']; hand = hand[[(w[i][j[i] == KEEP.index('R Hand')]).sum() > .9 for i in hand]]; uv = np.median(a['body.u'][hand], 0); u = uv + np.c_[v[:, 0] * .12, (v[:, 1] - v[:, 1].mean()) * .12]; b = len(a['body.p'])
+    p, f = h['head.p'], h['head.f']; L = [l for l in rims(h, 'head', np.arange(len(f))) if len(l) > 5]; L.sort(key=lambda l: np.mean([p[i, 1] for e in l for i in e])); R = np.array([p[i] for i in {i for e in L[0] for i in e}]); D = np.sqrt(((p[:, None] - R[None]) ** 2).sum(2)); near = R[D.argmin(1), 1]; D = D.min(1); H = pic.shape[0]; q = (np.c_[h['head.u'][:, 0], 1 - h['head.u'][:, 1]] * H).astype(int).clip(0, H - 1); S = cv2.erode(skinmask(pic).astype(np.uint8), np.ones((5, 5)))[q[:, 1], q[:, 0]] > 0; r = np.hypot(p[:, 0], p[:, 2] + (.06 if R[:, 1].mean() < 1.47 else .012)); ok = S & ((r < .12) | (p[:, 2] > -.02)) | (r < .066) & (p[:, 1] < near + .02); f = f[(D[f] < .06).all(1) & (p[f][..., 1] < near[f] + .025).all(1) & ok[f].all(1)]; f = f if back else f[p[f][..., 2].mean(1) > -.045]; ids = np.unique(f); at = np.full(len(p), -1); at[ids] = np.arange(len(ids))
+    v = p[ids] - h['head.n'][ids] * .0055; T = own.shape[0]; at_ = lambda i: (np.c_[a['body.u'][i][:, 0], 1 - a['body.u'][i][:, 1]] * T).astype(int).clip(0, T - 1); B = cv2.GaussianBlur(own.astype(np.float32), (0, 0), T / 90); K = skinmask(own); q = at_(np.unique(a['body.f'][groups[1]])); q = q[K[q[:, 1], q[:, 0]]] if K[q[:, 1], q[:, 0]].any() else q; c = B[q[:, 1], q[:, 0]]; mean = ((own[K if K.any() else slice(None)].reshape(-1, 3).astype(np.float32) / 255) ** 2.2).mean(0) ** (1 / 2.2) * 255; q = q[np.abs(c - mean).sum(1).argmin()]; uv = np.r_[q[0], T - q[1]] / T; u = uv + np.c_[v[:, 0] * .04, (v[:, 1] - v[:, 1].mean()) * .04]; b = len(a['body.p'])  # skin of the usual shade
     for key, x in zip('pnujw', (v, h['head.n'][ids], u, h['head.j'][ids], h['head.w'][ids])): a[f'body.{key}'] = np.r_[a[f'body.{key}'], x]
     a['body.f'] = np.r_[a['body.f'], at[f] + b]; groups[1] = np.r_[groups[1], np.arange(len(a['body.f']) - len(f), len(a['body.f']))]; print('collar', len(f), end=' ')
 def scarf(a):
@@ -148,18 +149,45 @@ def clip(a, tri, side):
         if new[k]: a[f'body.{k}'] = np.r_[a[f'body.{k}'], np.array(new[k])]
     a['body.f'] = np.r_[F, np.array(out)]; return np.arange(len(F), len(F) + len(out))
 def nape(a, groups):
-    """A neckline that is cut low behind goes up to the neck."""
-    p = a['body.p']; band = lambda k, up: lambda q: [q[0] * k, q[1] + up, -.045 + (q[2] + .045) * k]
+    """Under long hair nobody had finished the back of this neckline: its notches are closed and its edge goes on a little, inside."""
+    p = a['body.p']
     for l in rims(a, 'body', groups[0]):
-        if np.mean([p[i, 1] for e in l for i in e]) > 1.3 and abs(np.mean([p[i, 0] for e in l for i in e])) < .05: groups[0] = np.r_[groups[0], grow(a, 'body', [e for e in l if max(p[e[0], 2], p[e[1], 2]) < -.05], ((band(.82, .012), 0, -.4), (band(.55, .02), 0, -.4)), (3, 4))]
+        if np.mean([p[i, 1] for e in l for i in e]) < 1.3 or abs(np.mean([p[i, 0] for e in l for i in e])) > .05: continue
+        ids = sorted({i for e in l for i in e}); same = {i: next(k for k in ids if np.abs(p[i] - p[k]).sum() < .006) for i in ids}; nx = {same[x]: same[y] for x, y in l if same[x] != same[y]}; loop = [max(nx, key=lambda i: p[i, 2])]
+        while (k := nx.get(loop[-1], loop[0])) != loop[0]: loop.append(k)
+        C = [i for i in loop if p[i, 2] < -.112]; d = min(C, key=lambda i: abs(p[i, 0])); F = [[y, x, d] for x, y in zip(C, C[1:]) if d not in (x, y)] + [[C[0], C[-1], d]]; loop = [i for i in loop if i not in C[1:-1]]
+        a['body.f'] = np.r_[a['body.f'], np.array(F)]; groups[0] = np.r_[groups[0], np.arange(len(a['body.f']) - len(F), len(a['body.f']))]; print('nape', len(l), len(loop), len(F), end=' ')
+        E = [(x, y) for x, y in zip(loop, loop[1:] + loop[:1]) if max(p[x, 2], p[y, 2]) < -.05]; groups[0] = np.r_[groups[0], grow(a, 'body', E, ((lambda q: [q[0] * .8, q[1] + .004, -.045 + (q[2] + .045) * .8], 0, -.4),), (3, 4))]
 def plain(a, groups):
     """Where a jacket always lay over these trousers nobody has painted them. The cloth below goes on there, mirrored."""
     ids = np.unique(a['body.f'][groups[2]]); y, u = a['body.p'][ids, 1], a['body.u']; top = ids[y > .87]; k = ids[(y > .5) & (y < .86)]; m = np.polyfit(a['body.p'][k, 1], u[k, 1], 1)[0]; u[top, 1] -= 2 * m * (a['body.p'][top, 1] - .87); print('plain', round(m, 2), len(top), end=' ')
+def bare(a, tri, then):
+    """A second strap that is painted on the shoulders is painted over with skin."""
+    t = tri[(a['body.p'][a['body.f'][tri]][..., 1] > 1.18).all(1)]; u = a['body.u'][a['body.f'][t]]
+    def change(rgb):
+        rgb = then(rgb); H = rgb.shape[0]; M = np.zeros((H, H), np.uint8); [cv2.fillPoly(M, [x], 1) for x in (np.stack([u[..., 0], 1 - u[..., 1]], -1) * H).astype(np.int32)]; bad = (M > 0) & (rgb[..., 0] - rgb[..., 2] < 34); return cv2.inpaint(rgb.astype(np.uint8), cv2.dilate(bad.astype(np.uint8), np.ones((11, 11))) & M, 9, cv2.INPAINT_TELEA).astype(np.float32)
+    return change
+def facing(a, tri):
+    """Directions of cloth that never saw light before are worked out from its shape."""
+    p, f = a['body.p'], a['body.f'][tri]; _, at = np.unique(np.round(p * 2000).astype(int), axis=0, return_inverse=True); at = at.ravel(); n = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); N = np.zeros((at.max() + 1, 3)); [np.add.at(N, at[f[:, k]], n) for k in range(3)]; ids = np.unique(f); g = N[at[ids]]; g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-12
+    old = a['body.n'][ids]; d = (g * old).sum(1); bad = d < .5; a['body.n'][ids[bad]] = g[bad]; print('facing', int(bad.sum()), len(ids), round(float(np.median(d)), 2), end=' ')
+def level(a, tri, size, one=False):
+    """Painted-in shade of hair or of a coat that is not there any more, and prints in two shades, are evened out; small folds stay. Returns the change for the picture."""
+    u = a['body.u'][a['body.f'][tri]].copy(); M = np.zeros((1024, 1024), np.uint8); q = (np.stack([u[..., 0] % 1, 1 - u[..., 1] % 1], -1) * 1024 * 16).round().astype(np.int32)
+    for t in q: cv2.fillPoly(M, [t], 255, shift=4)
+    def change(rgb):
+        h, w = rgb.shape[:2]; m = cv2.resize(M, (w, h)).astype(np.float32) / 255; rgb = rgb.astype(np.float32); L = rgb.mean(2) + 2; k = size * w / 1024; B = cv2.GaussianBlur(L * m, (0, 0), k) / (cv2.GaussianBlur(m, (0, 0), k) + 1e-3); t = np.median(L[m > .5]); f = np.clip(t / np.maximum(B, 4), .5, 5); m = cv2.dilate(m, np.ones((9, 9)))
+        if one: C = np.median(rgb[cv2.erode(m, np.ones((15, 15))) > .5], 0); rgb = rgb * (1 - m[..., None]) + (L / C.mean())[..., None] * C * m[..., None]  # one colour all over
+        f = np.maximum(f, .74 * t / L) if one else f; return np.clip(rgb * (1 + (f - 1) * m)[..., None], 0, 255)
+    return change
 def cover(a, groups):
     """Skin under a sleeve is left out, so that it cannot come through when the arm bends."""
     f, p = a['body.f'], a['body.p']; j, w = a['body.j'], a['body.w']; up = np.array([w[i][np.isin(j[i], [KEEP.index(k) for k in ('L UpperArm', 'R UpperArm', 'L Forearm', 'R Forearm')])].sum() for i in range(len(j))]); g = groups[0]; q = g[(up[f[g]] > .6).all(1)]
     if not len(q): return
-    end = min(np.abs(p[f[q]][..., 0])[p[f[q]][..., 0].mean(1) * s > 0].max() for s in (-1, 1)); b = groups[1]; x = np.abs(p[f[b]][..., 0]); hide = (x.max(1) < end - .035) & (up[f[b]] > .5).all(1); groups[1] = b[~hide]; print('cover', round(float(end), 2), int(hide.sum()), end=' ')
+    T = p[f[q]]; T = np.r_[T, (T + T[:, [1, 2, 0]]) / 2].reshape(-1, 3); far = []
+    for s in (-1, 1):  # the shortest side of the opening counts: a sleeve is often cut higher under the arm
+        A = T[(T[:, 0] * s > 0)]; x = np.abs(A[:, 0]); c = A[x > x.max() - .06][:, 1:].mean(0); k = np.floor((np.arctan2(*(A[:, 1:] - c).T) / np.pi + 1) * 6).astype(int) % 12; far += [x[k == i].max() for i in range(12) if (k == i).any()]
+    end = min(far); b = groups[1]; x = np.abs(p[f[b]][..., 0]); hide = (x.max(1) < end - .035) & (up[f[b]] > .5).all(1); groups[1] = b[~hide]; print('cover', round(float(end), 2), int(hide.sum()), end=' ')
 def yoke(a, groups, d):
     """This kameez was made to be worn under a wide scarf and has no cloth over chest and shoulders. So its upper part comes from a blouse, with long narrow sleeves, all in the cloth of the kameez, joined at the waist where a tailor would do it too."""
     U = islands(d); q = d['body.p'][d['body.f']]; f = d['body.f'][(U == 2) & (q[..., 1].min(1) > .99) | np.isin(U, (1, 13))]; ids = np.unique(f); at = np.full(len(d['body.p']), -1); at[ids] = np.arange(len(ids)); arm = np.zeros(len(d['body.p']), bool); arm[np.unique(d['body.f'][np.isin(U, (1, 13))])] = True; T = d['body.p'][d['body.f'][U == 2]]
@@ -181,12 +209,12 @@ def main():
     only = sys.argv[1:] == ['mesh']; bodies = sys.argv[1:] == ['bodies']; hair = sys.argv[1:] == ['hair']; only |= hair  # 'mesh' leaves the pictures alone, 'bodies' makes only those of the clothes
     for sex, B in ((0, MB), (1, FB)):
         for id, (av, rects, ch) in B.items():
-            a = dict(np.load(f'/home/claude/dz/people/{av}.npz')); g, skin = split(a, id, tex(av, 'body')[:, :, :3]); own = dict(np.load(f"/home/claude/dz/people/{'Female_Adult_08' if id == 'fkameez' else av}.npz")); [yoke(a, g, own) for _ in [0] if id == 'fkameez']; [nape(a, g) for _ in [0] if id in ('ftee', 'fkameez')]; [plain(a, g) for _ in [0] if 'camo' in id]; collar(a, own, g, tex('Female_Adult_08' if id == 'fkameez' else av, 'head')[:, :, :3]); cover(a, g); r = ring(a, g, sex); pic = paint(tex(av, 'body')[:, :, :3].copy(), rects).astype(np.float32); m = bright(a, g, ch(pic) if ch else pic); waist(a, g, sex); print(id, [len(x) for x in g], end=' '); add(id, sex, 'body', a, 'body', g, 'b-' + id, extra=dict(r=put(r), m=m))
+            a = dict(np.load(f'/home/claude/dz/people/{av}.npz')); g, skin = split(a, id, tex(av, 'body')[:, :, :3]); own = dict(np.load(f"/home/claude/dz/people/{'Female_Adult_08' if id == 'fkameez' else av}.npz")); [yoke(a, g, own) for _ in [0] if id == 'fkameez']; [nape(a, g) for _ in [0] if id in ('ftee', 'fkameez')]; [plain(a, g) for _ in [0] if 'camo' in id]; ch = level(a, g[dict(ftee=0, sando=0, ftank=0, fkameez=2)[id]], dict(ftee=14, sando=9, ftank=16, fkameez=9)[id], id == 'fkameez') if id in ('ftee', 'sando', 'ftank', 'fkameez') else ch; ch = bare(a, g[1], ch) if id == 'ftank' else ch; collar(a, own, g, tex('Female_Adult_08' if id == 'fkameez' else av, 'head')[:, :, :3], tex(av, 'body')[:, :, :3], id not in ('ftee', 'fkameez')); cover(a, g); r = ring(a, g, sex); pic = paint(tex(av, 'body')[:, :, :3].copy(), rects).astype(np.float32); m = bright(a, g, ch(pic) if ch else pic); waist(a, g, sex); facing(a, g[2]); print(id, [len(x) for x in g], end=' '); add(id, sex, 'body', a, 'body', g, 'b-' + id, extra=dict(r=put(r), m=m))
             if not only:
                 texture('b-' + id, av, 'body', rects, ch, alpha=skin)
     for sex, B in ((0, MH), (1, FH)):
         for id, av in B.items():
-            a = dict(np.load(f'/home/claude/dz/people/{av}.npz')); [neck(a, sex) for _ in [0] if id != 'ayesha']; [scarf(a) for _ in [0] if id == 'ayesha']; add(id, sex, 'head', a, 'head', [np.arange(len(a['head.f']))], 'h-' + id, (1, .3, .08))
+            a = dict(np.load(f'/home/claude/dz/people/{av}.npz')); [neck(a, sex, tex(av, 'head')[:, :, :3]) for _ in [0] if id != 'ayesha']; [scarf(a) for _ in [0] if id == 'ayesha']; add(id, sex, 'head', a, 'head', [np.arange(len(a['head.f']))], 'h-' + id, (1, .3, .08))
             if not only and not bodies: texture('h-' + id, av, 'head')
             if 'opacity.f' in a and id != 'ayesha':
                 add(id, sex, 'hair', a, 'opacity', [np.arange(len(a['opacity.f']))], 'o-' + id, (1, .5, .5))
