@@ -2,42 +2,50 @@ import { Camera, CompressedArrayTexture, CompressedTexture, GLSL3, LinearFilter,
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
-export type Files = { v: string; total: number; files: { [name: string]: [size: number, hash: string] } };
+type Names = { [name: string]: [size: number, hash: string] }; export type Files = { v: string; total: number; files: Names; /** only for High and Ultra */ extra?: { total: number; files: Names } };
 const SHELF = 'deadzone';
 let base = '', list: Files | null = null, ktx: KTX2Loader | null = null;
 const ready = new Map<string, ArrayBuffer>();
 export const setBase = (server: string) => { base = `${server}/dz`; };
-const url = (n: string) => `${base}/${n}?${list!.files[n]![1]}`;
+const url = (n: string) => `${base}/${n}?${(list!.files[n] ?? list!.extra!.files[n])![1]}`;
 const shelf = async () => { try { return await caches.open(SHELF); } catch { return null; } };  // no cache storage: files then live only as long as the page
 
 export async function plan(): Promise<{ total: number; have: number }> {
   const c = await shelf();
   try { const r = await fetch(`${base}/files.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); list = await r.json() as Files; await c?.put('list', new Response(JSON.stringify(list))); }
   catch (e) { const old = await c?.match('list'); if (!old) throw e; list = await old.json() as Files; }
-  let have = 0; const keys = new Set((await c?.keys())?.map(k => k.url) ?? []);
-  for (const [n, [size]] of Object.entries(list.files)) if (ready.has(n) || keys.has(new URL(url(n), location.href).href)) have += size;
+  let have = 0; const keys = new Set((await c?.keys())?.map(k => k.url) ?? []), got = (n: string) => ready.has(n) || keys.has(new URL(url(n), location.href).href);
+  for (const [n, [size]] of Object.entries(list.files)) if (got(n)) have += size;
+  const more = Object.keys(list.extra?.files ?? {}); extra.total = list.extra?.total ?? 0; extra.have = more.length > 0 && more.every(got);
   return { total: list.total, have };
 }
 /** Fetches what is missing, three files at a time. Whatever has arrived stays, so a broken download goes on where it stopped. */
-export async function fetchAll(step: (done: number, total: number) => void, stop: AbortSignal) {
-  const c = await shelf(), names = Object.keys(list!.files), keys = new Set((await c?.keys())?.map(k => k.url) ?? []); let done = 0; const todo: string[] = [];
-  for (const n of names) if (ready.has(n) || keys.has(new URL(url(n), location.href).href)) done += list!.files[n]![0]; else todo.push(n);
-  step(done, list!.total);
+export async function fetchAll(step: (done: number, total: number) => void, stop: AbortSignal, what: { total: number; files: Names } = list!) {
+  const c = await shelf(), names = Object.keys(what.files), keys = new Set((await c?.keys())?.map(k => k.url) ?? []); let done = 0; const todo: string[] = [];
+  for (const n of names) if (ready.has(n) || keys.has(new URL(url(n), location.href).href)) done += what.files[n]![0]; else todo.push(n);
+  step(done, what.total);
   const one = async () => {
     for (let n = todo.shift(); n; n = todo.shift()) {
       for (let k = 0; ; k++) {
         let got = 0;
         try {
           const r = await fetch(url(n), { signal: stop }); if (!r.ok || !r.body) throw new Error(`${n} ${r.status}`); const bits: Uint8Array[] = [], rd = r.body.getReader();
-          for (;;) { const x = await rd.read(); if (x.done) break; bits.push(x.value); got += x.value.length; done += x.value.length; step(Math.min(done, list!.total), list!.total); }
-          if (got !== list!.files[n]![0]) throw new Error(`${n}: ${got} bytes`);
+          for (;;) { const x = await rd.read(); if (x.done) break; bits.push(x.value); got += x.value.length; done += x.value.length; step(Math.min(done, what.total), what.total); }
+          if (got !== what.files[n]![0]) throw new Error(`${n}: ${got} bytes`);
           const b = new Blob(bits as BlobPart[]); if (c) await c.put(url(n), new Response(b)); else ready.set(n, await b.arrayBuffer()); break;
         } catch (e) { done -= got; if (stop.aborted || k >= 4) throw e; await new Promise(ok => setTimeout(ok, 700 * (k + 1))); }
       }
     }
   };
   await Promise.all([one(), one(), one()]);
-  const good = new Set(names.map(n => new URL(url(n), location.href).href)); for (const k of await c?.keys() ?? []) if (!good.has(k.url) && !k.url.endsWith('/list')) await c!.delete(k);
+  const good = new Set([...Object.keys(list!.files), ...Object.keys(list!.extra?.files ?? {})].map(n => new URL(url(n), location.href).href)); for (const k of await c?.keys() ?? []) if (!good.has(k.url) && !k.url.endsWith('/list')) await c!.delete(k);
+}
+/** The pictures for close up. They come by themselves as soon as somebody chooses High or Ultra, and the game goes on meanwhile. */
+export const extra = { have: false, run: false, bad: false, done: 0, total: 0 }; const wait = new Set<() => void>(); export const onExtra = (f: () => void) => { wait.add(f); return () => { wait.delete(f); }; };
+export async function getExtra() {
+  if (extra.have || extra.run || !list?.extra) return; const tell = () => { for (const f of [...wait]) f(); }; let last = 0; extra.run = true; extra.bad = false; tell();
+  try { await fetchAll(d => { extra.done = d; const t = performance.now(); if (t - last > 250) { last = t; tell(); } }, new AbortController().signal, list.extra); extra.have = true; } catch (e) { console.error(e); extra.bad = true; }
+  extra.run = false; tell();
 }
 export async function raw(n: string): Promise<ArrayBuffer> {
   const r = ready.get(n); if (r) return r.slice(0);
@@ -50,14 +58,19 @@ export async function open<T>(n: string): Promise<{ head: T; at: number; buf: Ar
 }
 /** The decoder of the pictures comes from the shelf like everything else, so practice works without the internet. */
 export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await Promise.all([blobUrl('basis/basis_transcoder.js'), blobUrl('basis/basis_transcoder.wasm')]), m = new LoadingManager(); m.setURLModifier(u => u.endsWith('basis_transcoder.js') ? js : u.endsWith('basis_transcoder.wasm') ? wasm : u); ktx?.dispose(); ktx = new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(gl); }
+const sharpness = (n: string) => /^(town|fine)/.test(n) ? Q.aniso : Math.min(4, Q.aniso), shown = new Map<string, { t: CompressedTexture; skip: number }>();
 /** skip = how many of the sharpest sizes to leave out, for phones with little memory */
 export async function texture(n: string, skip = 0): Promise<Texture> {
   const b = await raw(n), t = await new Promise<CompressedTexture | CompressedArrayTexture>((ok, no) => ktx!.parse(b, x => ok(x as CompressedTexture), no));
   if (skip && t.mipmaps && t.mipmaps.length > skip + 3) { t.mipmaps = t.mipmaps.slice(skip); const m = t.mipmaps[0]!; t.image.width = m.width; t.image.height = m.height; }
-  t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = Q.aa ? 4 : 1; t.needsUpdate = true; return t;  // sharp floors far away cost twice as much for every point
+  t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = sharpness(n); t.needsUpdate = true; if (!shown.has(n)) shown.set(n, { t, skip }); return t;
+}
+/** Another quality was chosen: every picture in use gets the size and the sharpness of that level, in its old place. */
+export async function retexture(go: () => boolean) {
+  for (const [n, s] of shown) { const skip = n.startsWith('fine') ? 0 : Q.texSkip, an = sharpness(n); if (s.skip === skip && s.t.anisotropy === an) continue; if (s.skip !== skip) { const keep = shown.get(n)!, x = await texture(n, skip) as CompressedTexture; if (!go()) return; keep.t.dispose(); keep.t.mipmaps = x.mipmaps; keep.t.image = x.image; keep.skip = skip; } s.t.anisotropy = an; s.t.needsUpdate = true; }
 }
 
-/** Some graphics drivers take a stack of packed pictures and then show it black, though single packed pictures work. So the game looks at the stack before a match. When nothing can be seen, the graphics chip unpacks one picture after the other into a plain stack, 256 pixels wide. A plain stack belongs to one renderer. */
+/** Some graphics drivers take a stack of packed pictures and then show it black, though single packed pictures work. So the game looks at the stack before a match. When nothing can be seen, the graphics chip unpacks one picture after the other into a plain stack, at most 512 pixels wide. A plain stack belongs to one renderer. */
 export const stack = { plain: false };
 export function usable(gl: WebGLRenderer, t: Texture): Texture {
   const from = t as CompressedArrayTexture, was = gl.getRenderTarget(), N = from.image.depth, cam = new Camera(), geo = new PlaneGeometry(2, 2);
@@ -65,7 +78,7 @@ export function usable(gl: WebGLRenderer, t: Texture): Texture {
   const look = (x: Texture) => { const r = new WebGLRenderTarget(4, 1, { depthBuffer: false }), p = new Uint8Array(16); draw(`uniform sampler2DArray t; void main(){ o = textureLod(t, vec3(.37, .61, floor(gl_FragCoord.x) * 11.), 2.); }`, x, r); gl.readRenderTargetPixels(r, 0, 0, 4, 1, p); r.dispose(); return [0, 4, 8, 12].filter(i => p[i]! + p[i + 1]! + p[i + 2]! > 24).length > 1; };
   let out = t; stack.plain = !look(t) || localStorage.getItem('dz-plain') === '1';
   if (stack.plain) {
-    const ms = from.mipmaps.filter(m => m.width <= 256), { width: w, height: h } = ms[0]!, to = new WebGLArrayRenderTarget(w, h, N, { depthBuffer: false, generateMipmaps: false }); out = to.texture; out.colorSpace = t.colorSpace; out.wrapS = out.wrapT = RepeatWrapping; out.minFilter = LinearMipmapLinearFilter; out.magFilter = LinearFilter; out.anisotropy = t.anisotropy;
+    const most = Q.pbr ? 512 : 256, ms = from.mipmaps.filter(m => m.width <= most), { width: w, height: h } = ms[0]!, to = new WebGLArrayRenderTarget(w, h, N, { depthBuffer: false, generateMipmaps: false }); out = to.texture; out.colorSpace = t.colorSpace; out.wrapS = out.wrapT = RepeatWrapping; out.minFilter = LinearMipmapLinearFilter; out.magFilter = LinearFilter; out.anisotropy = t.anisotropy;
     for (let i = 0; i < N; i++) { const one = new CompressedTexture(ms.map(m => { const l = m.data.length / N; return { data: m.data.subarray(i * l, (i + 1) * l), width: m.width, height: m.height }; }) as CompressedTexture['mipmaps'], w, h, from.format, from.type); one.colorSpace = t.colorSpace; one.minFilter = one.magFilter = LinearFilter; one.needsUpdate = true; out.generateMipmaps = i === N - 1; draw(`uniform highp sampler2D t; void main(){ o = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }`, one, to, i); one.dispose(); }
     t.dispose(); console.info('Dead Zone: plain pictures', w, look(out) ? 'ok' : 'also black');
   }

@@ -27,6 +27,8 @@ export const STYLES: Style[] = [
   { out: { l: 'yellow', t: [1.15, 1.08, 0.95] }, in: { l: 'white', t: [0.92, 0.95, 0.88] }, floor: 'mosaic' }, { out: { l: 'plaster', t: [0.62, 0.86, 0.84] }, in: { l: 'white', t: [0.78, 0.92, 0.95] }, floor: 'floor' }, { out: { l: 'plaster', t: [0.98, 0.78, 0.66] }, in: { l: 'white', t: [1, 0.93, 0.82] }, floor: 'mosaic' },
   { out: { l: 'cement' }, in: { l: 'cement', t: [1.15, 1.13, 1.08] }, floor: 'floor' }, { out: { l: 'crumb' }, in: { l: 'yellow', t: [1.1, 1.05, 1] }, floor: 'floor' }, { out: { l: 'oldbrick' }, in: { l: 'white', t: [0.86, 0.84, 0.76] }, floor: 'floor' }, { out: { l: 'worn' }, in: { l: 'crumb', t: [1.1, 1.1, 1.05] }, floor: 'floor' },
   { out: { l: 'plaster', t: [0.93, 0.9, 0.82] }, in: { l: 'white', t: [0.82, 0.93, 0.84] }, floor: 'mosaic' }, { out: { l: 'brick' }, in: { l: 'cement', t: [1.1, 1.1, 1.1] }, floor: 'slab' }, { out: { l: 'greenp' }, in: { l: 'white', t: [0.86, 0.95, 0.84] }, floor: 'floor' }, { out: { l: 'plaster', t: [0.84, 0.66, 0.72] }, in: { l: 'white', t: [0.98, 0.9, 0.9] }, floor: 'mosaic' }];
+/** ceilings are whitewashed, so rooms get light from above */
+const lime = { under: 'white', underTint: [1.02, 1, 0.95] as Tint };
 export type House = { w: number; d: number; n: number; style: Style; fh?: number; balcony?: boolean; shop?: number[]; roof?: 'flat' | 'open'; kind?: 'home' | 'office' | 'school' | 'thana' | 'bank' | 'factory' | 'empty'; signs?: [number, number][]; locked?: number };
 /** Rectangular house. Front faces +z. Stairs in the back left corner, a hall in front of them, rooms around. */
 export function house(o: House) {
@@ -37,7 +39,7 @@ export function house(o: House) {
     const y = plinth + f * fh, top = f === n - 1, H = fh - 0.16;
     inside(1, () => quad([xs, y + 0.012, Z - T], [X - T, y + 0.012, Z - T], [X - T, y + 0.012, -Z + T], [xs, y + 0.012, -Z + T], S.floor)); inside(1, () => quad([-X + T, y + 0.012, Z - T], [xs, y + 0.012, Z - T], [xs, y + 0.012, zm - 0.9], [-X + T, y + 0.012, zm - 0.9], S.floor));
     // ceiling, with a hole over the stairs
-    const cy = y + H; box((xs + X) / 2, cy, 0, X - xs, 0.16, d, 'slab', { skip: '', tag: 0, cut: 2 }); box((-X + xs) / 2, cy, (zm - 0.9 + Z) / 2, sw, 0.16, Z - zm + 0.9, 'slab', { tag: 0, cut: 2 }); if (top && o.roof === 'open') { /* stays open */ }
+    const cy = y + H; box((xs + X) / 2, cy, 0, X - xs, 0.16, d, 'slab', { ...lime, tag: 0, cut: 2 }); box((-X + xs) / 2, cy, (zm - 0.9 + Z) / 2, sw, 0.16, Z - zm + 0.9, 'slab', { ...lime, tag: 0, cut: 2 }); if (top && o.roof === 'open') { /* stays open */ }
     // front
     const fw: Op[] = [], bal = f > 0 && o.balcony !== false && kind === 'home', fk: Op['k'] = f === 0 ? 'grill' : 'win', big = kind === 'office' || kind === 'bank' || kind === 'thana';
     if (shop && f === 0) for (const s of shop) fw.push({ at: s, w: 2.7, y0: 0, y1: 2.55, k: 'shutter' });
@@ -56,7 +58,7 @@ export function house(o: House) {
       }
       ceil = H; furnish(kind, f, { x0: -X + T, x1: xh, z0: zm + 0.1, z1: Z - T, y }, wide ? { x0: xh + 0.1, x1: X - T, z0: zm + 0.1, z1: Z - T, y } : null, { x0: xs + 0.1, x1: xk - 0.06, z0: -Z + T, z1: zm - 0.1, y }, xk < X ? { x0: xk + 0.1, x1: X - T, z0: -Z + T, z1: zm - 0.1, y } : null, shop && f === 0 ? shop.length : 0);
       // stairs: up along the left, turn, up along the right
-      const run = 3.1, half = fh / 2, zs = zm - 0.9; at(-X + T + 0.62, y, zs - run / 2, Math.PI, () => stairs(0, 0, 0, 1.2, half, run, 8, 'floor')); flip(-X + T + 0.62, xs - 0.7, y, zs, run, half, sw - T); if (!top) bulb((-X + xs) / 2, y + half + fh - 0.16, zs - run - 0.45, 5.5);
+      const run = 3.1, half = fh / 2, zs = zm - 0.9; at(-X + T + 0.62, y, zs - run / 2, Math.PI, () => stairs(0, 0, 0, 1.2, half, run, 8, 'floor', lime)); flip(-X + T + 0.62, xs - 0.7, y, zs, run, half, sw - T); if (!top) bulb((-X + xs) / 2, y + half + fh - 0.16, zs - run - 0.45, 5.5);
     });
     if (bal) { const bw = Math.min(xh + X, 5.2), bx = (xh - X) / 2; box(bx, y - 0.12, Z + 0.6, bw, 0.14, 1.25, 'conc', { cut: 2 }); railing(bx - bw / 2, Z + 1.18, bx + bw / 2, Z + 1.18, y); railing(bx - bw / 2, Z, bx - bw / 2, Z + 1.18, y); railing(bx + bw / 2, Z + 1.18, bx + bw / 2, Z, y); if (chance(0.5)) clothes([bx - bw / 2 + 0.2, y + 2.1, Z + 1.0], [bx + bw / 2 - 0.2, y + 2.1, Z + 1.0]); if (chance(0.5)) plantpot(bx + bw / 2 - 0.35, y, Z + 0.9); }
     box(0, y + H + 0.02, 0, w + 0.16, 0.12, d + 0.16, 'conc', { no: true, skip: 'tb', cut: 3 });
@@ -65,7 +67,7 @@ export function house(o: House) {
 }
 /** the second flight runs back towards the front, beside the first */
 function flip(xa: number, xb: number, y: number, zs: number, run: number, half: number, sw: number) {
-  const zl = zs - run; box((xa + xb) / 2, y + half - 0.14, zl - 0.45, sw, 0.14, 0.9, 'floor', { cut: 9 }); at(xb, y + half, zs - run / 2, 0, () => stairs(0, 0, 0, 1.2, half, run, 8, 'floor')); rod([(xa + xb) / 2, y + 0.9, zs], [(xa + xb) / 2, y + half + 0.9, zl], 0.02, 'rust', { tag: 2, cut: 9 });
+  const zl = zs - run; box((xa + xb) / 2, y + half - 0.14, zl - 0.45, sw, 0.14, 0.9, 'floor', { ...lime, cut: 9 }); at(xb, y + half, zs - run / 2, 0, () => stairs(0, 0, 0, 1.2, half, run, 8, 'floor', lime)); rod([(xa + xb) / 2, y + 0.9, zs], [(xa + xb) / 2, y + half + 0.9, zl], 0.02, 'rust', { tag: 2, cut: 9 });
 }
 function stepUp(x: number, z: number, h: number, w: number, dir = 1) { for (let i = 0; i < 2; i++) box(x, 0, z + dir * (0.3 * (1.5 - i) - 0.15), w, h * (i + 1) / 3, 0.3, 'cement', { skip: 'b', no: true, cut: 9 }); at(x, 0, z + dir * 0.45, dir > 0 ? Math.PI : 0, () => solid(1, 0, -0.05, 0, w, h + 0.05, 0.95, 0)); }
 export function railing(x0: number, z0: number, x1: number, z1: number, y: number, h = 0.95) {
@@ -78,7 +80,7 @@ function roof(o: House, y: number, S: Style, zm: number, xs: number, X: number, 
   const moss = (x0: number, x1: number, z0: number, z1: number, lay = 'mossy') => box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, 0.03, z1 - z0, lay, { no: true, skip: 'nsewb', cut: 2, tint: lay === 'mossy' ? [1.3, 1.16, 1.1] : undefined });  // never over the opening of the stairs: who comes up would stand in it up to the chest
   moss(xs, X - 0.05, -Z + 0.05, Z - 0.05); moss(-X + 0.05, xs, zm, Z - 0.05); moss(-X + 0.05, xs, zm - 0.9, zm, S.floor); const h = 0.85, t = 0.14, A = S.out; for (const [a, b, c, d] of [[-X, Z - t / 2, X, Z - t / 2], [X - t / 2, Z, X - t / 2, -Z], [X, -Z + t / 2, -X, -Z + t / 2], [-X + t / 2, -Z, -X + t / 2, Z]] as const) wall(a, b, c, d, y, h, t, [], A, { l: 'cement' }, { cap: true });
   // the little room over the stairs
-  const sw = xs + X, zc = zm - 0.9; at(0, y, 0, 0, () => { wall(xs, zm, xs, -Z + t, 0, 2.3, 0.14, [], { l: 'cement' }, S.in, {}); wall(-X + t, zm, xs, zm, 0, 2.3, 0.14, [{ at: (sw - t) / 2, w: 1.0, y0: 0, y1: 2, k: chance(0.6) ? 'door' : 'gap' }], { l: 'cement' }, S.in, {}); wall(-X + t / 2, -Z, -X + t / 2, zm, 0.85, 1.45, 0.14, [], A, S.in); wall(xs, -Z + t / 2, -X, -Z + t / 2, 0.85, 1.45, 0.14, [], A, S.in); box((-X + xs) / 2, 2.3, (-Z + zm) / 2, sw + 0.3, 0.12, zm + Z + 0.3, 'slab', { cut: 2 }); });
+  const sw = xs + X, zc = zm - 0.9; at(0, y, 0, 0, () => { wall(xs, zm, xs, -Z + t, 0, 2.3, 0.14, [], { l: 'cement' }, S.in, {}); wall(-X + t, zm, xs, zm, 0, 2.3, 0.14, [{ at: (sw - t) / 2, w: 1.0, y0: 0, y1: 2, k: chance(0.6) ? 'door' : 'gap' }], { l: 'cement' }, S.in, {}); wall(-X + t / 2, -Z, -X + t / 2, zm, 0.85, 1.45, 0.14, [], A, S.in); wall(xs, -Z + t / 2, -X, -Z + t / 2, 0.85, 1.45, 0.14, [], A, S.in); box((-X + xs) / 2, 2.3, (-Z + zm) / 2, sw + 0.3, 0.12, zm + Z + 0.3, 'slab', { ...lime, cut: 2 }); });
   void zc; void T; const tx = X - 1.3, tz = -Z + 1.4; if (chance(0.8)) at(tx, y, tz, 0, () => { for (const [a, b] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) box(a!, 0, b!, 0.2, 1.1, 0.2, 'brick', { cut: 9 }); box(0, 1.1, 0, 1.6, 0.12, 1.6, 'slab', { cut: 9 }); tank(0, 1.22, 0); });
   if (chance(0.7) && o.w > 7) clothes([-X + sw + 0.8, y + 1.9, Z - 1], [X - 0.8, y + 1.9, Z - 1.2]); for (let i = 0; i < 3; i++) if (chance(0.5)) plantpot(rnd(xs + 0.5, X - 0.5), y, Z - 0.5); if (chance(0.45)) for (let i = 0; i < 5; i++) rod([X - 0.3 - i * 0.5, y, -Z + 0.2], [X - 0.3 - i * 0.5, y + rnd(1, 1.5), -Z + 0.2], 0.012, 'rust', { tag: 2, seg: 3, cut: 9 }); spot('roof', (xs + X) / 2, y, 0); spot('loot', rnd(xs + 0.6, X - 1), y, rnd(-1, Z - 1)); if (chance(0.5)) crate(rnd(xs + 1, X - 2), y, Z - 1.6);
 }
@@ -105,7 +107,7 @@ function furnish(kind: string, f: number, hall: Room, front: Room | null, a: Roo
 }
 /** Village house of tin on a mud plinth, or of mud with a thatched roof. */
 export function tinhouse(w: number, d: number, k: 'tin' | 'mud', rooms = 1) {
-  const X = w / 2, Z = d / 2, y = 0.42, h = 2.35, t = k === 'mud' ? 0.3 : 0.06, col = k === 'mud' ? null : pick<Tint>([[0.75, 0.85, 0.9], [0.55, 0.75, 0.68], [0.85, 0.82, 0.78], [0.8, 0.6, 0.5]]), A: Face = k === 'mud' ? { l: 'soil', t: [1.35, 1.25, 1.15] } : { l: chance(0.5) ? 'tin' : 'rusttin', t: col! }, B: Face = k === 'mud' ? { l: 'soil', t: [1.45, 1.38, 1.28] } : { l: 'mat' }, soft = k === 'tin';
+  const X = w / 2, Z = d / 2, y = 0.42, h = 2.35, t = k === 'mud' ? 0.3 : 0.06, col = k === 'mud' ? null : pick<Tint>([[0.75, 0.85, 0.9], [0.55, 0.75, 0.68], [0.85, 0.82, 0.78], [0.8, 0.6, 0.5]]), A: Face = k === 'mud' ? { l: 'soil', t: [1.35, 1.25, 1.15] } : { l: chance(0.5) ? 'tin' : 'rusttin', t: col! }, B: Face = k === 'mud' ? { l: 'soil', t: [1.6, 1.52, 1.42] } : { l: 'mat', t: [1.95, 1.85, 1.65] }, soft = k === 'tin';
   box(0, -0.5, 0, w + 1.2, y + 0.5, d + 1.4, 'soil', { tint: [1.2, 1.12, 1.05], skip: 'b' }); stepUp(0, Z + 0.7, y, 1.6); inside(1, () => quad([-X, y + 0.012, Z], [X, y + 0.012, Z], [X, y + 0.012, -Z], [-X, y + 0.012, -Z], 'path', { tint: [1.5, 1.42, 1.32] }));
   wall(-X, Z - t / 2, X, Z - t / 2, y, h, t, [win(X * 0.45, 0.8, 'hole', 0.95, 1.85), dor(X, 0.95), win(X * 1.55, 0.8, 'hole', 0.95, 1.85)], A, B, { soft }); wall(X - t / 2, Z, X - t / 2, -Z, y, h, t, [win(Z, 0.75, 'hole', 0.95, 1.8)], A, B, { soft }); wall(X, -Z + t / 2, -X, -Z + t / 2, y, h, t, chance(0.6) ? [dor(X * 0.6, 0.9)] : [win(X, 0.8, 'hole', 0.95, 1.8)], A, B, { soft }); wall(-X + t / 2, -Z, -X + t / 2, Z, y, h, t, [win(Z, 0.75, 'hole', 0.95, 1.8)], A, B, { soft });
   if (rooms > 1) inside(1, () => wall(-X * 0.2, Z - t, -X * 0.2, -Z + t, y, h, 0.05, [gap(1.1, 0.95, 2)], { l: 'mat' }, { l: 'mat' }, { soft: true }));

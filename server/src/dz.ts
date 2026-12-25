@@ -81,7 +81,7 @@ export class Fights {
     else if (M.pve) { for (const { r, p } of people) person(r, p, 0); if (R.bots) while (seats.length < 4) bot(0); }
     else { const size = SIZES[R.size].team; for (const r of go) { const l = r.players.filter(p => h.here(p.uid)); if (!l.length) continue; for (const p of l) person(r, p, team); if (R.bots !== false) for (let i = l.length; i < size; i++) bot(team); team++; } const want = Math.min(M.fighters, 30 + (people.length - 1) * 8); while (seats.length + size <= want || team < 2) { for (let i = 0; i < size; i++) bot(team); team++; } }
     for (const r of go) { r.arena = arena; r.status = 'playing'; r.since = now; for (const p of r.players) p.ready = false; }
-    try { await h.arena(arena).open({ id: arena, seed: crypto.getRandomValues(new Uint32Array(1))[0], rules: R, seats, tickets, chat: !h.off.chat }); } catch (e) { console.error('arena did not open', e); for (const r of go) { this.idle(r); this.show(r); } return err('failed'); }
+    try { await h.arena(arena, h.nearest(new Set(people.map(x => x.p.uid)))).open({ id: arena, seed: crypto.getRandomValues(new Uint32Array(1))[0], rules: R, seats, tickets, chat: !h.off.chat }); } catch (e) { console.error('arena did not open', e); for (const r of go) { this.idle(r); this.show(r); } return err('failed'); }
     for (const r of go) { this.show(r); for (const u of r.in) h.pushUser(u); } void h.wake();
   }
   private free(r: Fight) { for (let t = 0; ; t++) if (!r.players.some(p => p.team === t && !p.sit)) return t; }

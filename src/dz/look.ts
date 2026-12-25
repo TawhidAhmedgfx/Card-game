@@ -3,15 +3,15 @@ import { Q } from './quality';
 
 /** Light and air of a match. Baked light (how much sky, sun, bounce and lamp reaches a point) meets the real sun, whose shadows are only drawn near the player. */
 export type Weather = 'day' | 'evening' | 'rain';
-type W = { dir: Vector3; sun: [number, number, number]; zen: [number, number, number]; hor: [number, number, number]; glow: [number, number, number]; fog: [number, number, number]; dens: number; lamp: number; wet: number; sw: [number, number]; env: number; cloud: [number, number]; bounce: [number, number, number]; exp: number };
+type W = { dir: Vector3; sun: [number, number, number]; zen: [number, number, number]; hor: [number, number, number]; glow: [number, number, number]; fog: [number, number, number]; dens: number; lamp: number; wet: number; sw: [number, number]; env: number; cloud: [number, number]; bounce: [number, number, number]; /** soft light in a room far from every window: enough to see somebody there */ room: [number, number, number]; exp: number };
 export const WEATHER: Record<Weather, W> = {
-  day: { dir: new Vector3(0.55, 0.78, 0.42).normalize(), sun: [4.6, 4.15, 3.45], zen: [0.13, 0.29, 0.62], hor: [0.62, 0.74, 0.86], glow: [1, 0.86, 0.62], fog: [0.63, 0.71, 0.78], dens: 0.0021, lamp: 0.25, wet: 0, sw: [1, 0], env: 1, cloud: [0.52, 1], bounce: [1, 0.92, 0.8], exp: 0.92 },
-  evening: { dir: new Vector3(-0.86, 0.30, 0.34).normalize(), sun: [4.9, 2.55, 1.05], zen: [0.12, 0.17, 0.36], hor: [0.62, 0.44, 0.38], glow: [1.5, 0.62, 0.2], fog: [0.62, 0.46, 0.38], dens: 0.0031, lamp: 1.5, wet: 0, sw: [0, 1], env: 1.7, cloud: [0.5, 0.9], bounce: [0.7, 0.42, 0.25], exp: 1.18 },
-  rain: { dir: new Vector3(0.3, 0.9, 0.2).normalize(), sun: [0.001, 0.001, 0.001], zen: [0.26, 0.3, 0.34], hor: [0.44, 0.48, 0.51], glow: [0, 0, 0], fog: [0.41, 0.45, 0.48], dens: 0.0052, lamp: 1.1, wet: 1, sw: [0, 0], env: 1.75, cloud: [0.2, 0.25], bounce: [0.12, 0.13, 0.14], exp: 1.2 },
+  day: { dir: new Vector3(0.55, 0.78, 0.42).normalize(), sun: [4.5, 4.08, 3.42], zen: [0.13, 0.29, 0.62], hor: [0.62, 0.74, 0.86], glow: [1, 0.86, 0.62], fog: [0.63, 0.71, 0.78], dens: 0.0021, lamp: 0.4, wet: 0, sw: [1, 0], env: 1.3, cloud: [0.52, 1], bounce: [1, 0.92, 0.8], room: [0.72, 0.685, 0.63], exp: 0.92 },
+  evening: { dir: new Vector3(-0.86, 0.30, 0.34).normalize(), sun: [4.9, 2.55, 1.05], zen: [0.12, 0.17, 0.36], hor: [0.62, 0.44, 0.38], glow: [1.5, 0.62, 0.2], fog: [0.62, 0.46, 0.38], dens: 0.0031, lamp: 1.5, wet: 0, sw: [0, 1], env: 2, cloud: [0.5, 0.9], bounce: [0.7, 0.42, 0.25], room: [0.3, 0.265, 0.23], exp: 1.18 },
+  rain: { dir: new Vector3(0.3, 0.9, 0.2).normalize(), sun: [0.001, 0.001, 0.001], zen: [0.26, 0.3, 0.34], hor: [0.44, 0.48, 0.51], glow: [0, 0, 0], fog: [0.41, 0.45, 0.48], dens: 0.0052, lamp: 1.1, wet: 1, sw: [0, 0], env: 2, cloud: [0.2, 0.25], bounce: [0.12, 0.13, 0.14], room: [0.27, 0.28, 0.29], exp: 1.2 },
 };
 /** shared by all our materials */
-export const U = { uTime: { value: 0 }, uSunW: { value: new Vector2(1, 0) }, uLamp: { value: 0.25 }, uWet: { value: 0 }, uBounce: { value: new Color() }, uWind: { value: 1 }, uZone: { value: [0, 0, 1e6, 0] as number[] } };
-export const PARS = `uniform vec2 uSunW; uniform float uLamp, uWet, uTime; uniform vec3 uBounce;`;
+export const U = { uTime: { value: 0 }, uSunW: { value: new Vector2(1, 0) }, uLamp: { value: 0.25 }, uWet: { value: 0 }, uBounce: { value: new Color() }, uRoom: { value: new Color() }, uWind: { value: 1 }, uZone: { value: [0, 0, 1e6, 0] as number[] } };
+export const PARS = `uniform vec2 uSunW; uniform float uLamp, uWet, uTime; uniform vec3 uBounce, uRoom;`;
 let done = false;
 /** our three light values join the light sums of every material of the engine */
 export function patchEngine() {
@@ -26,7 +26,7 @@ export function patchEngine() {
   // film: soft shoulder, slightly cool shadows, warm lights, a little more colour in the middle
   rep('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   vec3 x = color * toneMappingExposure; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); x = clamp(x, 0., 1.); float l = dot(x, vec3(.2126, .7152, .0722));
-  x = mix(vec3(l), x, 1.1); x *= mix(vec3(.955, 1., 1.055), vec3(1.03, 1., .955), smoothstep(.05, .75, l)); x = mix(x, x * x * (3. - 2. * x), .22); return clamp(x, 0., 1.); }`);
+  x = mix(vec3(l), x, 1.1); x *= mix(vec3(.955, 1., 1.055), vec3(1.03, 1., .955), smoothstep(.05, .75, l)); x = mix(x, x * x * (3. - 2. * x), .12); return clamp(x, 0., 1.); }`);
 }
 const NOISE = `float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); } float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.07 + 11.3; a *= .5; } return s; }`;
 export class Look {
@@ -44,16 +44,21 @@ c += uGlow * smoothstep(.99955, .99985, s) * 14.; c = mix(uFog, c, smoothstep(-.
   }
   set(n: Weather) {
     const w = this.w = WEATHER[n], gl = this.gl, u = this.sky.material.uniforms; this.name = n; const c = (k: string, v: number[]) => (u[k]!.value as Color).setRGB(v[0]!, v[1]!, v[2]!); u.uDir!.value.copy(w.dir); c('uZen', w.zen); c('uHor', w.hor); c('uGlow', w.glow); c('uFog', w.fog); u.uCloud!.value.set(...w.cloud); this.sun.color.setRGB(...w.sun); this.near.color.setRGB(0, 0, 0); this.fog.color.setRGB(...w.fog); this.fog.density = w.dens;
-    U.uSunW.value.set(...w.sw); U.uLamp.value = w.lamp; U.uWet.value = w.wet; U.uBounce.value.setRGB(...w.bounce); gl.toneMappingExposure = w.exp;
+    U.uSunW.value.set(...w.sw); U.uLamp.value = w.lamp; U.uWet.value = w.wet; U.uBounce.value.setRGB(...w.bounce); U.uRoom.value.setRGB(...w.room); gl.toneMappingExposure = w.exp;
     // the sky as the source of all soft light, with a ground below it
     const s = new Scene(), dome = new Mesh(this.sky.geometry, this.sky.material), g = new Mesh(new BoxGeometry(80, 1, 80), new ShaderMaterial({ uniforms: { c: { value: new Color(w.fog[0] * 0.34 + w.bounce[0] * 0.1, w.fog[1] * 0.31 + w.bounce[1] * 0.09, w.fog[2] * 0.24 + w.bounce[2] * 0.05) } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.); }' })); g.position.y = -4; dome.frustumCulled = false; s.add(dome, g); const tm = gl.toneMapping; gl.toneMapping = 0; const e = this.pm.fromScene(s, 0.02, 0.1, 100); gl.toneMapping = tm; this.env?.dispose(); this.env = e; this.scene.environment = e.texture; this.scene.environmentIntensity = w.env; g.geometry.dispose(); g.material.dispose();
-    const on = Q.shadows > 0 && n !== 'rain'; this.half = Q.shadows >= 2048 ? 66 : Q.shadows >= 1536 ? 56 : 42; for (const [l, h, k] of [[this.sun, this.half, Q.shadows >= 1536 ? 2048 : 1024], [this.near, 20, 1024]] as const) { l.castShadow = on; l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.mapSize.set(k, k); Object.assign(l.shadow.camera, { left: -h, right: h, top: h, bottom: -h, near: 1, far: 320 }); l.shadow.camera.updateProjectionMatrix(); l.shadow.bias = -0.0004; l.shadow.normalBias = h > 30 ? 0.06 : 0.025; l.shadow.radius = h > 30 ? 1.4 : 2; } this.near.visible = on; this.sun.shadow.autoUpdate = false; this.at.set(1e9, 0, 0);
+    this.shadows();
+  }
+  private wants() { return `${Q.shadows}${Q.reach}${Q.fine > 1}${this.name}`; } private built = '';
+  /** size and reach of the two shadow pictures, as the quality wants them */
+  shadows() {
+    this.built = this.wants(); const on = Q.shadows > 0 && this.name !== 'rain'; this.half = (Q.shadows >= 2048 ? 66 : Q.shadows >= 1536 ? 56 : 42) * Q.reach; for (const [l, h, k] of [[this.sun, this.half, Q.shadows >= 1536 ? 2048 : 1024], [this.near, 20, Q.fine > 1 ? 2048 : 1024]] as const) { l.castShadow = on; l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.mapSize.set(k, k); Object.assign(l.shadow.camera, { left: -h, right: h, top: h, bottom: -h, near: 1, far: 320 }); l.shadow.camera.updateProjectionMatrix(); l.shadow.bias = -0.0004; l.shadow.normalBias = h > 30 ? 0.06 : 0.025; l.shadow.radius = h > 30 ? 1.4 : 2; } this.near.visible = on; this.sun.shadow.autoUpdate = false; this.at.set(1e9, 0, 0);
   }
   private blank = false;
   private aim(l: DirectionalLight, p: Vector3, half: number) { const t = 2 * half / l.shadow.mapSize.x, d = this.w.dir, r = new Vector3(0, 1, 0).cross(d).normalize(), u = d.clone().cross(r), a = Math.round(p.dot(r) / t) * t, b = Math.round(p.dot(u) / t) * t, c = p.dot(d); const q = r.multiplyScalar(a).add(u.multiplyScalar(b)).add(d.clone().multiplyScalar(c)); l.target.position.copy(q); l.position.copy(q).addScaledVector(d, 160); l.target.updateMatrixWorld(); l.updateMatrixWorld(); }
   /** p: the player. still: everything that stands. prepare is called around the drawing of the still shadow. */
   frame(dt: number, p: Vector3, still: Object3D[], prepare: (on: boolean) => void) {
-    U.uTime.value += dt; if (!this.sun.castShadow) { this.aim(this.sun, p, 50); return; }
+    U.uTime.value += dt; if (this.built !== this.wants()) this.shadows(); if (!this.sun.castShadow) { this.aim(this.sun, p, 50); return; }
     if (Q.live) { this.near.shadow.autoUpdate = true; this.blank = false; this.aim(this.near, p, 20); } else if (!this.blank) { this.blank = true; this.near.shadow.autoUpdate = false; this.near.shadow.needsUpdate = true; this.aim(this.near, new Vector3(p.x, p.y - 9000, p.z), 20); }  // one empty shadow, then none: no new shaders in the middle of a match
     if (Math.hypot(p.x - this.at.x, p.z - this.at.z) > this.half * 0.24 || Math.abs(p.y - this.at.y) > 12) { this.at.copy(p); this.aim(this.sun, p, this.half); prepare(true); const s = this.still; s.children = [this.sun, this.sun.target, ...still]; s.matrixWorldAutoUpdate = false; this.sun.shadow.needsUpdate = true; const gl = this.gl, t = gl.getRenderTarget(); gl.setRenderTarget(this.tiny); gl.render(s, this.none); gl.setRenderTarget(t); s.children = []; prepare(false); }
   }

@@ -14,6 +14,10 @@ const wh = { n: n0, doors: clean(M.doors), panes: clean(M.panes), spots: clean(M
 if (only !== 'nav') {
   const P = f32('pos'), N = f32('nor'), U = f32('uv'), T = f32('tint'), L = f32('light'), IL = f32('ilight'), I0 = u32('idx'), I1 = u32('idx1'), I2 = u32('idx2'), bits: Uint8Array[] = []; let at = 0; const add = (b: Uint8Array) => { const o = at; bits.push(b); at += b.length; return [o, b.length]; };
   const idx = (a: Uint32Array, nv: number) => { const n = a.length; if (!n) return [0, 0, 0]; const w = nv > 65535 ? 4 : 2, s = w === 4 ? new Uint32Array(a) : new Uint16Array(a); return [...add(MeshoptEncoder.encodeIndexBuffer(new Uint8Array(s.buffer), n, w)), n]; };
+  { // Walls are made of several pieces. Where two of them meet in one point they get the same light, or one sees every piece.
+    const by = new Map<string, number[]>(); for (const h of M.head) if (!h.key.startsWith('p:')) for (let k = h.v; k < h.v + h.nv; k++) { const q = [P[k * 3]! * 40, P[k * 3 + 1]! * 40, P[k * 3 + 2]! * 40, N[k * 3]! * 3, N[k * 3 + 1]! * 3, N[k * 3 + 2]! * 3].map(Math.round).join(); const l = by.get(q); if (l) l.push(k); else by.set(q, [k]); }
+    let n = 0; for (const l of by.values()) if (l.length > 1) { n += l.length; for (let c = 0; c < 5; c++) { let s = 0; for (const k of l) s += L[k * 5 + c]!; for (const k of l) L[k * 5 + c] = s / l.length; } } console.log('welded', n);
+  }
   const chunks: unknown[] = [], props: unknown[] = [], ids = new Map<string, number>(); let W = 0;
   for (const h of M.head) {
     const isP = h.key.startsWith('p:'), [cx, cz, g] = isP ? [0, 0, 0] : h.key.split(',').map(Number), ox = isP ? 0 : -512 + cx * 64 + 32, oz = isP ? 0 : -512 + cz * 64 + 32, b = new ArrayBuffer(h.nv * 24), v = new DataView(b), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const own = isP ? ownAO(P, N, I0, h) : null, sc = isP ? 1600 : 250;

@@ -47,27 +47,28 @@ export function quad(a: V, b: V, c: V, d: V, lay: string, o: Opt = {}, normals?:
   const g = o.tag ?? group, L = LAY[lay]; if (L === undefined) throw new Error('no layer ' + lay); const U = sub(b, a), W = sub(d, a), n = unit(cross(U, W)), lu = Math.max(len(U), len(sub(c, d))), lv = Math.max(len(W), len(sub(c, b))); if (lu < 1e-4 || lv < 1e-4) return;
   const cut = o.cut ?? (making ? 9 : g === 0 ? 2.1 : g === 1 ? 2.1 : 99), nu = Math.max(1, Math.min(40, Math.ceil(lu / cut - 0.05))), nv = Math.max(1, Math.min(40, Math.ceil(lv / cut - 0.05))), m = METRE[L]!, ax = unit(U), ay = Math.abs(n[1]) > 0.7 ? unit(W) : unit([W[0] - dot(W, ax) * ax[0], W[1] - dot(W, ax) * ax[1], W[2] - dot(W, ax) * ax[2]]);
   const mid = toWorld((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2), key = `${Math.max(0, Math.min(SIDE - 1, Math.floor((mid[0] + HALF) / CELL)))},${Math.max(0, Math.min(SIDE - 1, Math.floor((mid[2] + HALF) / CELL)))},${g}`; let k = making ? making.chunk : chunks.get(key); if (!k) chunks.set(key, k = new Chunk());
+  const ring = g === 1 && !making && !o.uv && Math.min(lu, lv) > 0.8, line = (n: number, l: number) => { const t = Array.from({ length: n + 1 }, (_, i) => i / n); if (!ring) return t; const e = 0.32 / l; return [0, e, ...t.filter(x => x > e * 1.5 && x < 1 - e * 1.5), 1 - e, 1]; }, su = line(nu, lu), sv = line(nv, lv), NU = su.length - 1, NV = sv.length - 1;  // rooms get one more row of points a hand's breadth from every edge: light is measured there, and corners grow dark
   const base = k.p.length / 3, ctr: V = [0, 1, 2].map(q => (a[q]! + b[q]! + c[q]! + d[q]!) / 4) as V, u0 = o.uv ? 0 : Math.floor(Math.min(dot(a, ax), dot(b, ax), dot(c, ax), dot(d, ax)) / m), v0 = o.uv ? 0 : Math.floor(Math.min(dot(a, ay), dot(b, ay), dot(c, ay), dot(d, ay)) / m), t = o.tint ?? [1, 1, 1], tn = (v: V): V => [v[0] * O.c + v[2] * O.s, v[1], -v[0] * O.s + v[2] * O.c];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-    const s = i / nu, r = j / nv, p: V = [0, 1, 2].map(q => (a[q]! * (1 - s) + b[q]! * s) * (1 - r) + (d[q]! * (1 - s) + c[q]! * s) * r) as V; k.p.push(...toWorld(...p)); const e: V = [0, 1, 2].map(q => ctr[q]! - p[q]!) as V, w = Math.min(0.16 / len(e), 0.4), nn = normals ? unit([0, 1, 2].map(q => (normals[0][q]! + normals[2][q]!) / 2) as V) : n; k.b.push(...toWorld(p[0] + e[0] * w + nn[0] * 0.03, p[1] + e[1] * w + nn[1] * 0.03, p[2] + e[2] * w + nn[2] * 0.03));
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const s = su[i]!, r = sv[j]!, p: V = [0, 1, 2].map(q => (a[q]! * (1 - s) + b[q]! * s) * (1 - r) + (d[q]! * (1 - s) + c[q]! * s) * r) as V; k.p.push(...toWorld(...p)); const e: V = [0, 1, 2].map(q => ctr[q]! - p[q]!) as V, w = Math.min((ring ? 0.075 : 0.16) / len(e), 0.4), nn = normals ? unit([0, 1, 2].map(q => (normals[0][q]! + normals[2][q]!) / 2) as V) : n; k.b.push(...toWorld(p[0] + e[0] * w + nn[0] * 0.03, p[1] + e[1] * w + nn[1] * 0.03, p[2] + e[2] * w + nn[2] * 0.03));
     k.n.push(...tn(normals ? unit([0, 1, 2].map(q => (normals[0][q]! * (1 - s) + normals[1][q]! * s) * (1 - r) + (normals[3][q]! * (1 - s) + normals[2][q]! * s) * r) as V) : n));
     if (o.uv) k.u.push(o.uv[0] + (o.uv[2] - o.uv[0]) * s, 1 - (o.uv[1] + (o.uv[3] - o.uv[1]) * (1 - r))); else k.u.push(dot(p, ax) / m - u0, dot(p, ay) / m - v0);
     k.l.push(L); k.c.push(t[0], t[1], t[2]);
   }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = base + j * (nu + 1) + i; k.i.push(q, q + 1, q + nu + 2, q, q + nu + 2, q + nu + 1); }
-  if (g === 0 && lu * lv > 0.09 && Math.max(lu, lv) > 0.6) { const A = base, B = base + nu, C = base + nv * (nu + 1) + nu, D = base + nv * (nu + 1), f = [A, B, C, A, C, D]; k.j.push(...f); if (lu * lv > 2.2 && Math.min(lu, lv) > 0.5) k.k.push(...f); }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const q = base + j * (NU + 1) + i; k.i.push(q, q + 1, q + NU + 2, q, q + NU + 2, q + NU + 1); }
+  if (g === 0 && lu * lv > 0.09 && Math.max(lu, lv) > 0.6) { const A = base, B = base + NU, C = base + NV * (NU + 1) + NU, D = base + NV * (NU + 1), f = [A, B, C, A, C, D]; k.j.push(...f); if (lu * lv > 2.2 && Math.min(lu, lv) > 0.5) k.k.push(...f); }
 }
 export const tri = (a: V, b: V, c: V, lay: string, o: Opt = {}) => quad(a, b, c, c, lay, { ...o, cut: 99 });
 export function solid(t: Solid['t'], x: number, y: number, z: number, w: number, h: number, d: number, lay: string | number, f = 0, yaw = 0) {
   const p = toWorld(x, y + h / 2, z); (making?.solids ?? solids).push({ t, m: typeof lay === 'number' ? lay : matOf[lay] ?? 0, f, x: p[0], y: p[1], z: p[2], hx: w / 2, hy: h / 2, hz: d / 2, yaw: O.yaw + yaw });
 }
-export type BoxOpt = Opt & { skip?: string; no?: boolean; f?: number; yaw?: number; top?: string; front?: string; back?: string; side?: string; backTint?: Tint; topTint?: Tint };
+export type BoxOpt = Opt & { skip?: string; no?: boolean; f?: number; yaw?: number; top?: string; front?: string; back?: string; side?: string; backTint?: Tint; topTint?: Tint; under?: string; underTint?: Tint; };
 /** x, z: middle; y: underside. skip: faces nobody sees (n s e w t b). no: only a picture, not solid. */
 export function box(x: number, y: number, z: number, w: number, h: number, d: number, lay: string, o: BoxOpt = {}) {
   if (w < 0.002 || h < 0.002 || d < 0.002) return; const go = () => {
     const X = w / 2, Z = d / 2, s = o.skip ?? '', A = (c: string, l: string | undefined, t: Tint | undefined, p: [V, V, V, V]) => { if (!s.includes(c)) quad(p[0], p[1], p[2], p[3], l ?? lay, t ? { ...o, tint: t } : o); };
     A('s', o.front, undefined, [[-X, 0, Z], [X, 0, Z], [X, h, Z], [-X, h, Z]]); A('n', o.back, o.backTint, [[X, 0, -Z], [-X, 0, -Z], [-X, h, -Z], [X, h, -Z]]); A('e', o.side, undefined, [[X, 0, Z], [X, 0, -Z], [X, h, -Z], [X, h, Z]]); A('w', o.side, undefined, [[-X, 0, -Z], [-X, 0, Z], [-X, h, Z], [-X, h, -Z]]);
-    A('t', o.top, o.topTint, [[-X, h, Z], [X, h, Z], [X, h, -Z], [-X, h, -Z]]); A('b', undefined, undefined, [[-X, 0, -Z], [X, 0, -Z], [X, 0, Z], [-X, 0, Z]]);
+    A('t', o.top, o.topTint, [[-X, h, Z], [X, h, Z], [X, h, -Z], [-X, h, -Z]]); A('b', o.under, o.underTint, [[-X, 0, -Z], [X, 0, -Z], [X, 0, Z], [-X, 0, Z]]);
   };
   at(x, y, z, o.yaw ?? 0, go); if (!o.no) solid(0, x, y, z, w, h, d, lay, o.f ?? 0, o.yaw ?? 0);
 }

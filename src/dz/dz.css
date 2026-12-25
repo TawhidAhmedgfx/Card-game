@@ -11,4 +11,5 @@
 [data-dz] .take { animation: dz-in .16s ease-out; } @keyframes dz-in { from { opacity: 0; transform: translateX(8px); } }
 [data-dz] .say { animation: dz-say .2s ease-out; } @keyframes dz-say { from { opacity: 0; transform: translateY(-6px); } }
 [data-dz] input[type='range'] { width: 100%; }
+[data-dz] .dz-ring { animation: dz-ring linear forwards; } @keyframes dz-ring { from { stroke-dashoffset: 138.3; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { [data-dz] .take, [data-dz] .say { animation: none; } }

@@ -7,7 +7,7 @@ import { Social, TABLES } from './social';
 import { DZ_TABLES, Fights } from './dz';
 import type { Rules as FightRules } from '../../shared/dz/config';
 import type { Row as FightRow } from '../../shared/dz/match';
-import { Arena } from './arena';
+import { Arena, colo, nearTo } from './arena';
 export { Arena };
 
 interface Env { HUB: DurableObjectNamespace<Hub>; ARENA: DurableObjectNamespace<Arena>; ASSETS: Fetcher; GROUP_CODE?: string; TURN_KEY_ID?: string; APP_URL?: string; LATEST?: string; TURN_KEY_TOKEN?: string }
@@ -24,14 +24,15 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (pathname === '/app') return Response.redirect(env.APP_URL ?? APP_URL, 302);
     if (/^\/arena\/[a-z0-9]{16}$/.test(pathname)) return env.ARENA.get(env.ARENA.idFromName(pathname.slice(7))).fetch(req);
-    if (pathname === '/api/dz') return Response.json(await env.ARENA.get(env.ARENA.idFromName('check')).probe());
-    if (pathname.startsWith('/api/') || pathname === '/ws') return env.HUB.get(env.HUB.idFromName('main')).fetch(req);
+    if (pathname === '/api/dz') { const near = nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined); return Response.json({ ...await env.ARENA.get(env.ARENA.idFromName(`check-${near}`), { locationHint: near }).probe(), near, hub: await env.HUB.get(env.HUB.idFromName('main')).where() }); }
+    if (pathname === '/ws') { const r = new Request(req); r.headers.set('x-near', nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined)); return env.HUB.get(env.HUB.idFromName('main')).fetch(r); }
+    if (pathname.startsWith('/api/')) return env.HUB.get(env.HUB.idFromName('main')).fetch(req);
     return env.ASSETS.fetch(req);
   },
 } satisfies ExportedHandler<Env>;
 
 /** bg = the phone's background connection: it only receives notifications and never counts as being online. */
-interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number }
+interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number; /** the part of the world he is in */ near?: string }
 type Room = Table & { emptySince?: number };
 /** Phones that still run version 1 know two games and plain messages. Anything newer would crash them, so it is left out or put into words. */
 const V1 = ['callbridge', 'teenpatti'], HINT = 'Plaxo 2 দিয়ে দেখা যাবে, অ্যাপ আপডেট করো';
@@ -93,7 +94,11 @@ export class Hub extends DurableObject<Env> {
   get latest() { return this.env.LATEST ?? app.version; }
   social = new Social(this);
   fights = new Fights(this);
-  arena(name: string) { return this.env.ARENA.get(this.env.ARENA.idFromName(name)); }
+  /** where a match is opened for the first time, there it stays: near the players and not near this Hub */
+  arena(name: string, near?: DurableObjectLocationHint) { return this.env.ARENA.get(this.env.ARENA.idFromName(name), near && { locationHint: near }); }
+  where() { return colo(); }
+  /** where most of these people are */
+  nearest(uids: Set<string>): DurableObjectLocationHint { const n = new Map<string, number>(); for (const [, c] of this.conns()) if (c.uid && uids.has(c.uid)) { const k = c.near ?? 'apac-se'; n.set(k, (n.get(k) ?? 0) + (k === 'apac-se' ? 1.1 : 1)); } return ([...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'apac-se') as DurableObjectLocationHint; }
   /** An arena reports how its match ended. */
   async fightDone(fid: string, rows: FightRow[], rules: FightRules) { this.fights.done(fid, rows, rules); }
 
@@ -150,7 +155,7 @@ export class Hub extends DurableObject<Env> {
       if (req.headers.get('upgrade') !== 'websocket') return no('websocket_only', 426);
       const [a, b] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(b);
-      b.serializeAttachment({ sid: id(8), uid: null, active: false, bg: false, v: '', voice: null, since: Date.now() } satisfies Conn);
+      b.serializeAttachment({ sid: id(8), uid: null, active: false, bg: false, v: '', voice: null, since: Date.now(), near: req.headers.get('x-near') ?? undefined } satisfies Conn);
       await this.wake();
       return new Response(null, { status: 101, webSocket: a });
     }
