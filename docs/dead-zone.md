@@ -29,7 +29,7 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 - **Enemies think on the phones.** 65 of them on the server would use up the free plan. The nearest phone leads each one; the server checks distance, line of sight, speed of fire and damage, and hands them over when that phone is gone.
 - **Light is baked** for every point of the town: sky, sun by day, sun in the evening, lamps. Real shadows only near the player.
 - **People:** Microsoft Rocketbox. One skeleton for men, one for women; clothes, heads and gear combine freely. Shoes belong to the trousers.
-- **Vehicles:** the driver's phone says where a vehicle is. Bots of the squad ride along. Nobody shoots from a vehicle. Since 3.1.1 they have health (`RIDES` in `config.ts`; the server keeps it): walls, bullets and bombs hurt them, below 0 they burn for 5 seconds and explode. Who is thrown off by a crash takes a little damage, never the last of it.
+- **Vehicles:** the driver's phone says where a vehicle is. Bots of the squad ride along. Nobody shoots from them before 3.4. Since 3.1.1 they have health (`RIDES` in `config.ts`; the server keeps it): walls, bullets and bombs hurt them, below 0 they burn for 5 seconds and explode. Who is thrown off by a crash takes a little damage, never the last of it.
 - **Graphics drivers are not trusted.** Two faults were seen on the Android emulator, both only in the pictures: a stack of packed pictures (`town-color.ktx2`) came out black, and tables written as constants into a shader mixed with its other values. So `pack.ts` looks at the stack before every match and unpacks it into a plain one when it is black (`localStorage 'dz-plain' = '1'` forces that), and tables go into shaders as uniforms. Never write `const float X[8] = ...` in a shader here.
 - **Zombies drop their numbers on weak phones** (fewer people drawn), never in the rules.
 - Public matches fill up with bots after 7 seconds (14 when several parties wait). The result says who was one.
@@ -80,6 +80,19 @@ All of it only with `rules.gen` 3 (`rich3` in `shared/dz/places.ts`): a phone wi
 - **Files:** `dzpack/more.bin.gz` (moving furniture, machine, shelves, stalls), made by `tools/dz/town/more.ts`; sounds by `tools/dz/sounds33.py`. What 3.2 knows of the pack is unchanged, so its phones can fetch the newer pack.
 - **Tests:** `test/money.test.ts`.
 
+## Vehicles and flying (3.4)
+Only with `rules.gen` 4 (`rich4` in `shared/dz/car.ts`). With an older phone in the match there are only the motorbikes and CNGs of before.
+- **Kinds:** motorbike 2 seats, CNG 3, car 4, jeep 5, microbus 8, helicopter 5, plane 4. `CARS` has names, seats, camera distance and which seats may shoot, `RIDES` in `config.ts` health, tank and repair. Cars stand at the kerb, jeeps at the police station, the warehouse and the bazaar, microbuses at the bus stand, one or two helicopters on four painted places, one plane on the strip west of the town.
+- **Driving** is worked out in the phone of the driver (`shared/dz/drive.ts`, one function for all, no libraries): grip, weight, slopes, soil (`soilAt`: asphalt, path, grass, mud), springs, tipping over. A body that would end in a wall goes back to where it was. The referee believes places but looks at speed, tank and health, and decides about crashes, hits and seats, as before.
+- **Three ways to steer** (`src/dz/input.ts`, settings page "গাড়ি চালানো"): buttons, one stick, tilting the phone (the angle he holds is the middle). `test/drive.test.ts` drives a slalom, a narrow lane, a U-turn and a full stop with each way and each vehicle.
+- **Aircraft:** the easy mode holds the height by itself. The plane turns back at the edge of the map. The tank is enough for about two minutes. Both are on everybody's map while they fly (`['sky', …]` once a second), and in the last two zones the tank runs dry. Whoever jumps out gets a parachute. Nobody at the stick: it falls.
+- **Bodies** (`src/dz/autos.ts`): skins over measured curves (`Net`), every square says what it is: paint, glass, door, trim. Inside there are seats, dashboard and lining. `cars.ts` puts wheels, doors, wheel and rotors on, `FITS` says where everybody sits, holds on and gets in. The number 4 added to a colour means cloth instead of paint.
+- **Airfield:** `airfield(w)` levels strip and helicopter places in the copy of the heights that this match has, on the server and on every phone; `src/dz/field.ts` and `Ground.airfield` draw them.
+- **Fuel and repair:** the garage repairs and fills, toolkits (`toolkit`) and cans (`jerry`) lie in the town and work anywhere the vehicle stands still.
+- **Shooting:** passengers with a pistol or a submachine gun (`window` in `game.ts`). The driver never shoots.
+- **Files:** pictures of the new things in `dzpack/icons2.webp`, because the first sheet has to keep its size for older versions. Sounds by `tools/dz/sounds34.py`.
+- **Tests:** `test/drive.test.ts`, `test/ride.test.ts`.
+
 ## Playing by hotspot (3.2.1)
 The phone of the host is the server, for Dead Zone and for the six card games. No internet, no account needed.
 - **Android part:** `LanServer.java` (HTTP and WebSocket in plain Java, door 45454, UDP 45453 answers "who is there?"), `LanTunnel.java` (the page may only speak to `localhost`, so every phone has a small tunnel to the host, with a secret in its path), `Lan.java` (keeps to the WiFi with `requestNetwork`, finds rooms, opens the settings of the hotspot). Strangers get in only with the code; five wrong codes from one phone mean a minute of waiting; everything closes with the room.
@@ -128,7 +141,7 @@ Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, 
 
 ## Not done
 - Real numbers from phones: heat, memory, frames a second.
-- Shooting from vehicles, more maps, shoes and gloves as separate choices.
+- More maps, shoes and gloves as separate choices.
 
 ## Testing it on the emulator
 `test/android.mjs` plays on low and medium and counts how much of the 3D picture is grey or black. Look at the pictures `dz-*.png` in branch `ci-out` too. A commit message with `[dead zone only]` on `next` runs only this part (6 minutes) and never counts as passed. The emulator draws with ANGLE, as many phones do. `[old driver]` in the message takes SwiftShader 4.0 instead: it has both faults above, and it sometimes brings the whole emulator down.

@@ -182,6 +182,16 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [389685](https://freesound.org/s/389685/) | Tea Pot Lid; Opening.wav | meggiepie |
 | [426815](https://freesound.org/s/426815/) | paper_rustle_2.wav | StarTowerStudio |
 | [426816](https://freesound.org/s/426816/) | paper_rustle_1.wav | StarTowerStudio |
+| [401552](https://freesound.org/s/401552/) | SFX_Car_Engine_Outside_Idle.wav | GiocoSound |
+| [406194](https://freesound.org/s/406194/) | dump truck engine work loud close pull away.wav | kyles |
+| [187681](https://freesound.org/s/187681/) | Helicopter Rotor Loop.flac | qubodup |
+| [425268](https://freesound.org/s/425268/) | Airplane/Tank Engine Sound | 77Pacer |
+| [426021](https://freesound.org/s/426021/) | Car Accident with Squeal and Crash | HoBoTrails |
+| [433578](https://freesound.org/s/433578/) | Nissan Altima car horn honk (raw) | ChrisReierson |
+| [431841](https://freesound.org/s/431841/) | Car Horn | Audy_Leonard |
+| [387983](https://freesound.org/s/387983/) | Car Door Open and Close 01.wav | DCPoke |
+| [399012](https://freesound.org/s/399012/) | wrench 01.wav | Anthousai |
+| [386203](https://freesound.org/s/386203/) | Ratchet - Vlc - Tighten 1 | ldezem |
 | [398897](https://freesound.org/s/398897/) | paper - crumple 02.wav | Anthousai |
 
 ## The rest of Plaxo
