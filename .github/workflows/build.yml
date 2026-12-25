@@ -17,13 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 17, cache: gradle }
       - run: mkdir -p out && npm ci
       - run: npm run check && npm test
       - name: App for phones
         run: |
           npm run build
-          (cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon --console=plain) 2>&1 | tee out/gradle.txt | tail -40
+          chmod +x android/gradlew; for k in 1 2 3 4; do (cd android && ./gradlew assembleRelease --no-daemon --console=plain) > out/gradle.txt 2>&1 && break; tail -5 out/gradle.txt; grep -q 'Too Many Requests\|Could not GET' out/gradle.txt || break; sleep $((k * 60)); done # the library server sometimes says: too many requests
+          tail -40 out/gradle.txt
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/app-unsigned.apk
       - name: The same app for the emulator, pointed at a server on this machine
         run: |
