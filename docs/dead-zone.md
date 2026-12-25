@@ -146,7 +146,7 @@ Again for 3.1.1, whole picture on the same screen, milliseconds of the software 
 | 20 | 6% | 4.7 KB/s | 0.5 KB/s | 312 |
 | 50 | 13% | 5.8 KB/s | 0.3 KB/s | 297 |
 
-About 900 requests for one person and one hour, so 100,000 a day are about 110 person-hours. Game code of one picture with 50 fighters: 1.4 ms on the test machine. Drawing was never measured on a real phone.
+About 900 requests for one person and one hour, so 100,000 a day are about 110 person-hours (3.5: 923 requests, 108 hours). Game code of one picture with 50 fighters: 1.4 ms on the test machine. Drawing was never measured on a real phone.
 
 ## Rebuild the big files
 Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, `people.py`, `anims.py`, `quilt.py`, `layers.py`, `guns.py`, `leaves.py`, `signs.py`, `town/make.sh` (2 minutes), `sounds.py`. The map picture is a photo of the town from above, taken in the browser.
