@@ -1,21 +1,5 @@
 # recorded motions for emotes; the other emotes are written by hand in src/dz/emotes.ts
 # name file kind fps
-e_angry angry loop 16
 e_clap clapping loop 20
-e_cry sit-ground-crying loop 14
-e_salute salute once 18
 e_pushup pushup loop 20
 e_sleep sleeping loop 10
-e_shiver shiver loop 30
-e_confused confused once 16
-e_drum drumming loop 20
-e_charleston dance-charleston loop 20
-e_hip dance-reach-hip loop 20
-e_roll dance-body-roll loop 16
-e_pump dance-arm-pump loop 20
-e_fist victory-fist-pump once 20
-e_sing singing loop 16
-e_nod head-nod once 16
-e_greet greeting once 16
-e_golf golf-drive once 24
-e_arm cheer-one-arms loop 20
