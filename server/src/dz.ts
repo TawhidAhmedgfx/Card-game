@@ -5,7 +5,7 @@ import type { Row, Seat } from '../../shared/dz/match';
 import { checkStyle, NEW_CARD, ROOM_MAX, type BoardRow, type Card, type DzDo, type FightDo, type FightInfo, type FightView, type Mine, type Seated } from '../../shared/dz/lobby';
 import { checkFace, EMOTES, mayUse, takeOver } from '../../shared/dz/road';
 import { dmId, isGroup, type ToClient } from '../../shared/protocol';
-import { id, type Hub } from './index';
+import { clean, id, type Hub } from './index';
 
 interface Fight { id: string; code: string; host: string; kind: 'squad' | 'custom'; rules: Rules; open: boolean; status: 'lobby' | 'finding' | 'playing'; players: Seated[]; out: string[]; arena: string; tickets: Record<string, string>; in: string[] /* who plays the running match */; side: Record<string, number>; since: number; empty: number }
 const IDLE = 10 * 60_000, ALONE = 7000, TOGETHER = 14_000, LONGEST = 30 * 60_000;
@@ -110,7 +110,7 @@ export class Fights {
   // ---- what accounts have reached ----
   card(uid: string): Mine { const x = this.h.sql.exec<{ d: string }>('SELECT d FROM dz WHERE uid=?', uid).toArray()[0], c = x ? { ...NEW_CARD(uid), ...takeOver(JSON.parse(x.d)) } as Mine : NEW_CARD(uid), s = season(Date.now()), d = dayOf(Date.now()); if (c.season !== s) { c.rp = Math.round(c.rp * 0.5); c.season = s; } if (c.day !== d) { c.day = d; c.got = {}; c.paid = []; } return c; }
   private store(c: Mine) { this.h.sql.exec('INSERT INTO dz VALUES(?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET d=excluded.d, xp=excluded.xp, rp=excluded.rp, season=excluded.season, wins=excluded.wins, kills=excluded.kills', c.uid, JSON.stringify(c), c.xp, c.rp, c.season, c.n.wins, c.n.kills); }
-  private open(c: Mine): Card { const { day: _d, got: _g, paid: _p, keys: _k, v: _v, keep: _o, shown: _s, ...rest } = c; return rest; }
+  private open(c: Mine): Card { const { day: _d, got: _g, paid: _p, keys: _k, v: _v, keep: _o, shown: _s, xp0: _x, ...rest } = c; return rest; }
   /** Since 3.5 a level needs other steps. Every account is taken over once, with the same level and all it had. */
   takeOver() { for (const x of this.h.sql.exec<{ uid: string; d: string }>('SELECT uid, d FROM dz').toArray()) { const o = JSON.parse(x.d); if ((o.v ?? 1) < 2) this.h.sql.exec('UPDATE dz SET d=?, xp=? WHERE uid=?', JSON.stringify({ ...o, ...takeOver(o) }), takeOver(o).xp!, x.uid); } }
   say(uid: string, m: DzDo) {
