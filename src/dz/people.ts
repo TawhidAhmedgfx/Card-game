@@ -53,7 +53,7 @@ const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`peo
 
 /** fetches the pictures of these people before they are shown */
 export const preload = (l: Look[]) => { const t = new Set<string>(); for (const k of l) for (const n of [`body:${k.top}`, `body:${k.bottom}`, `head:${k.face}`, `hair:${k.face}`, ...(k.gear ?? []).map(g => `gear:${g}`)]) { const p = parts!.get(n); if (p) { t.add(`${p.t}.c`); if (Q.normals && p.k !== 'hair') t.add(`${p.t}.n`); } } return Promise.all([...t].map(picture)); };
-export const SKINS = [0xe0ac86, 0xc98f66, 0xb07850, 0x96603d, 0x7a4a2e, 0x5a3521], HAIRS = [0x0f0c0a, 0x2a1a12, 0x4a2c1a, 0x6b6660, 0x7a2b18];
+export const SKINS = [0xe0ac86, 0xc98f66, 0xb07850, 0x96603d, 0x7a4a2e, 0x5a3521], HAIRS = [0x0f0c0a, 0x2a1a12, 0x4a2c1a, 0x6b6660, 0x7a2b18, /* old people of the town */ 0xb9b2a8];
 const SEG: [number, number, number, number, number][] = [ // body places that can be hurt and bandaged: bone, bone below, from, to, how thick
   [B.head, B.head, 0, 0, 0.13], [B.spine1, B.spine2, -0.6, 1.2, 0.2], [B.armL, B.foreL, 0.38, 0.78, 0.1], [B.armR, B.foreR, 0.38, 0.78, 0.1], [B.foreL, B.handL, 0.2, 0.72, 0.09], [B.foreR, B.handR, 0.2, 0.72, 0.09], [B.thighL, B.calfL, 0.3, 0.66, 0.14], [B.thighR, B.calfR, 0.3, 0.66, 0.14], [B.calfL, B.footL, 0.2, 0.62, 0.12], [B.calfR, B.footR, 0.2, 0.62, 0.12]];
 export const HURT_PARTS = SEG.length;
@@ -76,7 +76,7 @@ float h3(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * 
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float gRough = .9;${near ? ' precision highp sampler2DArray; uniform sampler2DArray tFine;' : ''}${near > 1 ? AO_PARS : ''}`)
       .replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); vec3 C = tx.rgb; float skin = 0.;
-${kind === 'hair' ? 'if (tx.a < .42) discard; C = mix(min(C * uHair * 9., vec3(.05)), min(C, vec3(.12)), .1); gRough = .88;' : ''}
+${kind === 'hair' ? 'if (tx.a < .42) discard; C = mix(min(C * uHair * 9., vec3(uHair.r > .3 ? .3 : .05)), min(C, vec3(.12)), .1); gRough = .88;' : ''}
 ${kind === 'head' ? `if (vRest.y > uCap.x || (vRest.z > uCap.y && vRest.y > uCap.x - .045) || vRest.y < uCap.z) discard; skin = tx.a; float lum = dot(C, vec3(.3, .59, .11)); C = mix(mix(C, uHair * (lum * 5. + .25), .7 * (1. - smoothstep(.02, .10, lum))), mix(C / uTone, vec3(1.), .8 * smoothstep(.05, .16, lum) * (1. - smoothstep(uNeck - .01, uNeck + .06, vRest.y))) * uSkin, skin); gRough = mix(.75, .52, skin);` : ''}
 ${kind === 'body' ? `skin = tx.a; bool lo = vRest.w > 1.5 && vRest.w < 2.5; vec3 cl = C; if (lo || vRest.w < .5) { float md = lo ? uMed.y : uMed.x; vec3 g = mix(vec3(dot(C, vec3(.3, .59, .11))), C, uMed.z) / md; cl = (lo ? uLow : uTop) * min(mix(vec3(1.), g, clamp(md * 22., .3, 1.)), vec3(2.2)) * uMed.w; } C = mix(cl, mix(C / uTone, vec3(1.), .8 * smoothstep(uNeck - .12, uNeck - .03, vRest.y)) * uSkin, skin); gRough = mix(.92, .55, skin); if (!gl_FrontFacing) { if (lo || (vRest.y < uNeck - uIn && abs(vRest.x) < .19) || (uIn > 1. && vRest.y > 1.2 && abs(vRest.x) > .12)) discard; C *= .5; }` : ''}
 ${kind === 'gear' ? 'gRough = .8; C *= uTop;' : ''}

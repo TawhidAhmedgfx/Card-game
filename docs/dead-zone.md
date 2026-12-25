@@ -69,6 +69,17 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 - Rooms: `server/src/dz.ts` (`two`, `places`, `free`, `mix`, `swap`). A room of two teams needs 3.2 on every phone; older ones are told to update.
 - Tests: `test/duel.test.ts`, `npm run test:teams` (22 simulated phones: 10 against 10, 3 against 5, 1 against 1, the host leaves, somebody comes back), `test/teams.e2e.py` (four real windows).
 
+## Money, return machines, people, shops (3.3)
+All of it only with `rules.gen` 3 (`rich3` in `shared/dz/places.ts`): a phone with 3.2 in the match, a match of two teams, or the range, and everything is as in 3.2, with the token.
+- **Where things are:** `shared/dz/places.ts`. `nooks.json` lists all furniture that can hide something (beds, cupboards, lockers, drawers, pots, tills; made by `tools/dz/town/places.py`). `hidden(seed)` says for a match which 45% of it are hiding places and what is in them. The phones never know it before: the referee answers a finished search.
+- **Searching:** job `search` with the time of the kind (1 to 1.5 s). `src/dz/rich.ts` moves the doors, the quilt, the drawer; `figure.ts` `work()` the hands.
+- **Money** lies in `Fighter.taka` at the referee. Found, paid, given within 12 m, dropped at death. Nothing is kept after the match.
+- **Return machines** (`MACHINES`, 10): `job bring` at a machine takes 6 s, everybody of the team within 9 m of it pays, the one who presses first. 400, the second time 800. Rests 60 s. Closed in solo and in the last two zones. `src/dz/rich.ts` draws beam and ring, `map.ts` the sign and the way.
+- **Shops:** 6 houses and 10 stalls, `SHOPS` has goods, prices and stock. `['buy', shop, ware]`: the referee looks at distance, money, stock and place in the bag. The garage repairs the vehicle that stands in front of it.
+- **People:** `shared/dz/folk.ts` picks 25 of 112 places (made by `tools/dz/town/folk.ts`), the same on every phone. How they run is worked out by each phone (`src/dz/folk.ts`), so they cost the server nothing, and two phones may see somebody a few steps apart. They are no targets: bullets go through, nobody counts them. Only their doors are shared (`['shut', door, open]`), and never in front of a living fighter. The weakest picture (`PLAIN`, cool mode) has 10 of them, Low 16, Medium and better 25; at most a third as many as fighters are drawn at a time (8 at Medium), the nearest first.
+- **Files:** `dzpack/more.bin.gz` (moving furniture, machine, shelves, stalls), made by `tools/dz/town/more.ts`; sounds by `tools/dz/sounds33.py`. What 3.2 knows of the pack is unchanged, so its phones can fetch the newer pack.
+- **Tests:** `test/money.test.ts`.
+
 ## Playing by hotspot (3.2.1)
 The phone of the host is the server, for Dead Zone and for the six card games. No internet, no account needed.
 - **Android part:** `LanServer.java` (HTTP and WebSocket in plain Java, door 45454, UDP 45453 answers "who is there?"), `LanTunnel.java` (the page may only speak to `localhost`, so every phone has a small tunnel to the host, with a secret in its path), `Lan.java` (keeps to the WiFi with `requestNetwork`, finds rooms, opens the settings of the hotspot). Strangers get in only with the code; five wrong codes from one phone mean a minute of waiting; everything closes with the room.

@@ -1,4 +1,5 @@
 /** The solid town: the same code on the phone and on the server. Shapes stand upright (they only turn around the upright axis), so everything stays simple and fast. */
+import { more } from './places';
 export const SEE = 1, BARS = 2, SOFT = 4, DOOR = 8, SHEET = 16, GLASS = 32, STAIR = 64;  // SHEET: a thin sloping roof, hollow below; STAIR: a sloping slab one can also walk under
 export const WATER = -1.5, EDGE = 498;
 const HN = 513, H0 = -512, HS = 2, CELL = 4, GN = 256;
@@ -15,18 +16,19 @@ const STEP = 0.48, STEPS = 8;  // every flight is drawn with eight steps; bodies
 
 export class World {
   n: number; t: Uint8Array; m: Uint8Array; f: Uint8Array; off: Uint8Array; x: Float32Array; y: Float32Array; z: Float32Array; hx: Float32Array; hy: Float32Array; hz: Float32Array; c: Float32Array; s: Float32Array;
-  H: Int16Array; private start: Int32Array; private list: Int32Array; private seen: Uint32Array; private mark = 0; doorAt: number; paneAt: number;
+  H: Int16Array; private start: Int32Array; private list: Int32Array; private seen: Uint32Array; private mark = 0; doorAt: number; paneAt: number; /** from here on: machines and stalls, only there when the match has them */ moreAt: number;
   constructor(public head: Head, buf: ArrayBuffer, at: number) {
-    const n0 = head.n, n = this.n = n0 + head.doors.length + head.panes.length; this.doorAt = n0; this.paneAt = n0 + head.doors.length;
+    const n0 = head.n, n = this.n = n0 + head.doors.length + head.panes.length + more.length; this.moreAt = n0 + head.doors.length + head.panes.length; this.doorAt = n0; this.paneAt = n0 + head.doors.length;
     const q = new Int16Array(buf.slice(at, at + n0 * 14)), b = new Uint8Array(buf, at + n0 * 14, n0 * 3); this.H = new Int16Array(buf.slice(at + n0 * 17, at + n0 * 17 + HN * HN * 2));
     const F = () => new Float32Array(n); this.x = F(); this.y = F(); this.z = F(); this.hx = F(); this.hy = F(); this.hz = F(); this.c = F(); this.s = F(); this.t = new Uint8Array(n); this.m = new Uint8Array(n); this.f = new Uint8Array(n); this.off = new Uint8Array(n); this.seen = new Uint32Array(n);
     const set = (i: number, t: number, m: number, f: number, x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number) => { this.t[i] = t; this.m[i] = m; this.f[i] = f; this.x[i] = x; this.y[i] = y; this.z[i] = z; this.hx[i] = hx; this.hy[i] = hy; this.hz[i] = hz; this.c[i] = Math.cos(yaw); this.s[i] = Math.sin(yaw); };
     for (let i = 0; i < n0; i++) set(i, b[i]!, b[n0 + i]!, b[2 * n0 + i]!, q[i]! / 60, q[n0 + i]! / 250, q[2 * n0 + i]! / 60, q[3 * n0 + i]! / 250, q[4 * n0 + i]! / 250, q[5 * n0 + i]! / 250, q[6 * n0 + i]! / 10000);
-    head.doors.forEach((d, i) => set(n0 + i, 0, d.k ? 2 : 1, DOOR | (d.k ? 0 : SOFT), d.x, d.y + d.h / 2, d.z, d.w / 2, d.h / 2, 0.03, d.yaw)); head.panes.forEach((d, i) => set(this.paneAt + i, 0, 4, SEE | SOFT | GLASS, d.x, d.y + d.h / 2, d.z, d.w / 2, d.h / 2, 0.02, d.yaw));
+    head.doors.forEach((d, i) => set(n0 + i, 0, d.k ? 2 : 1, DOOR | (d.k ? 0 : SOFT), d.x, d.y + d.h / 2, d.z, d.w / 2, d.h / 2, 0.03, d.yaw)); head.panes.forEach((d, i) => set(this.paneAt + i, 0, 4, SEE | SOFT | GLASS, d.x, d.y + d.h / 2, d.z, d.w / 2, d.h / 2, 0.02, d.yaw)); more.forEach((q, i) => set(this.moreAt + i, q[0], q[1], q[2], q[3], this.land(q[10], q[11]) + q[4], q[5], q[6], q[7], q[8], q[9])); this.extras(false);
     const cnt = new Int32Array(GN * GN + 1), each = (g: (c: number, i: number) => void) => { for (let i = 0; i < n; i++) { const c = Math.abs(this.c[i]!), s = Math.abs(this.s[i]!), ex = this.hx[i]! * c + this.hz[i]! * s, ez = this.hx[i]! * s + this.hz[i]! * c, x0 = cell(this.x[i]! - ex), x1 = cell(this.x[i]! + ex), z0 = cell(this.z[i]! - ez), z1 = cell(this.z[i]! + ez); for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) g(zz * GN + xx, i); } };
     each(c => { cnt[c + 1]!++; }); for (let i = 0; i < GN * GN; i++) cnt[i + 1]! += cnt[i]!; this.start = cnt; this.list = new Int32Array(cnt[GN * GN]!); const w = cnt.slice(); each((c, i) => { this.list[w[c]!++] = i; });
   }
   door(i: number, open: boolean) { this.off[this.doorAt + i] = open ? 1 : 0; } doorOpen(i: number) { return this.off[this.doorAt + i] === 1; }
+  extras(on: boolean) { for (let i = this.moreAt; i < this.n; i++) this.off[i] = on ? 0 : 1; }
   pane(i: number, gone: boolean) { this.off[this.paneAt + i] = gone ? 1 : 0; }
   land(x: number, z: number) { const u = Math.max(0, Math.min(HN - 1.001, (x - H0) / HS)), v = Math.max(0, Math.min(HN - 1.001, (z - H0) / HS)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * HN + i, H = this.H; return ((H[k]! * (1 - a) + H[k + 1]! * a) * (1 - b) + (H[k + HN]! * (1 - a) + H[k + HN + 1]! * a) * b) / 256; }
   /** every solid whose square touches the box around x,z. open: also doors that stand open and broken windows */

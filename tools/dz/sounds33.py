@@ -1,0 +1,15 @@
+# Sounds of 3.3: money, hiding places, shops, the return machine, the people of the town. Runs inside of sounds.py (same helpers).
+def person(n,f,rate=1.0,hard=1.4,far=.12):
+    x,sr=sf.read(f); g=gcd(sr,SR); x=resample_poly(x,SR//g,sr//g); a=np.where(np.abs(x)>.02*np.abs(x).max())[0]; x=x[max(0,a[0]-500):a[-1]+1800]; x=resample(x,int(len(x)/rate)); x=filt(x,140,7000); e=np.sqrt(np.convolve(x*x,np.ones(1400)/1400,'same')); x=x/(e+.4*e.max()); put(n,fade(room(sat(x/np.abs(x).max(),hard),.4,far,3200),.005,.2),.85,.18,56)
+for f in sorted(glob.glob(f'{R}/tts/town/*.wav')): b=os.path.basename(f)[:-4]; person(b,f,1.07 if b[0]=='v' else 1.0,2.0 if b[0]=='v' else 1.3,.2 if b[0]=='v' else .1)
+clink=lambda k,r=1: fade(filt(S(k,0,None,r),500),.001,.08)
+put('taka',fade(mix((0,filt(S('426816',.1,.42),700)*.5),(.1,clink('393911')*.8),(.2,clink('423336',1.12)*.5)),.002,.1),.6,.12); put('coins',fade(mix((0,clink('400115')),(.09,clink('393910',1.1)*.6),(.2,clink('400112',.94)*.6)),.002,.15),.55,.1)
+j=lambda d: filt(noise(d),160,1500)*np.hanning(int(d*SR))
+put('nook_bed',fade(mix((0,j(.42)),(.05,filt(S('398897',.15,.9),200,2400)*.35),(.55,j(.5)*.9),(.62,thump(110,60,.18,.05)*.5)),.01,.2),.55,.09)
+put('nook_almirah',fade(mix((0,filt(S('427296',.9,1.7),90)*.8),(.3,filt(S('386445',.2,1.0,.85),120,4200)*.8)),.004,.2),.65,.11); put('nook_locker',fade(mix((0,filt(S('427296',.9,1.7),300)*.6),(.02,S('253734',.95,1.5,.8)*.35),(.35,filt(S('386445',.2,1.0,.72),260,6000)*.8)),.004,.2),.65,.12)
+put('nook_drawer',fade(filt(S('414467',.05,.85),110,6000),.01,.12),.6,.1); put('nook_pot',fade(mix((0,filt(S('389685',.75,1.5),250)),(.42,filt(S('389685',.8,1.2,.9),250)*.5)),.004,.2),.55,.1); put('nook_till',fade(mix((0,filt(S('414467',.05,.4,1.3),250)*.7),(.2,clink('393910')*.6),(.26,tone(2093,.5,.12)*.3),(.26,tone(4186,.3,.05)*.12)),.004,.2),.6,.11); put('nook_none',fade(mix((0,thump(150,90,.12,.03)),(.0,filt(noise(.1),200,900)*.2)),.002,.05),.4,.06,48)
+put('buy',fade(mix((0,filt(S('426815',.1,.4),700)*.35),(.12,tone(1568,.5,.12)*.45),(.2,tone(2093,.7,.2)*.5),(.2,tone(4186,.4,.06)*.15),(.14,clink('393910')*.55)),.002,.2),.6,.12)
+t=np.arange(int(3.2*SR))/SR; hum=np.sin(2*np.pi*62*t)+.5*np.sin(2*np.pi*124.3*t)+.22*np.sin(2*np.pi*248.6*t)*(1+.5*np.sin(2*np.pi*5*t)); put('mach',loop(sat(hum,1.2)*.8+filt(noise(3.2),1200,5200)*.05*(1+.7*np.sin(2*np.pi*2.5*t)),.2),.5,.09,48)
+D=6.0; t=np.arange(int(D*SR))/SR; k=t/D; f=110*2**(k*2.6); ph=2*np.pi*np.cumsum(f)/SR; beat=.55+.45*np.sign(np.sin(2*np.pi*np.cumsum(2.2+5.2*k)/SR)); up=(np.sin(ph)+.5*np.sin(2*ph)+.3*np.sin(3.01*ph))*(.45+.55*k); horn=np.sin(2*np.pi*(520+260*k)*t)*np.where((t%.75)<.34,1,0)*.5
+put('machrun',fade(sat(up*.6*beat+horn*.7+filt(noise(D),300,2600)*(.05+.2*k*k),1.5),.05,.12),.85,.22,64)
+put('machdone',fade(mix((0,thump(95,32,.8,.22)),(0,filt(noise(1.6),200,5200)*np.exp(-np.arange(int(1.6*SR))/SR/.35)*.45),*[(.05+i*.07,tone(q,1.8,.5)*.32) for i,q in enumerate((523,659,784,1047,1319))],(.05,S('Sparkle Whoosh (6)',.1,1.3)*.5)),.003,.6),.9,.24,72)

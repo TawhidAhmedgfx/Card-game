@@ -115,6 +115,7 @@ put('engine',loop(filt(sat(S('378339',1.0,6.6),2.2),45,5200),.5),.7,.2,72); put(
 put('dog1',fade(filt(S('54545',.55,9.9),220,3800),.2,.6),.6,.09,48); put('dog2',fade(filt(S('196127',2.7,13.2),200,3600),.2,.6),.6,.09,48); put('campfire',loop(mix((0,filt(S('400407',.2,10.9),120,9000)*.9),(0,filt(noise(10.5),70,420)*.03)),1.0),.7,.1,56)
 h=lambda g: mix((0,thump(75,42,.22,.06)*g),(.0,filt(noise(.1),40,160)*g*.4)); put('heart',mix((0.02,h(1)),(.3,h(.7)),dur=1.0),.8,.2,48)
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'music.py')).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sounds33.py')).read())
 # ---- pack ----  ONLY=a,b: only these are made (again) and put into the pack that is there
 ONLY=[x for x in os.environ.get('ONLY','').split(',') if x]
 if ONLY:

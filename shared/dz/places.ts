@@ -1,0 +1,25 @@
+import raw from './nooks.json'; import { MONEY, NOOKS, SHOPS, type NookId, type Rules, type ShopId } from './config'; import { rng } from './loot';
+/** Where money hides, where shops are, where the return machines stand. The same on every phone and for the referee. */
+export type Nook = { id: number; k: NookId; x: number; y: number; z: number; yaw: number };
+const list: Nook[] = []; for (const k of Object.keys(NOOKS) as NookId[]) { const a = (raw as Record<NookId, number[]>)[k]; for (let i = 0; i < a.length; i += 4) list.push({ id: list.length, k, x: a[i]! / 100, y: a[i + 1]! / 100, z: a[i + 2]! / 100, yaw: a[i + 3]! / 100 }); } export const nooks: readonly Nook[] = list;
+/** bank and police station: there is more */ const RICH: [number, number, number][] = [[-42, -88, 26], [38, -88, 22]]; const rich = (n: Nook) => RICH.some(q => Math.hypot(q[0] - n.x, q[1] - n.z) < q[2]);
+const amount = (r: () => number, [a, b]: readonly [number, number]) => Math.round((a + r() * (b - a)) / 5) * 5;
+/** how much lies in every hiding place of this match; 0: nothing in it; -1: not a hiding place this time, so nobody has to look through 700 beds */
+export function hidden(seed: number): number[] { const r = rng(seed ^ 0x2f6e2b1); return nooks.map(n => { const N = NOOKS[n.k], big = rich(n), on = r() < (big || n.k === 'till' ? 1 : MONEY.used), a = r(), b = r(), v = r(); if (!on) return -1; if (big) return a > 0.7 ? 0 : amount(() => v, b < 0.35 ? MONEY.rich : MONEY.good); return a > N.full ? 0 : amount(() => v, b < N.good ? MONEY.good : MONEY.small); }); }
+/** x, z and where the front looks to */
+export type Spot3 = { x: number; z: number; yaw: number };
+/** The return machines. Open places at roads, none near the mosque; found by a script that looks for room (test/money.test.ts checks them). */
+export const MACHINES: Spot3[] = ([[-5.5, 23, 1.57], [126.5, 27, 0], [-78, 160, 1.57], [-92, -128, 2.36], [-118, -188, 0], [70, -303, 3.14], [344.5, 66.5, 3.09], [20, 361.5, 0], [294, 300.5, -1.7], [-330, 257.5, 0.09]] as const).map(([x, z, yaw]) => ({ x, z, yaw }));
+/** A shop: at a counter that stands in the town, or a stall of its own. x, y, z: middle of the counter, the front looks along yaw */
+export type Shop = { id: number; k: ShopId; x: number; y: number; z: number; yaw: number; stall: boolean };
+const COUNTER: [ShopId, number, number][] = [['pharma', 10, -19.7], ['mudi', -10, -26.3], ['guns', 10, 53.2], ['hotel', -10, 60.3], ['garage', 10, 116.3], ['pharma', 32.9, 34.7]];
+/** tin stalls beside the road, where no shop house is */ export const STALLS: [ShopId, number, number, number][] = [['mudi', -344.5, 273.5, -3.06], ['hotel', 95.5, -299.5, 3.14], ['pharma', -94.5, -189.5, 0], ['garage', 335.5, 73, 3.09], ['mudi', 45.5, 372.5, 3.14], ['garage', -82.5, -73, 0], ['guns', 298, 308, -2.34], ['guns', -91.5, 140.5, 3.14], ['hotel', 200.5, 140.5, -1.57], ['mudi', 119.5, 60.5, 1.57]];
+export const shops = (land: (x: number, z: number) => number): Shop[] => { const till = nooks.filter(n => n.k === 'till'); return [...COUNTER.map(([k, x, z]) => { const c = till.reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b); return { k, x: c.x, y: c.y, z: c.z, yaw: c.yaw, stall: false }; }), ...STALLS.map(([k, x, z, yaw]) => ({ k, x: x + Math.sin(yaw) * 0.75, y: land(x, z) + 0.12, z: z + Math.cos(yaw) * 0.75, yaw, stall: true }))].map((s, id) => ({ id, ...s })); };
+export const stockOf = (k: ShopId) => SHOPS[k].w.map(w => w.s);
+/** money, shops and machines belong to this match */
+export const rich3 = (r: Pick<Rules, 'mission'> & { gen?: number; mode?: Rules['mode'] }) => (r.gen ?? 1) >= 3 && r.mission !== 'range' && r.mode !== 'rounds' && r.mode !== 'fight';
+/** Solid shapes that came after the town was built: they are not in its files, so older versions of the app do not trip over them. [kind, material, flags, x, y above the ground at its origin, z, half sizes, turn, origin] */
+export type More = [t: number, m: number, f: number, x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number, ox: number, oz: number];
+export const more: More[] = []; const put = (o: Spot3, t: number, m: number, f: number, x: number, y: number, z: number, w: number, h: number, d: number) => { const c = Math.cos(o.yaw), s = Math.sin(o.yaw); more.push([t, m, f, o.x + x * c + z * s, y + h / 2, o.z - x * s + z * c, w / 2, h / 2, d / 2, o.yaw, o.x, o.z]); };
+for (const q of MACHINES) { put(q, 0, 2, 0, 0, 0, 0, 3.1, 0.22, 2.1); for (const s of [-1, 1]) put(q, 0, 2, 0, s * 1.25, 0, 0, 0.5, 3.1, 0.7); put(q, 0, 2, 0, 0, 0.22, 0.55, 0.7, 1.0, 0.42); }
+for (const [, x, z, yaw] of STALLS) { const q = { x, z, yaw }; put(q, 0, 0, 0, 0, 0, 0, 3.3, 0.12, 2.6); put(q, 0, 1, 4, 0, 0.12, 0.75, 2.4, 0.95, 0.5); put(q, 0, 2, 4, 0, 0.12, -1.2, 3.1, 2.3, 0.05); for (const s of [-1, 1]) { put(q, 0, 2, 4, s * 1.55, 0.12, -0.35, 0.05, 2.3, 1.7); put(q, 2, 1, 0, s * 1.5, 0, 1.2, 0.1, 2.5, 0.1); } put(q, 0, 2, 4, 0, 2.45, 0.1, 3.6, 0.06, 3.1); }

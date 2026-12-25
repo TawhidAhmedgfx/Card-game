@@ -11,14 +11,14 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | 3D engine | [three.js](https://threejs.org) | MIT |
 | Picture format decoder (`dzpack/basis/`) | [Basis Universal](https://github.com/BinomialLLC/basis_universal), as shipped with three.js | Apache-2.0 |
 | Making small meshes | [meshoptimizer](https://github.com/zeux/meshoptimizer) (tool only) | MIT |
-| Voices of the guards and of the quick words | Made by us with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its voice `bn_BD-google-medium`, which was trained on [OpenSLR 37](https://www.openslr.org/37/) by Google | Voice data: CC BY-SA 4.0 |
+| Voices of the guards, of the quick words, of the villagers and the shopkeepers (3.3, seven different speakers) | Made by us with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its voice `bn_BD-google-medium`, which was trained on [OpenSLR 37](https://www.openslr.org/37/) by Google | Voice data: CC BY-SA 4.0 |
 | Bangla letters on signs and buttons | [Anek Bangla](https://github.com/EkType/Anek) | OFL 1.1 |
 | Icons of the buttons | [Lucide](https://lucide.dev) | ISC |
 | Making QR codes | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
 | Reading QR codes | [jsQR](https://github.com/cozmo/jsQR) | Apache-2.0 |
 | Some effects | Tawhid's own sound collection | his |
 
-**Made for Dead Zone by us:** the town Nadipur with all houses, shops, vehicles, signs and posters, the map, the weapons and their names, all things to pick up, trees, grass and leaves, lungi, saree, gamcha and sash, the ship and the parachute, the cover, logo and lobby picture, all music, the hum of the zone and the layers under every shot, and every line of the game itself.
+**Made for Dead Zone by us:** the town Nadipur with all houses, shops, vehicles, signs and posters, the map, the weapons and their names, all things to pick up, the notes and coins (invented, not like real money), the return machines, shelves, tills, cupboards and stalls, trees, grass and leaves, lungi, saree, gamcha and sash, the ship and the parachute, the cover, logo and lobby picture, all music, the hum of the zone and the layers under every shot, and every line of the game itself.
 
 ### Surfaces (all CC0, read from the [MatSynth](https://huggingface.co/datasets/gvecchio/MatSynth) collection, then recoloured and cut)
 
@@ -171,6 +171,18 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [434430](https://freesound.org/s/434430/) | explosion05.wav | V-ktor |
 | [49512](https://freesound.org/s/49512/) | 357Mag.wav | Jon285 |
 | [59992](https://freesound.org/s/59992/) | Swosh Sword Swing | qubodup |
+| [400115](https://freesound.org/s/400115/) | Natural Metal Coin Sound 1.wav | shnur_ |
+| [400112](https://freesound.org/s/400112/) | Natural Metal Coin Sound 4.wav | shnur_ |
+| [393911](https://freesound.org/s/393911/) | Money Collect 2 | Pogmog |
+| [393910](https://freesound.org/s/393910/) | Money Collect 3 | Pogmog |
+| [423336](https://freesound.org/s/423336/) | Clad Quarter 7 | greenvwbeetle |
+| [414467](https://freesound.org/s/414467/) | Kitchen drawer opening | giddster |
+| [427296](https://freesound.org/s/427296/) | CABINET OPEN.wav | tmrobin1 |
+| [386445](https://freesound.org/s/386445/) | Door (cabinet) opening and closing | giddster |
+| [389685](https://freesound.org/s/389685/) | Tea Pot Lid; Opening.wav | meggiepie |
+| [426815](https://freesound.org/s/426815/) | paper_rustle_2.wav | StarTowerStudio |
+| [426816](https://freesound.org/s/426816/) | paper_rustle_1.wav | StarTowerStudio |
+| [398897](https://freesound.org/s/398897/) | paper - crumple 02.wav | Anthousai |
 
 ## The rest of Plaxo
 
