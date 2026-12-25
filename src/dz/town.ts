@@ -1,20 +1,24 @@
 import { BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DoubleSide, DynamicDrawUsage, FloatType, Frustum, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, PlaneGeometry, RGBAFormat, RedFormat, ShaderChunk, ShaderMaterial, Sphere, Vector3, Vector4, type Material, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer, UniformsLib, UniformsUtils } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import layers from '../../shared/dz/layers.json'; import { WATER, type World } from '../../shared/dz/world'; import { extra, open, stack, texture, usable } from './pack'; import { Q } from './quality'; import { PARS, U, NOISE } from './look';
+import layers from '../../shared/dz/layers.json'; import { WATER, type World } from '../../shared/dz/world'; import { extra, mend, open, stack, texture, usable } from './pack'; import { Q } from './quality'; import { PARS, U, NOISE } from './look';
 export const LAY: Record<string, number> = Object.fromEntries(layers.map((l, i) => [l.n, i]));
 type Span = [at: number, len: number]; type Geo = { v: Span; n: number; i: [number, number, number]; j: [number, number, number]; k: [number, number, number]; lo: number[]; hi: number[] };
 type THead = { chunks: (Geo & { x: number; z: number; g: number })[]; props: (Geo & { name: string; s: number })[]; placed: { n: number; f: Span; u: Span; b: Span }; wires: Span; trees: Span; lamps: Span };
 /** What is only seen close up: which picture of the pack "fine", over how many metres it repeats, how strong. */
 const FINE: [names: string, pic: number, metres: number, k: number][] = [['plaster yellow greenp white', 0, 0.55, 0.75], ['cement worn crumb oldbrick floor mossy', 1, 0.6, 0.85], ['conc slab brick mosaic rtile soling pave', 2, 0.6, 0.75], ['plank bplank wood peel bark palmbark thatch mat', 3, 0.42, 0.9], ['bamboo bamgreen', 3, 0.8, 0.35], ['soil mud path field sand grass', 4, 0.75, 0.9], ['asphalt ballast', 5, 0.55, 1], ['tin rusttin rust shutter pmetal', 6, 0.5, 1], ['cloth sack check', 7, 0.16, 0.9], ['marble', 0, 0.8, 0.2]];
+/** the surfaces that lie in the pack "sharp", in this order (tools/dz/fine.py) */
+const SHARP = ['cement', 'worn', 'brick', 'oldbrick', 'slab', 'plaster', 'soling', 'asphalt', 'white', 'crumb', 'mossy'];
 /** of every surface: metal, close-up picture, its repeats for one of the surface, strength */
 const KIND = layers.map(l => { const f = FINE.find(x => x[0].split(' ').includes(l.n)); return new Vector4(['tin', 'pmetal', 'shutter'].includes(l.n) ? 0.42 : l.n === 'glass' ? 0.1 : 0, f?.[1] ?? 0, f ? Math.max(1, Math.round(l.m / f[2])) : 1, f?.[3] ?? 0); });
 let pCol: Texture | null = null, pNor: Texture | null = null, pFine: Texture | null = null; const mats = new Set<Material>();
 /** the pictures of all surfaces; every material holds these same objects, so they can be exchanged */
 const PIC = { tCol: { value: null as Texture | null }, tNor: { value: null as Texture | null }, tFine: { value: null as Texture | null }, uKind: { value: KIND } };
-const nor = () => Q.normals && !!PIC.tNor.value, fine = () => PIC.tFine.value && !stack.plain ? Q.fine : 0;
+/** the close-up pictures are also the weave of clothes and the grain of leather */
+export const FINER = { tFine: PIC.tFine }, WEAVE = 7, LEATHER = 8;
+const nor = () => Q.normals && !!PIC.tNor.value; export const fine = () => PIC.tFine.value && !stack.plain ? Q.fine : 0;
 export async function loadSurfaces(gl: WebGLRenderer) { pCol ??= await texture('town-color.ktx2', Q.texSkip); PIC.tCol.value = usable(gl, pCol); if (Q.normals) { pNor ??= await texture('town-normal.ktx2', Q.texSkip); PIC.tNor.value = usable(gl, pNor); } PIC.tFine.value = pFine; await loadFine(); }
 /** the close-up pictures, when this level wants them and they have arrived. Without them everything else works. */
-export async function loadFine() { if (Q.fine && extra.have && !stack.plain) try { PIC.tFine.value = pFine ??= await texture('fine/surface.ktx2'); } catch (e) { console.error(e); } }
+export async function loadFine() { if (Q.fine && extra.have && !stack.plain) try { PIC.tFine.value = pFine ??= await texture('fine/surface.ktx2'); if (pCol) await mend(pCol, 'fine/sharp.ktx2', SHARP.map(n => LAY[n]!)); } catch (e) { console.error(e); } }
 /** Another quality was chosen in the middle of a match: every surface is made new, in its old place. */
 export function reskin() { for (const m of mats) m.needsUpdate = true; }
 const keep = <M extends Material>(m: M) => { mats.add(m); m.addEventListener('dispose', () => mats.delete(m)); return m; };

@@ -1,4 +1,4 @@
-import { Camera, CompressedArrayTexture, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
+import { Camera, CompressedArrayTexture, RGBA_ASTC_4x4_Format, RGBA_BPTC_Format, RGBA_ETC2_EAC_Format, RGBA_S3TC_DXT5_Format, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
@@ -57,13 +57,24 @@ export async function open<T>(n: string): Promise<{ head: T; at: number; buf: Ar
   const k = new DataView(b).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, k))) as T, at: 4 + k, buf: b };
 }
 /** The decoder of the pictures comes from the shelf like everything else, so practice works without the internet. */
-export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await Promise.all([blobUrl('basis/basis_transcoder.js'), blobUrl('basis/basis_transcoder.wasm')]), m = new LoadingManager(); m.setURLModifier(u => u.endsWith('basis_transcoder.js') ? js : u.endsWith('basis_transcoder.wasm') ? wasm : u); ktx?.dispose(); ktx = new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(gl); }
+let second: (() => KTX2Loader) | null = null;
+export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await Promise.all([blobUrl('basis/basis_transcoder.js'), blobUrl('basis/basis_transcoder.wasm')]), m = new LoadingManager(); m.setURLModifier(u => u.endsWith('basis_transcoder.js') ? js : u.endsWith('basis_transcoder.wasm') ? wasm : u); ktx?.dispose(); ktx = new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(gl); second = () => new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(1).detectSupport(gl); }
 const sharpness = (n: string) => /^(town|fine)/.test(n) ? Q.aniso : Math.min(4, Q.aniso), shown = new Map<string, { t: CompressedTexture; skip: number }>();
 /** skip = how many of the sharpest sizes to leave out, for phones with little memory */
 export async function texture(n: string, skip = 0): Promise<Texture> {
   const b = await raw(n), t = await new Promise<CompressedTexture | CompressedArrayTexture>((ok, no) => ktx!.parse(b, x => ok(x as CompressedTexture), no));
   if (skip && t.mipmaps && t.mipmaps.length > skip + 3) { t.mipmaps = t.mipmaps.slice(skip); const m = t.mipmaps[0]!; t.image.width = m.width; t.image.height = m.height; }
   t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = sharpness(n); t.needsUpdate = true; if (!shown.has(n)) shown.set(n, { t, skip }); return t;
+}
+const mended = new WeakSet<object>();
+/** Better packed pictures take the places `at` in a stack that is in use already. Both have to be of the kind the graphics chip has got. */
+export async function mend(t: Texture, n: string, at: number[]) {
+  const a = t as CompressedArrayTexture, ms = a.mipmaps; if (!second || !ms?.length || mended.has(ms)) return; const kind = ({ [RGBA_ASTC_4x4_Format]: 'astcSupported', [RGBA_ETC2_EAC_Format]: 'etc2Supported', [RGBA_BPTC_Format]: 'bptcSupported', [RGBA_S3TC_DXT5_Format]: 'dxtSupported' } as Record<number, string>)[a.format]; if (!kind) return;
+  const k = second(), c = (k as unknown as { workerConfig: Record<string, boolean> }).workerConfig; for (const f of Object.keys(c)) if (f.endsWith('Supported')) c[f] = f === kind;
+  try {
+    const b = await raw(n), x = await new Promise<CompressedArrayTexture>((ok, no) => k.parse(b, y => ok(y as CompressedArrayTexture), no)); if (x.format !== a.format || a.mipmaps !== ms) return; const N = a.image.depth;
+    for (const m of ms) { const s = x.mipmaps.find(q => q.width === m.width); if (!s) continue; const l = m.data.length / N; if (s.data.length !== l * at.length) return console.warn('mend', n, m.width); at.forEach((to, i) => { (m.data as Uint8Array).set((s.data as Uint8Array).subarray(i * l, (i + 1) * l), to * l); }); } mended.add(ms); t.needsUpdate = true;
+  } finally { k.dispose(); }
 }
 /** Another quality was chosen: every picture in use gets the size and the sharpness of that level, in its old place. */
 export async function retexture(go: () => boolean) {

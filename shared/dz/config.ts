@@ -39,6 +39,9 @@ export const falloff = (g: GunDef, d: number) => d <= g.fade ? 1 : Math.max(0.45
 export type BombId = 'frag' | 'smoke' | 'flash' | 'molotov';
 export const BOMBS: Record<BombId, { n: L2; fuse: number; hit?: boolean; r: [number, number, number]; dmg: [number, number, number]; last?: number; w: number }> = { frag: { n: L('গ্রেনেড', 'Frag'), fuse: 3600, r: [1.6, 4, 9], dmg: [100, 70, 30], w: 1 }, smoke: { n: L('ধোঁয়া বোমা', 'Smoke'), fuse: 1800, r: [0, 0, 5.5], dmg: [0, 0, 0], last: 16000, w: 1 }, flash: { n: L('ফ্ল্যাশ', 'Flash'), fuse: 1700, r: [0, 0, 16], dmg: [0, 0, 0], w: 1 }, molotov: { n: L('মলোটভ', 'Molotov'), fuse: 6000, hit: true, r: [0, 0, 3.6], dmg: [0, 0, 0], last: 8000, w: 1 } };
 export const FIRE_DPS = 16;
+/** Vehicles. hp: a motorbike stands about 35 rifle bullets or 5 hard crashes. crash: harm for every metre a second above from. thrown: from this speed the riders fly off. smoke, black: shares of hp. fuse: from the fire to the explosion, ms */
+export const RIDES = { hp: { bike: 840, cng: 1400 }, crash: { from: 6, k: 18.7 }, thrown: 12, smoke: 0.5, black: 0.25, limp: 0.72, fuse: 5000, bomb: 6, burst: { in: 400, near: 170, mid: 85, r: [2.2, 4.8, 9] as [number, number, number] } };
+export const burstAt = (d: number) => { const { near, mid, r: [a, b, c] } = RIDES.burst; return d <= a ? near : d <= b ? near + (mid - near) * (d - a) / (b - a) : d < c ? mid * (c - d) / (c - b) : 0; };
 /** right next to it 100, near 70, further away 30 falling to nothing */
 export const blast = (d: number, b = BOMBS.frag) => { const [a, m, z] = b.r, c = m + 1.5, l = (x0: number, x1: number, y0: number, y1: number) => y0 + (y1 - y0) * (d - x0) / (x1 - x0); return d <= a ? b.dmg[0] : d <= m ? l(a, m, b.dmg[0], b.dmg[1]) : d <= c ? l(m, c, b.dmg[1], b.dmg[2]) : d < z ? l(c, z, b.dmg[2], 0) : 0; };
 // ---- healing and food ----
