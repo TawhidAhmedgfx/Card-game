@@ -54,7 +54,7 @@ Replaced ঝড় (Jhor) in version 3.0.0. All wishes: project doc `claude/dead
 - The referee tells only the one who is meant (`['at', who, x, z]`, `meant`/`warned` in `match.ts`): who shoots at him or near him. A silencer tells nothing until it hits. The phone keeps the mark for 3 seconds.
 
 ## Aim help (3.2)
-`src/dz/help.ts`, numbers in `HELP`. It turns the view, never the bullet, and only for a finger. Test with simulated fingers: `harness` script `aim.js` (hip up to 25 m, 2× at 50 m, 4× at 80 m; the finger starts beside the body, follows 70% of the movement and holds 80% of the kick). Hits with help / without: standing 10 m 92 / 23%, 25 m 42 / 3%, 50 m 34 / 6%, 80 m 23 / 3%; running sideways 10 m 75 / 20%, 25 m 51 / 4%. Share of heads without a drag 0 to 3% at 10 m, 12 to 16% at 25 m; with a drag 64 to 70% at 10 m, about 30% at 25 m. Nothing is chosen through walls or smoke.
+`src/dz/help.ts`, numbers in `HELP`. It turns the view, never the bullet, and only for a finger. Test with simulated fingers: on a page with one real match (hip up to 25 m, 2× at 50 m, 4× at 80 m; the finger starts beside the body, follows 70% of the movement and holds 80% of the kick). Hits with help / without: standing 10 m 92 / 23%, 25 m 42 / 3%, 50 m 34 / 6%, 80 m 23 / 3%; running sideways 10 m 75 / 20%, 25 m 51 / 4%. Share of heads without a drag 0 to 3% at 10 m, 12 to 16% at 25 m; with a drag 64 to 70% at 10 m, about 30% at 25 m. Nothing is chosen through walls or smoke.
 
 ## The hours of the day (3.2)
 - `shared/dz/clock.ts`: every phone works out the same hour and the same rain from the number of the match and the clock of the server. 20 minutes for a day, 9 of them night. Every match sees the sun set or rise within 70 to 330 seconds after the start.
