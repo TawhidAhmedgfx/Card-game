@@ -5,7 +5,7 @@ import { ACCOUNT, ALL_ON, REACTIONS, dmId, isGroup, type Account, type Call, typ
 import app from '../../app.json';
 import { Social, TABLES } from './social';
 import { DZ_TABLES, Fights } from './dz';
-import type { Rules as FightRules } from '../../shared/dz/config';
+import { GEN, GENS, type Rules as FightRules } from '../../shared/dz/config';
 import type { Row as FightRow } from '../../shared/dz/match';
 import { Arena, colo, nearTo } from './arena';
 export { Arena };
@@ -98,6 +98,8 @@ export class Hub extends DurableObject<Env> {
   arena(name: string, near?: DurableObjectLocationHint) { return this.env.ARENA.get(this.env.ARENA.idFromName(name), near && { locationHint: near }); }
   where() { return colo(); }
   /** where most of these people are */
+  /** The town (loot, clock, shops) must be the same on every phone of a match: so it is made the way the oldest app among them knows it. */
+  lowest(uids: Set<string>) { let n = GEN; for (const [, c] of this.conns()) if (c.uid && !c.bg && uids.has(c.uid)) n = Math.min(n, 1 + GENS.filter(g => !older(c.v || '1.0.0', g)).length); return n; }
   nearest(uids: Set<string>): DurableObjectLocationHint { const n = new Map<string, number>(); for (const [, c] of this.conns()) if (c.uid && uids.has(c.uid)) { const k = c.near ?? 'apac-se'; n.set(k, (n.get(k) ?? 0) + (k === 'apac-se' ? 1.1 : 1)); } return ([...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'apac-se') as DurableObjectLocationHint; }
   /** An arena reports how its match ended. */
   async fightDone(fid: string, rows: FightRow[], rules: FightRules) { this.fights.done(fid, rows, rules); }
