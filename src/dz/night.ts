@@ -15,9 +15,9 @@ export class Night {
   }
   /** a torch or a pair of headlights */
   beam(l: Lit) {
-    const d = new Vector3(Math.sin(l.yaw) * Math.cos(l.pitch), Math.sin(l.pitch), Math.cos(l.yaw) * Math.cos(l.pitch)), p = new Vector3(l.x, l.y, l.z), most = l.car ? 42 : 30; let reach = most;
+    const d = new Vector3(Math.sin(l.yaw) * Math.cos(l.pitch), Math.sin(l.pitch), Math.cos(l.yaw) * Math.cos(l.pitch)), p = new Vector3(l.x, l.y, l.z), most = l.car ? 52 : 30; let reach = most;
     // the light of others ends at the first wall, so that it does not shine through houses; the own one is seen from where it comes and needs no such care
-    if (!l.mine && this.w.ray(l.x, l.y, l.z, d.x, d.y, d.z, most, 3, this.H as never)) reach = Math.min(most, this.H.t + 1.2); this.beams.push({ p, d, reach, wide: l.car ? 0.82 : 0.875, c: l.car ? [17, 15, 11] : [15, 14, 11.6], w: l.mine ? 1e9 : (l.car ? 1.6 : 1) }); if (!l.mine) this.glow.push([l.x, l.y, l.z, l.car ? 1.5 : 1, d.x, d.y, d.z, 1]);
+    if (!l.mine && this.w.ray(l.x, l.y, l.z, d.x, d.y, d.z, most, 3, this.H as never)) reach = Math.min(most, this.H.t + 1.2); this.beams.push({ p, d, reach, wide: l.car ? 0.82 : 0.875, c: l.car ? [32, 28.5, 21.5] : [15, 14, 11.6], w: l.mine ? 1e9 : (l.car ? 1.6 : 1) }); if (!l.mine) this.glow.push([l.x, l.y, l.z, l.car ? 1.5 : 1, d.x, d.y, d.z, 1]);
   }
   /** something that burns */
   fire(x: number, y: number, z: number, big = 1) { const t = U.uTime.value, f = 0.8 + 0.2 * Math.sin(t * 11 + x) * Math.sin(t * 7.3 + z); this.beams.push({ p: new Vector3(x, y + 0.7 * big, z), d: new Vector3(0, -1, 0), reach: 13 * big, wide: -9, c: [4.2 * f * big, 1.75 * f * big, 0.5 * f * big], w: 1.3 }); }
