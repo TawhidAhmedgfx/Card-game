@@ -14,7 +14,8 @@ Play and hang out in one place: card games, a 3D battle game, a feed, friends, g
 | `src/` | The app (React, Vite, Tailwind) |
 | `shared/dz/`, `src/dz/`, `dzpack/`, `tools/dz/` | Dead Zone. `match.ts` is the referee (server and practice use the same one), `world.ts` walls and floors, `config.ts` every number of the game, `game.ts` one match on the phone, `ai.ts` guards, zombies and bots. `dzpack/` holds the big files, made by the scripts in `tools/dz/`. More: `docs/dead-zone.md` |
 | `server/` | Cloudflare Worker with two kinds of Durable Objects: the Hub for everything, and one Arena per match of Dead Zone (`arena.ts`, its rooms and profiles are in `dz.ts`). `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
-| `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates |
+| `shared/lan.ts`, `src/lan.ts`, `src/Lan.tsx` | Playing by hotspot without internet: the phone of the host is the server. How it works: `docs/dead-zone.md`, "Playing by hotspot" |
+| `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates, and holds the small server for the hotspot (`Lan*.java`) |
 | `app.json` | Server address, newest version, and the oldest Android part it works with (`shell`). Installed apps read it, so the server can move without a new install |
 
 ## Run it on a PC (PowerShell, in this folder)
@@ -26,7 +27,7 @@ npm run server      # then open http://localhost:8787
 Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1 or 2.2>` check that old data survives. How many people a match can carry: `test/load.mjs`.
 
 ## Release an update
-Raise `version` in `package.json` and `app.json` (the same number) and push to the branch `next`. GitHub tests everything on an emulator (result: branch `ci-out`). Nothing goes online yet. Then:
+Raise `version` in `package.json` and `app.json` (the same number), then `npm run build` and `bash tools/sign-files.sh <key file> <alias> <password file>` (it writes `public/files.sig`, the mark phones ask for when an update comes from the phone of a friend). Commit and push to the branch `next`. GitHub tests everything on an emulator (result: branch `ci-out`). Nothing goes online yet. Then:
 
 - **Only the web files changed** (everything except `android/`): push the same commit to `main`. That is all. Every phone gets a notice, one tap on "Update" fetches the few changed files, and the app opens again in the new version. Android has nothing to install.
 - **`android/` changed too:** also set `shell` in `app.json` to the new version. Sign the APK, publish it as a GitHub Release (branch `apk`) first, then push to `main`. The same "Update" button then installs the whole app, and Android asks once.
