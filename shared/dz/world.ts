@@ -29,6 +29,8 @@ export class World {
   }
   door(i: number, open: boolean) { this.off[this.doorAt + i] = open ? 1 : 0; } doorOpen(i: number) { return this.off[this.doorAt + i] === 1; }
   extras(on: boolean) { for (let i = this.moreAt; i < this.n; i++) this.off[i] = on ? 0 : 1; }
+  /** The airfield of 3.4: strip and helicopter places are made level. Every match has its own copy of the heights */
+  level = false; even(x: number, z: number, hx: number, hz: number, y: number) { for (let j = Math.ceil((z - hz - H0) / HS); j <= (z + hz - H0) / HS; j++) for (let i = Math.ceil((x - hx - H0) / HS); i <= (x + hx - H0) / HS; i++) this.H[j * HN + i] = Math.round(y * 256); }
   pane(i: number, gone: boolean) { this.off[this.paneAt + i] = gone ? 1 : 0; }
   land(x: number, z: number) { const u = Math.max(0, Math.min(HN - 1.001, (x - H0) / HS)), v = Math.max(0, Math.min(HN - 1.001, (z - H0) / HS)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * HN + i, H = this.H; return ((H[k]! * (1 - a) + H[k + 1]! * a) * (1 - b) + (H[k + HN]! * (1 - a) + H[k + HN + 1]! * a) * b) / 256; }
   /** every solid whose square touches the box around x,z. open: also doors that stand open and broken windows */
