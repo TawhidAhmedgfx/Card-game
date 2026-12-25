@@ -15,6 +15,8 @@ export function makeLoot(w: World, seed: number, rules: Pick<Rules, 'guns' | 'mi
     if (s.k === 'fridge' && full) { row(s, 5 + Math.floor(r() * 5), fr++); continue; } if (s.k === 'fridge') { const n = 1 + Math.floor(r() * 3), c = Math.cos(s.yaw), q = Math.sin(s.yaw); for (let i = 0; i < n; i++) put(draw(r, LOOT.fridge), s.x - q * 0.22 + c * (r() - 0.5) * 0.3, s.y + [0.53, 0.93, 0.06][i]!, s.z - c * 0.22 - q * (r() - 0.5) * 0.3, 1, fr); fr++; continue; }
     const l = s.k === 'loot' || s.k === 'deep' || s.k === 'roof' || s.k === 'food' ? LOOT[s.k === 'food' && full ? 'food2' : s.k] : null; if (!l) continue; const p = s.k === 'loot' ? 0.66 : s.k === 'deep' ? 1 : s.k === 'roof' ? 0.4 : full ? 0.75 : 0.55; if (r() > p) { r(); continue; }
     const n = s.k === 'deep' ? 4 : 1; for (let i = 0; i < n; i++) { const k = draw(r, l); if (!okGun(k) || !usable(k)) continue; const a = r() * 6.283, d = n > 1 ? 0.7 : 0, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; put(k, x, s.y, z, packOf(k)); if (isGun(k) && GUNS[k].ammo) { put(GUNS[k].ammo!, x + Math.cos(a) * 0.45, s.y, z + Math.sin(a) * 0.45, packOf(GUNS[k].ammo!)); if (r() < 0.6) put(GUNS[k].ammo!, x - Math.sin(a) * 0.45, s.y, z + Math.cos(a) * 0.45, packOf(GUNS[k].ammo!)); } }
-  } return out;
+  }
+  if ((rules.gen ?? 1) >= 4) { /* repair kits and cans of fuel, after everything else so that nothing before changes its number */ const l = w.head.spots.filter(s => s.k === 'loot'), q = rng(seed ^ 0x2c1b3c6d); for (let i = 0; i < 22 && l.length; i++) { const s = l.splice(Math.floor(q() * l.length), 1)[0]!, a = q() * 6.283; put(i % 5 < 2 ? 'toolkit' : 'jerry', s.x + Math.cos(a) * 0.5, s.y, s.z + Math.sin(a) * 0.5); } }
+  return out;
 }
 export const kindGroup = (k: string) => isGun(k) ? 'gun' : k in AMMO ? 'ammo' : k in BOMBS ? 'bomb' : k in USES ? 'use' : k in FITS ? 'fit' : /^vest|^helm|^bag/.test(k) ? 'wear' : 'other';
