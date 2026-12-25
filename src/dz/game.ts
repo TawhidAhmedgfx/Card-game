@@ -384,7 +384,7 @@ private sit(m: Man, I: Figure['in']) {
   private faded: Figure | null = null; private camYaw = 0; private tele = 0; private eyeW = 0; private headHid = false;
   // ---- one picture ----
   private frame = (ms: number) => {
-    if (this.stop || this.hidden) return; this.running = true; this.raf = requestAnimationFrame(this.frame); this.o.beat?.(); const want = 1000 / Q.fps; if (ms < this.due - 2) return; this.due = Math.max(this.due + want, ms + want * 0.5); const gap = ms - this.last, t = performance.now(); this.last = ms; if (this.hud.hold) this.input.calm(); this.tick(Math.min(0.05, gap / 1000), gap);
+    if (this.stop || this.hidden) return; this.running = true; this.raf = requestAnimationFrame(this.frame); this.o.beat?.(); const want = 1000 / Q.fps; if (ms < this.due - 2) return; this.due = Math.max(this.due + want, ms + want * 0.5); const gap = Math.max(1, ms - this.last), t = performance.now(); /* the first picture after coming back can carry the time from before: a step backwards would tear the camera away for ever */ this.last = ms; if (this.hud.hold) this.input.calm(); this.tick(Math.min(0.05, gap / 1000), gap);
     if (this.began && !this.cover && !this.styling) { const g = this.guard.picture(performance.now() - t, 1 + this.gl.info.render.calls / 300 + this.figs / 20, gap, want, mine()); if (g === 'less') this.cooler(); else if (g === 'ask' && !this.hud.hot) { this.hud.hot = true; this.poke(); } }
   };
   private due = 0; private guard = new Guard(); private figs = 0; /** something opaque lies over the picture: nobody sees it, so it is not drawn */ cover = false; /** after every picture: whatever lies flat over it is drawn now, not more often */ onFrame: (() => void) | null = null;

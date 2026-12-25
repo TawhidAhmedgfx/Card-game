@@ -24,7 +24,7 @@ export class Lobby {
   head(id: string): [number, number, boolean] { const o = this.all.get(id); if (!o || !o.f.root.visible) return [0, 0, false]; const v = new Vector3(o.f.in.x, o.f.in.y + (o.f.look.sex ? 1.78 : 1.9), o.f.in.z).project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2, true]; }
   /** 30 pictures a second while somebody turns or moves, 15 while they only breathe, none when nobody sees them */
   private frame = (ms: number) => {
-    if (this.stop || this.hidden) { this.going = false; return; } this.raf = requestAnimationFrame(this.frame); const now = `${this.mode}${this.spin.toFixed(2)}${this.zoom.toFixed(2)}${this.gunK}`; if (now !== this.was) { this.was = now; this.hot = this.t + 0.9; } const gap = ms - this.last; if (gap < (this.t < this.hot ? 31 : 64)) return; const dt = Math.min(0.09, gap / 1000); this.last = ms; this.tick(dt);
+    if (this.stop || this.hidden) { this.going = false; return; } this.raf = requestAnimationFrame(this.frame); const now = `${this.mode}${this.spin.toFixed(2)}${this.zoom.toFixed(2)}${this.gunK}`; if (now !== this.was) { this.was = now; this.hot = this.t + 0.9; } const gap = ms - this.last; if (gap >= 0 && gap < (this.t < this.hot ? 31 : 64)) return; const dt = Math.max(0.001, Math.min(0.09, gap / 1000)); this.last = ms; this.tick(dt);
   };
   private wake() { if (this.going || this.hidden || this.stop || !this.ready) return; this.going = true; this.last = performance.now() - 100; this.raf = requestAnimationFrame(this.frame); }
   hide(on: boolean) { this.hidden = on; this.wake(); }
