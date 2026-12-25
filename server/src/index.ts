@@ -5,7 +5,7 @@ import { ACCOUNT, ALL_ON, REACTIONS, dmId, isGroup, type Account, type Call, typ
 import app from '../../app.json';
 import { Social, TABLES } from './social';
 import { DZ_TABLES, Fights } from './dz';
-import { GEN, GENS, type Rules as FightRules } from '../../shared/dz/config';
+import { checkRules, GEN, GENS, type Rules as FightRules } from '../../shared/dz/config';
 import type { Row as FightRow } from '../../shared/dz/match';
 import { Arena, colo, nearTo } from './arena';
 export { Arena };
@@ -129,7 +129,7 @@ export class Hub extends DurableObject<Env> {
       else if (r.k === 'v2') v2 = true;
       else if (r.k === 'off') this.off = { ...ALL_ON, ...JSON.parse(r.v) };
       else if (r.k.startsWith('r:')) { const t = JSON.parse(r.v) as Room; t.id ||= id(8); t.wants ??= []; t.out ??= []; this.rooms.set(t.code, t); } // a match may have begun before an update
-      else if (r.k.startsWith('f:')) { const f = JSON.parse(r.v); if (f.rules) this.fights.rooms.set(f.code, f); else this.sql.exec('DELETE FROM live WHERE k=?', r.k); } // rooms of ঝড় end with version 3
+      else if (r.k.startsWith('f:')) { const f = JSON.parse(r.v); if (f.rules) this.fights.rooms.set(f.code, { ...f, rules: checkRules(f.rules) }); /* a room of an older version learns the new rules */ else this.sql.exec('DELETE FROM live WHERE k=?', r.k); } // rooms of ঝড় end with version 3
       else this.calls.set(r.k.slice(2), JSON.parse(r.v));
     }
     this.code ??= env.GROUP_CODE ? cleanCode(env.GROUP_CODE) : null;
