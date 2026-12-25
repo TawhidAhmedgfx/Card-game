@@ -7,7 +7,7 @@ export interface FightView extends FightInfo { players: Seated[]; arena: string 
 export const isFightCode = (c: string) => /^\d{5}$/.test(c), ROOM_MAX = { squad: 10, custom: 50 } as const;
 export type FightDo =
   | { t: 'fight'; do: 'make'; kind: 'squad' | 'custom'; rules: Partial<Rules>; open: boolean } | { t: 'fight'; do: 'join'; code: string } | { t: 'fight'; do: 'leave' }
-  | { t: 'fight'; do: 'set'; rules?: Partial<Rules>; open?: boolean } | { t: 'fight'; do: 'team'; team: number } | { t: 'fight'; do: 'sit'; on: boolean } | { t: 'fight'; do: 'ready'; on: boolean } | { t: 'fight'; do: 'lead'; uid: string }
+  | { t: 'fight'; do: 'set'; rules?: Partial<Rules>; open?: boolean } | { t: 'fight'; do: 'team'; team: number; /** the host may seat others */ uid?: string } | { t: 'fight'; do: 'mix' } | { t: 'fight'; do: 'swap' } | { t: 'fight'; do: 'sit'; on: boolean } | { t: 'fight'; do: 'ready'; on: boolean } | { t: 'fight'; do: 'lead'; uid: string }
   | { t: 'fight'; do: 'start' } | { t: 'fight'; do: 'cancel' } | { t: 'fight'; do: 'kick'; uid: string } | { t: 'fight'; do: 'share'; convs: string[] } | { t: 'fight'; do: 'invite'; uid: string } | { t: 'fight'; do: 'close'; id: string } | { t: 'fight'; do: 'say'; text: string } | { t: 'fight'; do: 'emo'; i: number };
 export type Past = { at: number; m: MissionId; size: Size; place: number; n: number; kills: number; dmg: number; xp: number; rp: number; win: boolean; hero: HeroId };
 /** what an account remembers about Dead Zone */

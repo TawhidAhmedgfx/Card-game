@@ -1,4 +1,4 @@
-import { AMMO, BOMBS, FITS, GUNS, isGun, LOOT, packOf, USES, type Kind, type Rules } from './config';
+import { duelled, type Mode, AMMO, BOMBS, FITS, GUNS, isGun, LOOT, packOf, USES, type Kind, type Rules } from './config';
 import type { World } from './world';
 /** What lies where. Phone and server make the same list from the same number, so it never has to be sent. */
 export type Thing = { id: number; k: Kind; n: number; x: number; y: number; z: number; fridge?: number; gun?: { ammo: number; fit: string[] } };
@@ -6,8 +6,8 @@ export const rng = (s: number) => { s >>>= 0; return () => { s = (s + 0x6d2b79f5
 const draw = (r: () => number, l: [Kind, number][]) => { let s = 0; for (const x of l) s += x[1]; let v = r() * s; for (const x of l) if ((v -= x[1]) <= 0) return x[0]; return l[0]![0]; };
 export type Fridge = { x: number; y: number; z: number; yaw: number; c: string };
 export const fridgesOf = (w: World): Fridge[] => w.head.spots.filter(s => s.k === 'fridge').map(s => ({ x: s.x, y: s.y, z: s.z, yaw: s.yaw, c: s.n ?? 'w' }));
-export function makeLoot(w: World, seed: number, rules: Pick<Rules, 'guns' | 'mission'> & { gen?: number }): Thing[] {
-  const r = rng(seed ^ 0x5bd1e995), out: Thing[] = [], full = (rules.gen ?? 1) >= 2; if (rules.mission === 'range') return out; const okGun = (k: Kind) => !isGun(k) || rules.guns === 'all' || (rules.guns === 'pistols' ? GUNS[k].k === 'pistol' || GUNS[k].k === 'melee' : rules.guns === 'snipers' ? GUNS[k].k === 'sniper' || GUNS[k].k === 'marksman' || GUNS[k].k === 'melee' : GUNS[k].k === 'melee');
+export function makeLoot(w: World, seed: number, rules: Pick<Rules, 'guns' | 'mission'> & { gen?: number; mode?: Mode }): Thing[] {
+  const r = rng(seed ^ 0x5bd1e995), out: Thing[] = [], full = (rules.gen ?? 1) >= 2; if (rules.mission === 'range' || duelled(rules)) return out; const okGun = (k: Kind) => !isGun(k) || rules.guns === 'all' || rules.guns === 'same' || (rules.guns === 'pistols' ? GUNS[k].k === 'pistol' || GUNS[k].k === 'melee' : rules.guns === 'snipers' ? GUNS[k].k === 'sniper' || GUNS[k].k === 'marksman' || GUNS[k].k === 'melee' : GUNS[k].k === 'melee');
   const usable = rules.guns === 'melee' ? (k: Kind) => !(k in AMMO) && !(k in FITS) : () => true, put = (k: Kind, x: number, y: number, z: number, n = 1, fridge?: number) => { const t: Thing = { id: out.length, k, n, x, y, z }; if (fridge !== undefined) t.fridge = fridge; if (isGun(k)) { const f: string[] = []; if (GUNS[k].fits && r() < 0.14) f.push(GUNS[k].fits![Math.floor(r() * GUNS[k].fits!.length)]!); t.gun = { ammo: Math.round(GUNS[k].mag * (0.4 + r() * 0.6)), fit: f }; } out.push(t); };
   /** a full fridge: things stand side by side on three shelves, plates need the room of two */
   const row = (s: { x: number; y: number; z: number; yaw: number }, n: number, id: number) => { const c = Math.cos(s.yaw), q = Math.sin(s.yaw), left = [4, 4, 4], Y = [0.53, 0.93, 0.06]; for (let i = 0; i < n; i++) { const k = draw(r, LOOT.fridge2), wide = k === 'rice' || k === 'curry' || k === 'khichuri' ? 2 : 1, f = [i % 3, (i + 1) % 3, (i + 2) % 3].find(f => left[f]! >= wide); if (f === undefined) continue; const at = 4 - left[f]! + wide / 2 - 2; left[f]! -= wide; put(k, s.x - q * 0.24 + c * at * 0.115, s.y + Y[f]!, s.z - c * 0.24 - q * at * 0.115, 1, id); } };

@@ -1,6 +1,6 @@
 // Dead Zone: parties, the search for opponents, custom rooms, and what accounts have reached. A match itself runs in its own object, see arena.ts.
 import { bn, L } from '../../shared/cards';
-import { checkRules, dayOf, goalsOf, HEROES, levelOf, MISSIONS, rankOf, RULES, season, SIZES, type HeroId, type Rules, type Style } from '../../shared/dz/config';
+import { checkRules, dayOf, DUEL, duelled, goalsOf, HEROES, levelOf, MISSIONS, rankOf, RULES, season, SIZES, type HeroId, type Rules, type Style } from '../../shared/dz/config';
 import type { Row, Seat } from '../../shared/dz/match';
 import { checkStyle, NEW_CARD, ROOM_MAX, type BoardRow, type Card, type DzDo, type FightDo, type FightInfo, type FightView, type Mine, type Seated } from '../../shared/dz/lobby';
 import { dmId, isGroup, type ToClient } from '../../shared/protocol';
@@ -33,18 +33,20 @@ export class Fights {
     switch (m.do) {
       case 'make': {
         if (h.off.games || h.off.zone) return err('off_games'); if (m.kind !== 'squad' && m.kind !== 'custom') return; h.leaveRoom(uid); await this.leave(uid);
-        let code: string; do code = String(10000 + rnd(90000)); while (this.rooms.has(code)); const rules = checkRules({ ...RULES, ...m.rules, ...(m.kind === 'custom' && { size: 'custom' as const }) });
+        let code: string; do code = String(10000 + rnd(90000)); while (this.rooms.has(code)); const rules = checkRules({ ...RULES, ...m.rules, ...(m.kind === 'custom' ? { size: 'custom' as const } : { mode: 'all' as const }) }); if (rules.mode !== 'all' && h.lowest(new Set([uid])) < 2) return err('need_update');
         const f: Fight = { id: id(8), code, host: uid, kind: m.kind, rules, open: !!m.open, status: 'lobby', players: [this.seated(uid, 0)], out: [], arena: '', tickets: {}, in: [], side: {}, since: 0, empty: 0 }; this.rooms.set(code, f); return this.show(f);
       }
       case 'join': {
         if (h.blocked(`code:${uid}`, 20)) return err('too_many'); const f = this.rooms.get(String(m.code)); if (!f) { h.fail(`code:${uid}`); return err('no_table'); }
-        if (f === r) return this.show(f, false); if (f.out.includes(uid)) return err('shut_out'); if (f.players.length >= ROOM_MAX[f.kind]) return err('fight_full');
-        h.leaveRoom(uid); await this.leave(uid); if (f.status === 'finding') this.idle(f); const t = f.kind === 'custom' ? this.free(f) : 0; f.players.push(this.seated(uid, t)); f.empty = 0; return this.show(f);
+        if (f === r) return this.show(f, false); if (f.out.includes(uid)) return err('shut_out'); if (f.players.length >= ROOM_MAX[f.kind]) return err('fight_full'); if (f.rules.mode !== 'all' && h.lowest(new Set([uid])) < 2) return err('need_update'); if (f.rules.mode !== 'all' && !f.rules.watch && f.players.filter(p => !p.sit).length >= 2 * this.places(f)) return err('fight_full');
+        h.leaveRoom(uid); await this.leave(uid); if (f.status === 'finding') this.idle(f); const t = f.kind === 'custom' ? this.free(f) : 0, q = this.seated(uid, Math.max(0, t)); q.sit = t < 0; f.players.push(q); f.empty = 0; return this.show(f);
       }
       case 'leave': return this.leave(uid);
-      case 'set': if (!r || !boss || !lobby) return; if (m.rules && typeof m.rules === 'object') { r.rules = checkRules({ ...r.rules, ...m.rules }); if (r.kind === 'custom') r.rules.size = 'custom'; } if (typeof m.open === 'boolean') r.open = m.open; return this.show(r);
-      case 'team': { const t = Number(m.team); if (!r || !me || !lobby || r.kind !== 'custom' || !Number.isInteger(t) || t < 0 || t > 49) return; if (r.players.filter(x => x.team === t && !x.sit).length >= 10) return err('team_full'); me.team = t; me.sit = false; return this.show(r, false); }
-      case 'sit': if (!r || !me || !lobby || r.kind !== 'custom' || (m.on && !r.rules.watch)) return; me.sit = !!m.on; return this.show(r, false);
+      case 'set': if (!r || !boss || !lobby) return; if (m.rules && typeof m.rules === 'object') { const was = r.rules; r.rules = checkRules({ ...r.rules, ...m.rules }); if (r.kind === 'custom') r.rules.size = 'custom'; else r.rules.mode = 'all'; if (r.rules.mode !== 'all') { if (h.lowest(new Set(r.players.map(p => p.uid))) < 2) { r.rules = was; return err('old_app'); } if (was.mode === 'all' || was.side !== r.rules.side) this.two(r); } } if (typeof m.open === 'boolean') r.open = m.open; return this.show(r);
+      case 'team': { const t = Number(m.team), two = !!r && r.rules.mode !== 'all', who = typeof m.uid === 'string' && boss ? r!.players.find(p => p.uid === m.uid) : me; if (!r || !who || !lobby || r.kind !== 'custom' || !Number.isInteger(t) || t < 0 || t > (two ? 1 : 49)) return; if (who.team === t && !who.sit) return; if (r.players.filter(x => x.team === t && !x.sit).length >= (two ? this.places(r) : 10)) return err('team_full'); who.team = t; who.sit = false; if (who !== me) who.ready = false; return this.show(r, false); }
+      case 'mix': { if (!r || !boss || !lobby || r.rules.mode === 'all') return; const l = r.players.filter(p => !p.sit); for (let i = l.length - 1; i > 0; i--) { const j = rnd(i + 1); [l[i], l[j]] = [l[j]!, l[i]!]; } const first = rnd(2); l.forEach((p, i) => { p.team = (i + first) % 2; }); return this.show(r, false); }
+      case 'swap': if (!r || !boss || !lobby || r.rules.mode === 'all') return; for (const p of r.players) if (!p.sit) p.team = 1 - p.team; r.rules.names = [r.rules.names[1], r.rules.names[0]]; return this.show(r, false);
+      case 'sit': if (!r || !me || !lobby || r.kind !== 'custom' || (m.on && !r.rules.watch)) return; if (!m.on && r.rules.mode !== 'all') { const t = this.free(r); if (t < 0) return err('team_full'); me.team = t; } me.sit = !!m.on; return this.show(r, false);
       case 'ready': if (!r || !me || !lobby) return; me.ready = !!m.on; return this.show(r, false);
       case 'lead': if (!r || !boss || !r.players.some(p => p.uid === m.uid)) return; r.host = m.uid; return this.show(r);
       case 'kick': { const f = h.isAdmin(uid) ? this.of(m.uid) : r; if (!f || !(f.host === uid || h.isAdmin(uid)) || m.uid === uid || !f.players.some(p => p.uid === m.uid)) return; f.out.push(m.uid); await this.leave(m.uid); return h.to(m.uid, { t: 'err', code: 'kicked' }); }
@@ -59,7 +61,7 @@ export class Fights {
       case 'cancel': if (!r || r.status !== 'finding' || !me) return; { const g = this.group(r).filter(x => x !== r); this.idle(r); this.show(r); for (const x of g) this.show(x, false); } return;
       case 'start': {
         if (!r || !boss || !lobby) return; if (h.off.games || h.off.zone) return err('off_games'); const here = r.players.filter(p => h.here(p.uid)); if (!here.length) return; if (here.some(p => p.uid !== uid && !p.ready)) return err('not_ready');
-        if (r.kind === 'custom') { const play = here.filter(p => !p.sit); if (!play.length) return err('need_two'); if (!MISSIONS[r.rules.mission].pve && !r.rules.bots && new Set(play.map(p => p.team)).size < 2) return err('need_two'); return this.begin([r], err); }
+        if (r.kind === 'custom') { const play = here.filter(p => !p.sit); if (!play.length) return err('need_two'); if (r.rules.mode !== 'all') { if (h.lowest(new Set(here.map(p => p.uid))) < 2) return err('old_app'); if (!r.rules.bots && new Set(play.map(p => p.team)).size < 2) return err('need_two'); return this.begin([r], err); } if (!MISSIONS[r.rules.mission].pve && !r.rules.bots && new Set(play.map(p => p.team)).size < 2) return err('need_two'); return this.begin([r], err); }
         if (MISSIONS[r.rules.mission].pve) return this.begin([r], err); if (here.length > SIZES[r.rules.size].team) return err('too_many_team'); r.status = 'finding'; r.since = Date.now(); for (const x of this.group(r)) this.show(x, x === r); this.watch(); return;
       }
     }
@@ -77,14 +79,19 @@ export class Fights {
     const person = (r: Fight, p: Seated, t: number) => { const k = id(24), slot = seats.length; seats.push({ slot, uid: p.uid, name: h.getUser(p.uid)?.name ?? '', team: p.sit ? 90 + slot : t, bot: false, lv: p.lv, style: p.style, ...(p.sit && { sit: true }) }); r.tickets[p.uid] = k; tickets[k] = slot; if (!p.sit) r.side[p.uid] = t; r.in.push(p.uid); };
     for (const r of go) { r.tickets = {}; r.side = {}; r.in = []; }
     const people = go.flatMap(r => r.players.filter(p => h.here(p.uid)).map(p => ({ r, p })));
-    if (first.kind === 'custom' && !M.pve) { const ids = [...new Set(people.filter(x => !x.p.sit).map(x => x.p.team))].sort((a, b) => a - b); for (const { r, p } of people) person(r, p, ids.indexOf(p.team)); team = ids.length; const size = Math.max(1, ...ids.map(t => people.filter(x => x.p.team === t && !x.p.sit).length)); if (R.bots) while (seats.length < Math.min(M.fighters, Math.max(12, people.length + 8))) { for (let i = 0; i < size; i++) bot(team); team++; } }
+    if (first.kind === 'custom' && R.mode !== 'all') { for (const { r, p } of people) person(r, p, p.team); const have = [0, 1].map(t => people.filter(x => x.p.team === t && !x.p.sit).length), want = R.side || Math.max(...have); if (R.bots) for (const t of [0, 1]) for (let i = have[t]!; i < want; i++) bot(t); /* everybody wears the colour of his team */ for (const s of seats) if (s.team < 2) s.style = { ...s.style, topC: DUEL.cloth[s.team]! }; }
+    else if (first.kind === 'custom' && !M.pve) { const ids = [...new Set(people.filter(x => !x.p.sit).map(x => x.p.team))].sort((a, b) => a - b); for (const { r, p } of people) person(r, p, ids.indexOf(p.team)); team = ids.length; const size = Math.max(1, ...ids.map(t => people.filter(x => x.p.team === t && !x.p.sit).length)); if (R.bots) while (seats.length < Math.min(M.fighters, Math.max(12, people.length + 8))) { for (let i = 0; i < size; i++) bot(team); team++; } }
     else if (M.pve) { for (const { r, p } of people) person(r, p, 0); if (R.bots) while (seats.length < 4) bot(0); }
     else { const size = SIZES[R.size].team; for (const r of go) { const l = r.players.filter(p => h.here(p.uid)); if (!l.length) continue; for (const p of l) person(r, p, team); if (R.bots !== false) for (let i = l.length; i < size; i++) bot(team); team++; } const want = Math.min(M.fighters, 30 + (people.length - 1) * 8); while (seats.length + size <= want || team < 2) { for (let i = 0; i < size; i++) bot(team); team++; } }
     for (const r of go) { r.arena = arena; r.status = 'playing'; r.since = now; for (const p of r.players) p.ready = false; }
     try { await h.arena(arena, h.nearest(new Set(people.map(x => x.p.uid)))).open({ id: arena, seed: crypto.getRandomValues(new Uint32Array(1))[0], rules: { ...R, gen: h.lowest(new Set(people.map(x => x.p.uid))) }, seats, tickets, chat: !h.off.chat }); } catch (e) { console.error('arena did not open', e); for (const r of go) { this.idle(r); this.show(r); } return err('failed'); }
     for (const r of go) { this.show(r); for (const u of r.in) h.pushUser(u); } void h.wake();
   }
-  private free(r: Fight) { for (let t = 0; ; t++) if (!r.players.some(p => p.team === t && !p.sit)) return t; }
+  /** how many fit in one of two teams */
+  private places(r: Fight) { return r.rules.side || DUEL.most; }
+  /** the room now has two teams: everybody gets a place, the first come first; who finds none watches */
+  private two(r: Fight) { const n = [0, 0], most = this.places(r); for (const p of r.players) { if (p.sit) continue; let t = p.team === 1 ? 1 : p.team === 0 ? 0 : n[0]! <= n[1]! ? 0 : 1; if (n[t]! >= most) t = 1 - t; if (n[t]! >= most) { p.sit = true; continue; } p.team = t; n[t]!++; } }
+  private free(r: Fight) { if (r.rules.mode !== 'all') { const n = [0, 1].map(t => r.players.filter(p => p.team === t && !p.sit).length), t = n[0]! <= n[1]! ? 0 : 1; return n[t]! >= this.places(r) ? -1 : t; } for (let t = 0; ; t++) if (!r.players.some(p => p.team === t && !p.sit)) return t; }
   private welcome(r: Fight, by: string, uid: string) { if (r.host === by) r.out = r.out.filter(x => x !== uid); }
   private idle(r: Fight) { r.status = 'lobby'; r.arena = ''; r.tickets = {}; r.in = []; r.side = {}; r.since = 0; for (const p of r.players) p.ready = false; }
   async leave(uid: string) {
@@ -114,10 +121,10 @@ export class Fights {
   }
   /** An arena reports how its match ended. */
   done(arena: string, rows: Row[], R: Rules) {
-    const h = this.h, rooms = [...this.rooms.values()].filter(x => x.arena === arena), winners = rows.filter(x => x.win).length, people = rows.filter(x => x.uid && h.getUser(x.uid)), now = Date.now(), range = R.mission === 'range';
+    const h = this.h, rooms = [...this.rooms.values()].filter(x => x.arena === arena), winners = rows.filter(x => x.win).length, people = rows.filter(x => x.uid && h.getUser(x.uid)), now = Date.now(), range = R.mission === 'range', small = duelled(R);
     if (!range) for (const x of people) {
-      const c = this.card(x.uid!), n = c.n, hero = c.style.hero, add = (k: string, v: number) => { if (v) c.got[k] = (c.got[k] ?? 0) + v; }; n.matches++; n.wins += +x.win; n.top10 += +(x.place <= 10); n.kills += x.kills; n.deaths += +!x.win; n.heads += x.heads; n.dmg += x.dmg; n.revs += x.revs; n.pieces += x.pieces; n.zeds += x.zeds; n.foes += x.foes; n.ms += x.ms; n.topKills = Math.max(n.topKills, x.kills); c.heroes[hero] = (c.heroes[hero] ?? 0) + 1; if (x.gun) c.guns[x.gun] = (c.guns[x.gun] ?? 0) + 1;
-      add('kills', x.kills); add('zeds', x.zeds); add('play', 1); add('metal', x.pieces); add('eat', x.eat); add('heads', x.heads); add('top', +(x.place <= 10)); add('save', x.revs); add('dmg', x.dmg); let more = 0; for (const g of goalsOf(c.day)) if (!c.paid.includes(g.id) && (c.got[g.id] ?? 0) >= g.need) { c.paid.push(g.id); more += g.xp; }
+      const c = this.card(x.uid!), n = c.n, hero = c.style.hero, add = (k: string, v: number) => { if (v) c.got[k] = (c.got[k] ?? 0) + v; }; n.matches++; n.wins += +(x.win && !small); n.top10 += +(x.place <= 10 && !small); n.kills += x.kills; n.deaths += +!x.win; n.heads += x.heads; n.dmg += x.dmg; n.revs += x.revs; n.pieces += x.pieces; n.zeds += x.zeds; n.foes += x.foes; n.ms += x.ms; n.topKills = Math.max(n.topKills, x.kills); c.heroes[hero] = (c.heroes[hero] ?? 0) + 1; if (x.gun) c.guns[x.gun] = (c.guns[x.gun] ?? 0) + 1;
+      add('kills', x.kills); add('zeds', x.zeds); add('play', 1); add('metal', x.pieces); add('eat', x.eat); add('heads', x.heads); add('top', +(x.place <= 10 && !small)); add('save', x.revs); add('dmg', x.dmg); let more = 0; for (const g of goalsOf(c.day)) if (!c.paid.includes(g.id) && (c.got[g.id] ?? 0) >= g.need) { c.paid.push(g.id); more += g.xp; }
       const pub = !MISSIONS[R.mission].pve && R.size !== 'custom', rp = pub ? x.rp : 0; c.xp += x.xp + more; c.rp = Math.max(0, c.rp + rp); c.best = Math.max(c.best, rankOf(c.rp)); c.past.unshift({ at: now, m: R.mission, size: R.size, place: x.place, n: rows.length, kills: x.kills, dmg: Math.round(x.dmg), xp: x.xp + more, rp, win: x.win, hero }); c.past.length = Math.min(20, c.past.length); this.store(c); h.to(x.uid!, { t: 'dz', me: c });
       h.sql.exec('INSERT INTO stats VALUES(?,?,1,?,?,?) ON CONFLICT(uid, game) DO UPDATE SET played=played+1, won=won+excluded.won, points=points+excluded.points, best=MAX(best, excluded.best)', x.uid!, 'jhor', x.win ? 1 : 0, x.score, x.score);
     }
