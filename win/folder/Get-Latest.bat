@@ -1,7 +1,7 @@
 @echo off
 title Dead Zone - notun version ana hocche
 rem Fetches the newest Dead-Zone-Setup.exe and the newest source into this folder. The version before goes to Old. Nothing else here is touched.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$here='%~dp0'.TrimEnd('\'); iex (([IO.File]::ReadAllText('%~f0') -split '(?m)^#PS#\r?$',2)[1])" & if not defined CI pause & exit /b
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$here='%~dp0'.TrimEnd('\'); iex (([IO.File]::ReadAllText('%~f0') -split '(?m)^#PS#\r?$',2)[1])" & (if not defined CI pause) & exit /b
 #PS#
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 $repo = 'TawhidAhmedgfx/Card-game'; $tmp = Join-Path $env:TEMP ('dz-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
