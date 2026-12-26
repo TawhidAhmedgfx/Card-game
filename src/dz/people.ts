@@ -49,7 +49,7 @@ function tuck(low: Part, top: string): Tuck {
   }
   const o = { pos: new BufferAttribute(pos, 4, true), ji: new BufferAttribute(ji, 4), wt: new BufferAttribute(wt, 4, true), gone }; tucks.set(key, o); return o;
 }
-const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`people/${n}.ktx2`, Q.texSkip).catch(e => { console.error(e); return null; }); pics.set(n, t); } return t; };
+const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`people9/${n}.ktx2`).catch(e => { console.error(e); return null; }); pics.set(n, t); } return t; };
 
 /** fetches the pictures of these people before they are shown */
 export const preload = (l: Look[]) => { const t = new Set<string>(); for (const k of l) for (const n of [`body:${k.top}`, `body:${k.bottom}`, `head:${k.face}`, `hair:${k.face}`, ...(k.gear ?? []).map(g => `gear:${g}`)]) { const p = parts!.get(n); if (p) { t.add(`${p.t}.c`); if (Q.normals && p.k !== 'hair') t.add(`${p.t}.n`); } } return Promise.all([...t].map(picture)); };

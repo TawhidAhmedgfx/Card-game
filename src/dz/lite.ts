@@ -80,7 +80,7 @@ void main() {
 	vec3 outgoingLight = diffuseColor.rgb * dzL * RECIPROCAL_PI + totalEmissiveRadiance;
 	#include <opaque_fragment>
 	#ifdef TONE_MAPPING
-	{ vec3 x = gl_FragColor.rgb * toneMappingExposure; x = ( x * ( 2.51 * x + .03 ) ) / ( x * ( 2.43 * x + .59 ) + .14 ); x = max( mix( vec3( dot( x, vec3( .2126, .7152, .0722 ) ) ), x, 1.12 ), 0. ); x = sqrt( min( x, 1. ) ); gl_FragColor.rgb = x * ( 1.1 - .1 * x ); }
+	{ vec3 x = gl_FragColor.rgb * toneMappingExposure; x = ( x * ( 2.51 * x + .03 ) ) / ( x * ( 2.43 * x + .59 ) + .14 ); x = max( mix( vec3( dot( x, vec3( .2126, .7152, .0722 ) ) ), x, 1.03 ), 0. ); x = sqrt( min( x, 1. ) ); gl_FragColor.rgb = x * ( 1.1 - .1 * x ); }
 	#else
 	#include <colorspace_fragment>
 	#endif

@@ -21,13 +21,14 @@ const list = (): Plugin => ({
 const dzNames = () => readdirSync('dzpack', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).replaceAll('\\', '/').slice(7)).filter(n => n !== 'people.json').sort();
 const dzPart = (kind: string) => { let total = 0; const files = Object.fromEntries(dzNames().filter(n => (/^(fine|songs)\//.exec(n)?.[1] ?? '') === kind).map(n => { const d = readFileSync(`dzpack/${n}`); total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return { total, files }; };
 const dzList = JSON.stringify({ v: pkg.version, ...dzPart(''), extra: dzPart('fine'), songs: dzPart('songs') }); // extra: pictures for close up, only High and Ultra fetch them. songs: come after the game
+/** Phones that still have 3.8 or older ask for files.json and find there what they know: their own files lie in dzold/ and stay. From 3.9 on the list is list9.json. */
 /** The large files of Dead Zone. The server offers them under /dz; they are not in the list above, so the app and its updates stay small. */
 const deadzone = (): Plugin => {
   return {
     name: 'dead-zone',
-    configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'files.json') return void r.end(dzList); if (!existsSync(`dzpack/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`dzpack/${n}`)); }); },
+    configureServer(s) { s.middlewares.use('/dz', (q, r, next) => { const n = q.url!.split('?')[0]!.slice(1); if (n === 'list9.json') return void r.end(dzList); const at = existsSync(`dzpack/${n}`) ? 'dzpack' : 'dzold'; if (!existsSync(`${at}/${n}`)) return next(); if (n.endsWith('.js')) r.setHeader('content-type', 'text/javascript'); if (n.endsWith('.wasm')) r.setHeader('content-type', 'application/wasm'); r.end(readFileSync(`${at}/${n}`)); }); },
     generateBundle(_, b) { for (const k of Object.keys(b)) if (k.includes('basis_transcoder')) delete b[k]; },  // the pack brings its own
-    closeBundle() { cpSync('dzpack', 'dist/dz', { recursive: true, filter: f => !f.endsWith('people.json') }); writeFileSync('dist/dz/files.json', dzList); },
+    closeBundle() { for (const d of ['dzold', 'dzpack']) cpSync(d, 'dist/dz', { recursive: true, filter: f => !f.endsWith('people.json') }); writeFileSync('dist/dz/list9.json', dzList); },
   };
 };
 export default defineConfig({

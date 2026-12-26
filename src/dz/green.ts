@@ -34,7 +34,7 @@ export const KINDS: ((lod: number) => Grow)[] = [
   l => { const g = crown(97, 8.2, 3.4, 8.8, 4.3, 0.95, 'bark', 3, 250, 3.1, l, 10), R = rng(5); for (let i = 0; i < (l ? 6 : 26); i++) { const a = R() * 6.283, r = 1.2 + R() * 4.6, x = Math.cos(a) * r, z = Math.sin(a) * r; g.limb([[x, -0.2, z], [x * 0.96, 2.6, z * 0.96], [x * 0.88, 5.6, z * 0.88]], 0.05 + R() * 0.09, 0.03, 4); } return g; }];
 const SIZE = [6, 7, 6.2, 5.4, 3, 2.6, 5, 0.9, 10], TALL = [9, 14.4, 10.2, 12.4, 11, 4.4, 10.2, 1.3, 13.4];
 let atlas: Texture | null = null;
-export async function loadLeaves() { return atlas ??= await texture('leaves.ktx2', Q.texSkip); }
+export async function loadLeaves() { return atlas ??= await texture('leaves9.ktx2'); }
 const SWAY = 'float a = uTime * 1.3 + instanceMatrix[3].x * .35 + instanceMatrix[3].z * .3; transformed.x += (sin(a + position.y * .6) * .035 + sin(a * 2.7 + position.x * 3. + position.z * 2.) * .022) * ao.y * uWind; transformed.y += sin(a * 2.1 + position.x * 2.) * .014 * ao.y * uWind;';
 export class Green {
   root = new Group(); still: Mesh[] = []; private sets: { list: number[]; lod: { w: InstancedMesh | null; l: InstancedMesh }[]; far: number }[] = []; private board!: InstancedMesh; private last = new Vector3(1e9, 0, 0); private T: Float32Array; private mw!: Material; private ml!: Material; private rt!: WebGLRenderTarget; private grass!: Mesh<InstancedBufferGeometry, ShaderMaterial>; private patches = new Map<number, Float32Array>(); private gl = new Vector3(1e9, 0, 0); private M = new Matrix4(); private dir = new Vector3(); private L: number[] = [0, 0, 0, 0, 0]; private il: Float32Array;

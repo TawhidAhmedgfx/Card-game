@@ -1,6 +1,6 @@
 import { hyp } from './num'; import type { RoadInfo } from '../../shared/dz/world'; import { zoneAt } from '../../shared/dz/match'; import { ATTACK, MISSIONS } from '../../shared/dz/config'; import type { Game, Man } from './game'; import { emblem } from './rich'; import { MACHINES } from '../../shared/dz/places'; import { SHOPS } from '../../shared/dz/config'; import { FLIES, HELIPADS } from '../../shared/dz/car'; import { STRIP, type CarK } from '../../shared/dz/drive'; import { blobUrl } from './pack';
 /** The town from above: the small map in the corner and the big one with zoom, pins and a way along the roads. */
-let pic: HTMLImageElement | null = null; export const loadMap = async () => { if (pic) return; const i = new Image(); i.src = await blobUrl('map.webp'); await i.decode(); pic = i; };
+let pic: HTMLImageElement | null = null; export const loadMap = async () => { if (pic) return; const i = new Image(); i.src = await blobUrl('map9.webp'); await i.decode(); pic = i; };
 const HALF = 512, PINC = ['#ffc531', '#5fd0ff', '#7dff8a', '#ff9d5c', '#d99bff', '#ff8fb8', '#9df0e0', '#e8e37a', '#a9b8ff', '#ffb3a0'];
 // ---- the way along the roads ----
 type Knot = { x: number; z: number; to: { k: number; d: number }[] }; let net: Knot[] | null = null;

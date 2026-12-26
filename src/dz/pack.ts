@@ -1,4 +1,4 @@
-import { isPc } from '../native'; import { Camera, CompressedArrayTexture, RGBA_ASTC_4x4_Format, RGBA_BPTC_Format, RGBA_ETC2_EAC_Format, RGBA_S3TC_DXT5_Format, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
+import { isPc } from '../native'; import { Camera, CompressedArrayTexture, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
@@ -11,16 +11,16 @@ export const setBase = (server: string) => { base = `${server}/dz`; };
 let near: ((n: string) => string) | null = null; export const setSource = (f: ((n: string) => string) | null) => { near = f; };
 const sum = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 /** a file of mine, for somebody in the same hotspot */
-export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match(LIST); if (n === 'files.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!where(n)) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
+export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match(LIST); if (n === 'list9.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!where(n)) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
 /** the list itself is kept beside the files; our window on a PC has an address of its own kind, which the browser does not keep things under */ const LIST = isPc ? 'https://dead-zone.local/list' : 'list';
 const where = (n: string) => list!.files[n] ?? list!.extra?.files[n] ?? list!.songs?.files[n], url = (n: string) => `${base}/${n}?${where(n)![1]}`;
 const shelf = async () => { try { return await caches.open(SHELF); } catch { return null; } };  // no cache storage: files then live only as long as the page
 
 export async function plan(): Promise<{ total: number; have: number }> {
   const c = await shelf();
-  try { const r = await fetch(`${base}/files.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); list = await r.json() as Files; await c?.put(LIST, new Response(JSON.stringify(list))); }
+  try { const r = await fetch(`${base}/list9.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); list = await r.json() as Files; await c?.put(LIST, new Response(JSON.stringify(list))); }
   catch (e) {
-    const old = await (await c?.match(LIST))?.arrayBuffer(); let own = old && await sum(old) === __DZLIST__ ? old : null; if (!own && near) try { const b = await (await fetch(near('files.json'))).arrayBuffer(); if (await sum(b) === __DZLIST__) { own = b; await c?.put(LIST, new Response(b.slice(0))); } } catch (x) { console.error('the list of the host', x); }
+    const old = await (await c?.match(LIST))?.arrayBuffer(); let own = old && await sum(old) === __DZLIST__ ? old : null; if (!own && near) try { const b = await (await fetch(near('list9.json'))).arrayBuffer(); if (await sum(b) === __DZLIST__) { own = b; await c?.put(LIST, new Response(b.slice(0))); } } catch (x) { console.error('the list of the host', x); }
     const b = own ?? old; if (!b) throw e; list = JSON.parse(new TextDecoder().decode(b)) as Files;
   }
   let have = 0; const keys = new Set((await c?.keys())?.map(k => k.url) ?? []), got = (n: string) => ready.has(n) || keys.has(new URL(url(n), location.href).href);
@@ -66,24 +66,13 @@ export async function open<T>(n: string): Promise<{ head: T; at: number; buf: Ar
   const k = new DataView(b).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, k))) as T, at: 4 + k, buf: b };
 }
 /** The decoder of the pictures comes from the shelf like everything else, so practice works without the internet. */
-let second: (() => KTX2Loader) | null = null;
-export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await Promise.all([blobUrl('basis/basis_transcoder.js'), blobUrl('basis/basis_transcoder.wasm')]), m = new LoadingManager(); m.setURLModifier(u => u.endsWith('basis_transcoder.js') ? js : u.endsWith('basis_transcoder.wasm') ? wasm : u); ktx?.dispose(); ktx = new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(gl); second = () => new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(1).detectSupport(gl); }
+export async function useRenderer(gl: WebGLRenderer) { const [js, wasm] = await Promise.all([blobUrl('basis/basis_transcoder.js'), blobUrl('basis/basis_transcoder.wasm')]), m = new LoadingManager(); m.setURLModifier(u => u.endsWith('basis_transcoder.js') ? js : u.endsWith('basis_transcoder.wasm') ? wasm : u); ktx?.dispose(); ktx = new KTX2Loader(m).setTranscoderPath('/basis/').setWorkerLimit(2).detectSupport(gl); }
 const sharpness = (n: string) => /^(town|fine)/.test(n) ? Q.aniso : Math.min(4, Q.aniso), shown = new Map<string, { t: CompressedTexture; skip: number }>();
 /** skip = how many of the sharpest sizes to leave out, for phones with little memory */
 export async function texture(n: string, skip = 0): Promise<Texture> {
   const b = await raw(n), t = await new Promise<CompressedTexture | CompressedArrayTexture>((ok, no) => ktx!.parse(b, x => ok(x as CompressedTexture), no));
   if (skip && t.mipmaps && t.mipmaps.length > skip + 3) { t.mipmaps = t.mipmaps.slice(skip); const m = t.mipmaps[0]!; t.image.width = m.width; t.image.height = m.height; }
   t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = sharpness(n); t.needsUpdate = true; if (!shown.has(n)) shown.set(n, { t, skip }); return t;
-}
-const mended = new WeakSet<object>();
-/** Better packed pictures take the places `at` in a stack that is in use already. Both have to be of the kind the graphics chip has got. */
-export async function mend(t: Texture, n: string, at: number[]) {
-  const a = t as CompressedArrayTexture, ms = a.mipmaps; if (!second || !ms?.length || mended.has(ms)) return; const kind = ({ [RGBA_ASTC_4x4_Format]: 'astcSupported', [RGBA_ETC2_EAC_Format]: 'etc2Supported', [RGBA_BPTC_Format]: 'bptcSupported', [RGBA_S3TC_DXT5_Format]: 'dxtSupported' } as Record<number, string>)[a.format]; if (!kind) return;
-  const k = second(), c = (k as unknown as { workerConfig: Record<string, boolean> }).workerConfig; for (const f of Object.keys(c)) if (f.endsWith('Supported')) c[f] = f === kind;
-  try {
-    const b = await raw(n), x = await new Promise<CompressedArrayTexture>((ok, no) => k.parse(b, y => ok(y as CompressedArrayTexture), no)); if (x.format !== a.format || a.mipmaps !== ms) return; const N = a.image.depth;
-    for (const m of ms) { const s = x.mipmaps.find(q => q.width === m.width); if (!s) continue; const l = m.data.length / N; if (s.data.length !== l * at.length) return console.warn('mend', n, m.width); at.forEach((to, i) => { (m.data as Uint8Array).set((s.data as Uint8Array).subarray(i * l, (i + 1) * l), to * l); }); } mended.add(ms); t.needsUpdate = true;
-  } finally { k.dispose(); }
 }
 /** Another quality was chosen: every picture in use gets the size and the sharpness of that level, in its old place. */
 export async function retexture(go: () => boolean) {

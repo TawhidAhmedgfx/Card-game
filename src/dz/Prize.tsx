@@ -14,7 +14,7 @@ export function PrizePic({ k, id, w = 72, dim }: { k: PrizeK; id: string | numbe
 }
 /** the place behind a profile: pictures of the town, and two patterns drawn here */
 export function Back({ id, className, children }: { id: string; className?: string; children?: ReactNode }) {
-  const file = id === 'yard' ? 'lobby.webp' : id === 'alpona' || id === 'jamdani' ? '' : `back-${id}.webp`, [u, setU] = useState(''); useEffect(() => { let on = true; setU(''); if (file) void blobUrl(file).then(x => { if (on) setU(x); }).catch(() => {}); return () => { on = false; }; }, [file]);
+  const file = id === 'yard' ? 'lobby9.webp' : id === 'alpona' || id === 'jamdani' ? '' : `back9-${id}.webp`, [u, setU] = useState(''); useEffect(() => { let on = true; setU(''); if (file) void blobUrl(file).then(x => { if (on) setU(x); }).catch(() => {}); return () => { on = false; }; }, [file]);
   return <span className={cx('relative block overflow-hidden', className)} style={{ background: file ? `#4d5a58 ${u ? `url(${u})` : ''} 50% 60% / cover` : id === 'alpona' ? '#9c2f24' : '#efe6d2' }}>{!file && (id === 'alpona' ? <Alpona /> : <Jamdani />)}{children}</span>;
 }
 /** white rice-paste drawing on a red floor, as it is painted before a feast */

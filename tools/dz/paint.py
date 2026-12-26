@@ -1,7 +1,7 @@
 """The painted surfaces of the town since 3.9: 50 layers in the order of shared/dz/layers.json, all drawn by this script, no photos. Large clean shapes, light from above painted in, soft and few details.
-python3 tools/dz/paint.py <folder for the pictures>   then tools/dz/paint.sh packs them. Every picture repeats without a seam."""
+python3 tools/dz/paint.py <folder for the pictures> [2 for the large ones of Ultra]   then tools/dz/paint.sh packs them. Every picture repeats without a seam."""
 import sys, os, json, cv2, numpy as np
-S = 512; OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/paint'; os.makedirs(OUT, exist_ok=True); Y, X = np.mgrid[0:S, 0:S].astype(np.float32) / S; R = np.random.default_rng(7)
+Z = int(sys.argv[2]) if len(sys.argv) > 2 else 1; S = 512 * Z; OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/paint'; os.makedirs(OUT, exist_ok=True); Y, X = np.mgrid[0:S, 0:S].astype(np.float32) / S; R = np.random.default_rng(7)
 hexc = lambda h: np.float32([int(h[i:i + 2], 16) for i in (0, 2, 4)])
 def soft(cells, seed, octaves=2):
     """soft noise without a seam, about -1..1"""
@@ -15,7 +15,7 @@ def mix(a, b, k): k = np.clip(k, 0, 1)[..., None]; return a * (1 - k) + b * k
 def step(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def wall(c, seed, big=.05, small=.018, grad=.03):
     """painted plaster: nearly one colour, large soft clouds, a few brush strokes"""
-    g = np.pad(np.random.default_rng(seed).standard_normal((32, 8)).astype(np.float32), ((2, 2), (2, 2)), 'wrap'); br = cv2.resize(g, (12 * 64, 36 * 16), interpolation=cv2.INTER_CUBIC)[32:32 + S, 128:128 + S]  # the strokes of a wide brush
+    g = np.pad(np.random.default_rng(seed).standard_normal((32, 8)).astype(np.float32), ((2, 2), (2, 2)), 'wrap'); br = cv2.resize(g, (12 * 64 * Z, 36 * 16 * Z), interpolation=cv2.INTER_CUBIC)[32 * Z:32 * Z + S, 128 * Z:128 * Z + S]  # the strokes of a wide brush
     return light(flat(c), soft(3, seed) * big + soft(16, seed + 1) * small + br * .012)
 def bricks(rows, cols, cs, mortar, seed, gap=.06, round_=.18, var=.09):
     """clean bricks: rounded, a light upper edge, a dark lower one"""
@@ -35,7 +35,7 @@ def boards(n, cs, seed, across=False, gap=.05, grain=.05, nails=False):
     line = np.sin((f * 9 + .35 * np.sin(v * 6.283 * 1 + ph)) * k + ph) ** 8; img = light(img, -line * grain + soft(4, seed + 3) * .03); e = step(gap * 1.2, gap * 2.6, f); img = light(img, (1 - e) * .16 * step(gap * .4, gap, f)); img = mix(flat('2a1c14') if True else img, img, step(0, gap * .7, f) * step(0, gap * .7, 1 - f)); img = light(img, -.12 * step(1 - gap * 3, 1 - gap, f))
     if nails:
         for i in range(n):
-            for y in (.06, .56): p = (int((i + .5) / n * S), int(y * S)); cv2.circle(img, p[::-1] if across else p, 3, [float(q) for q in col[i] * .55], -1, cv2.LINE_AA)
+            for y in (.06, .56): p = (int((i + .5) / n * S), int(y * S)); cv2.circle(img, p[::-1] if across else p, 3 * Z, [float(q) for q in col[i] * .55], -1, cv2.LINE_AA)
     return img
 def waves(n, c, seed, across=False, dark=.34):
     """corrugated sheet"""
@@ -50,11 +50,11 @@ def blobs(img, c, seed, cells, lo, hi, k=1.): return mix(img, flat(c), step(lo, 
 def dots(img, n, cs, seed, r0, r1, shade=True):
     r = np.random.default_rng(seed); big = 2; can = cv2.resize(img, (S * big, S * big), interpolation=cv2.INTER_LINEAR)
     for _ in range(n):
-        x, y, q = r.uniform(0, S * big), r.uniform(0, S * big), r.uniform(r0, r1) * big; c = hexc(cs[r.integers(len(cs))]) * r.uniform(.94, 1.06); a = r.uniform(0, 180); e = r.uniform(.65, 1)
+        x, y, q = r.uniform(0, S * big), r.uniform(0, S * big), r.uniform(r0, r1) * big * Z; c = hexc(cs[r.integers(len(cs))]) * r.uniform(.94, 1.06); a = r.uniform(0, 180); e = r.uniform(.65, 1)
         for ox in (-S * big, 0, S * big):
             for oy in (-S * big, 0, S * big):
                 p = (int(x + ox), int(y + oy)); 
-                if not (-60 < p[0] < S * big + 60 and -60 < p[1] < S * big + 60): continue
+                if not (-60 * Z < p[0] < S * big + 60 * Z and -60 * Z < p[1] < S * big + 60 * Z): continue
                 if shade: cv2.ellipse(can, (p[0], p[1] + int(q * .28)), (int(q), int(q * e)), a, 0, 360, [float(v) for v in c * .62], -1, cv2.LINE_AA)
                 cv2.ellipse(can, p, (int(q), int(q * e)), a, 0, 360, [float(v) for v in c], -1, cv2.LINE_AA)
     return cv2.resize(can, (S, S), interpolation=cv2.INTER_AREA)
@@ -62,9 +62,9 @@ def blades(img, n, cs, seed, l0, l1, w=2):
     """short strokes of grass, all leaning a little differently"""
     r = np.random.default_rng(seed); big = 2; can = cv2.resize(img, (S * big, S * big), interpolation=cv2.INTER_LINEAR)
     for _ in range(n):
-        x, y, l, a = r.uniform(0, S * big), r.uniform(0, S * big), r.uniform(l0, l1) * big, r.uniform(-.7, .7); c = [float(v) for v in hexc(cs[r.integers(len(cs))])]; dx, dy = np.sin(a) * l, -np.cos(a) * l
+        x, y, l, a = r.uniform(0, S * big), r.uniform(0, S * big), r.uniform(l0, l1) * big * Z, r.uniform(-.7, .7); c = [float(v) for v in hexc(cs[r.integers(len(cs))])]; dx, dy = np.sin(a) * l, -np.cos(a) * l
         for ox in (-S * big, 0, S * big):
-            for oy in (-S * big, 0, S * big): cv2.line(can, (int(x + ox), int(y + oy)), (int(x + ox + dx), int(y + oy + dy)), c, w * big // 2, cv2.LINE_AA)
+            for oy in (-S * big, 0, S * big): cv2.line(can, (int(x + ox), int(y + oy)), (int(x + ox + dx), int(y + oy + dy)), c, w * big * Z // 2, cv2.LINE_AA)
     return cv2.resize(can, (S, S), interpolation=cv2.INTER_AREA)
 def worn(base, under, seed, share=.9):
     """paint that has come off in a few places with a clean edge; what is below shows"""
@@ -93,10 +93,10 @@ P['field'] = blades(leafy('8fae3e', 87, .05), 1500, ['a9c84e', '7f9f35', 'c0d860
 P['glass'] = flat('22303c'); P['dark'] = flat('17181c')
 names = [l['n'] for l in json.load(open(os.path.join(os.path.dirname(__file__), '../../shared/dz/layers.json')))]
 def check():
-    k = 32; t = (np.arange(S) % (2 * k)) < k; g = np.full((S, S), 240., np.float32); g[t] -= 58; g[:, t] -= 58; return np.dstack([g] * 3)
+    k = 32 * Z; t = (np.arange(S) % (2 * k)) < k; g = np.full((S, S), 240., np.float32); g[t] -= 58; g[:, t] -= 58; return np.dstack([g] * 3)
 P['check'] = check(); sheet = []; info = {}
 for i, n in enumerate(names):
     if n in P: im = P[n].clip(0, 255).astype(np.uint8)[:, :, ::-1]
-    else: im = cv2.resize(cv2.imread(f'/home/claude/dz/lay/a{i}.png'), (1024, 1024), interpolation=cv2.INTER_AREA)
+    else: im = cv2.resize(cv2.imread(f'/home/claude/dz/lay/a{i}.png'), (S, S), interpolation=cv2.INTER_AREA)
     cv2.imwrite(f'{OUT}/a{i}.png', im); info[n] = [round(float(v), 3) for v in ((im[:, :, ::-1].reshape(-1, 3).mean(0) / 255) ** 2.2)]; t = cv2.resize(im, (200, 200), interpolation=cv2.INTER_AREA); cv2.putText(t, n, (6, 18), 0, .5, (0, 0, 0), 3); cv2.putText(t, n, (6, 18), 0, .5, (255, 255, 255), 1); sheet.append(t)
 json.dump(info, open(f'{OUT}/avg.json', 'w')); sheet += [np.zeros((200, 200, 3), np.uint8)] * (-len(sheet) % 10); cv2.imwrite(f'{OUT}/sheet.jpg', np.vstack([np.hstack(sheet[k:k + 10]) for k in range(0, len(sheet), 10)]))
