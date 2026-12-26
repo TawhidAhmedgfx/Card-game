@@ -1,0 +1,2 @@
+# name file kind fps      recorded motions added in 3.7
+jab punch-jab once 30
