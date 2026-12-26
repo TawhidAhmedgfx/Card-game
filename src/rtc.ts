@@ -3,7 +3,7 @@
 import type { VoiceMember } from '../shared/protocol';
 import { t } from './i18n';
 import { callAudio } from './native';
-import { audio, voiceHush } from './sound';
+import { audio, keepSound, voiceHush } from './sound';
 import { get, say, sendBytes, set, toast } from './store';
 
 interface Peer { pc: RTCPeerConnection; stream: MediaStream; el: HTMLAudioElement; first: boolean; wait: RTCIceCandidateInit[]; meter?: AnalyserNode; relay: boolean; late?: ReturnType<typeof setTimeout>; next: number; heard: number }
@@ -22,10 +22,13 @@ class Voice {
     try { this.mic = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks()[0]; }
     catch { toast(t('noMic')); set({ mic: false }); }
     if (get().voiceCh !== ch) { this.mic?.stop(); this.mic = null; return; } // left while the permission box was open
-    if (this.mic) callAudio(true, get().speaker); // now that the microphone is allowed, it may also run in the background
+    if (this.mic) this.route(ch); // now that the microphone is allowed, it may also run in the background
     if (video) await this.openCam();
     this.tell(); this.meterTimer = setInterval(() => this.measure(), 200);
   }
+  /** The browser changes the way of the sound itself when the microphone opens, sometimes to the small earpiece. We ask for ours again after it, and when headphones come or go. */
+  private route(ch: string) { for (const ms of [0, 700, 2500]) setTimeout(() => { if (get().voiceCh !== ch) return; callAudio(true, get().speaker); keepSound(); }, ms); }
+  devices = () => { const ch = get().voiceCh; if (ch) this.route(ch); else keepSound(); };
   private tell() { const s = get(); say({ t: 'voice', ch: s.voiceCh, mic: s.mic, cam: s.cam }); }
   /** After a dropped connection: same channel, new introductions. */
   rejoin() { for (const id of [...this.peers.keys()]) this.drop(id); this.tell(); }
@@ -176,4 +179,5 @@ export function decode(b: Uint8Array): Int16Array {
   return out;
 }
 export const voice = new Voice();
+navigator.mediaDevices?.addEventListener?.('devicechange', voice.devices);
 if (location.hostname === 'localhost' && location.port) (globalThis as any).__voice = voice; // for tests
