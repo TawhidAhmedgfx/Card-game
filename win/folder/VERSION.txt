@@ -1,8 +1,8 @@
-Dead Zone 3.8.0
+Dead Zone 3.9.0
 27 December 2026
 
-1. Puro engine halka: ager theke onek kom kaj kore, 2 GB RAM er phone-er jonno banano
-2. Graphics ekhon 3 ta: Smooth, Standard, Ultra. Prothom bar game nijei 2 second test kore bechhe ney
-3. Dewaler pechone ja dekha jay na ta ar aka hoy na, shohor tukro tukro kore memory-te ashe
-4. Prothom guli, dhoa ba gari ashle ar atke jabe na
-5. FPS shoman thake: phone na parle dhire dhire kome, jhatka dey na
+1. Puro notun look: hate aka porishkar rong, nil akash, holud golapi firoza bari, sob Bangladeshi
+2. Prothom download ekhon prai 25 MB (age prai 43 MB), purano file nije nije muche jay
+3. Manush ar shotru din-raat duitatei bhalo dekha jay
+4. Lobby, Home, map ar profile-er chobi notun
+5. Gari halka, ager moto shob cholche

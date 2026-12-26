@@ -135,6 +135,12 @@ What stands above about four levels, relief and shadow pictures ("Pictures (3.1.
 - A phone tells the referee what it can carry (`ready`), a weak one leads fewer guards.
 - Not done: near shadows of people on Ultra; it has round ones too.
 
+## The painted look (3.9)
+- **Surfaces:** `tools/dz/paint.py` draws all 50 surfaces of the town, `paint.sh` packs them. No photos any more. 512 points a side for everybody (`town9.ktx2`), 1024 for Ultra (`fine/town9.ktx2`, fetched only then). Brightness per surface in `shared/dz/layers.json` comes from `avg.json` of the same script.
+- **People and leaves:** `people9.py` smooths and strengthens the pictures of bodies and clothes (nobody lost anything), `leaves9.py` draws the leaves. Facade colours: `tools/dz/town/houses.ts`. Sky and clouds: `look.ts`.
+- **Fewer corners:** `coarse()` in `metal.ts` joins points that lie closer than a few centimetres; `cellOf` in `cars.ts` says how close. Vehicles farther than 16 m are one shape.
+- **Two lists:** `dzpack/` is what 3.9 needs, its list is `list9.json`. `dzold/` holds the files that only 3.8 and older need, and `dzold/files.json`, their frozen list. Both are put online under `/dz/`, so an older app goes on working until it has updated. New pictures get new names (`…9`), never the name of an old file. After the update the phone deletes what is not in its own list.
+
 ## Dead Zone for Windows (3.7, folder `win/`)
 - The same page as on the phones in a window of its own (Electron, installer NSIS): `Shell.pc()` in `preload.cjs` makes `isPc` in `native.ts` true, then only sign-in and Dead Zone are shown. Same server, account and matches.
 - Updates: `win/web.cjs` does what `Web.java` does on the phones: list `files.json`, mark `files.sig` (public key `win/key.pem`), only changed files, kept by SHA-256; a version that does not say `ready` within 40 seconds goes away and the one before comes back. A new installer is needed only when something in `win/` changes.
@@ -185,7 +191,7 @@ Again for 3.1.1, whole picture on the same screen, milliseconds of the software 
 About 900 requests for one person and one hour, so 100,000 a day are about 110 person-hours (3.5: 923 requests, 108 hours). Game code of one picture with 50 fighters: 1.4 ms on the test machine. Drawing was never measured on a real phone.
 
 ## Rebuild the big files
-Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, `people.py`, `anims.py`, `quilt.py`, `layers.py`, `guns.py`, `leaves.py`, `signs.py`, `town/make.sh` (2 minutes), `sounds.py`. The map picture is a photo of the town from above, taken in the browser.
+Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, `people.py`, `people9.py`, `anims.py`, `paint.py` and `paint.sh`, `guns.py`, `leaves9.py`, `signs.py`, `town/make.sh` (2 minutes), `sounds.py`. The map picture is a photo of the town from above, taken in the browser.
 
 ## Not done
 - Real numbers from phones: heat, memory, frames a second.

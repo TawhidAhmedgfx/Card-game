@@ -9,7 +9,7 @@ INSTALL
 
 KHELA
 - Phone-er Plaxo account-er naam ar PIN diye login koro. Ekbar korlei hobe. Level, bondhu, jama shob same.
-- Prothom bar game-er file (prai 43 MB) nije nije namabe. Tarpor net charao "Eka khelo" chole.
+- Prothom bar game-er file (prai 25 MB) nije nije namabe. Tarpor net charao "Eka khelo" chole.
 - F11 = full screen. Shob key dekhte: Settings > Key.
 - PC ar phone ek match-e khelte pare.
 - Game slow lagle: Settings > Graphics > Smooth.
