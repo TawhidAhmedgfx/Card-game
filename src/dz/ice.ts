@@ -19,14 +19,14 @@ function cracks() {
   const L = [layer(1, 1.6), layer(4, 3.4), layer(7, 4.2)], g = Array.from({ length: 17 * 17 }, () => r()), at = (x: number, y: number) => g[(y % 16) * 17 + x % 16]!; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, u = x / 16, v = y / 16, a = u | 0, b = v | 0, f = u - a, h = v - b, n = (at(a, b) * (1 - f) + at(a + 1, b) * f) * (1 - h) + (at(a, b + 1) * (1 - f) + at(a + 1, b + 1) * f) * h; for (let k = 0; k < 3; k++) out[i + k] = L[k]![i]!; out[i + 3] = 60 + 190 * n; }
   const t = new CanvasTexture(new ImageData(out, N, N) as never); t.premultiplyAlpha = false; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t;
 }
-let shape: BufferGeometry | null = null, skin: MeshStandardMaterial | MeshLambertMaterial | null = null; const form = () => shape ??= piece();
+let shape: BufferGeometry | null = null, skin: (MeshStandardMaterial | MeshLambertMaterial | undefined)[] = []; const form = () => shape ??= piece();
 function material() {
-  if (skin) return skin; const map = cracks(), m = Q.pbr ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0 }) : new MeshLambertMaterial({ vertexColors: true });
+  const pbr = Q.pbr, old = skin[+pbr]; if (old) return old; const map = cracks(), m = Q.pbr ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0 }) : new MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = s => { s.uniforms.uIce = { value: map }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 ice; varying vec3 vIce;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIce = vec3(position.x * .7 + position.z * .2 + ice.y, position.y, ice.x);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIce; uniform sampler2D uIce;').replace('#include <color_fragment>', `#include <color_fragment>
-vec4 K = texture2D(uIce, vIce.xy); float cr = max(max(step(.5, vIce.z) * K.r, step(1.5, vIce.z) * K.g), step(2.5, vIce.z) * K.b), fr = smoothstep(.35, .8, K.a), rim = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.);
+vec4 K = texture2D(uIce, vIce.xy); float cr = max(max(step(.5, vIce.z) * K.r, step(1.5, vIce.z) * K.g), step(2.5, vIce.z) * K.b), fr = smoothstep(.35, .8, K.a), rim = ${pbr ? 'pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.)' : '(vDzF.y - 1.) / 3.'};
 diffuseColor.rgb = mix(diffuseColor.rgb * (.8 + .24 * fr), vec3(.8, .92, .98), clamp(fr * .16 + rim * .4, 0., .6)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .97, 1.), smoothstep(.1, .45, cr) * .85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.015, .07, .14), .9 * smoothstep(.5, .9, cr)); diffuseColor.rgb *= 1. - .1 * max(0., vIce.z - .5);`).replace('#include <lights_fragment_begin>', 'dzSky = .6; dzSpec = .9;\n#include <lights_fragment_begin>'); };
-  m.customProgramCacheKey = () => 'icewall'; return skin = m;
+  m.customProgramCacheKey = () => `icewall${pbr}`; return skin[+pbr] = m;
 }
 /** the small one that lies on the ground */
 export function iceItem() { const g = new BufferGeometry().copy(form()), n = g.attributes.position!.count; g.scale(0.36, 0.3, 0.12); g.setAttribute('ice', new Float32BufferAttribute(new Float32Array(n * 2), 2)); const m = new Mesh(g, material()); m.castShadow = true; return m; }

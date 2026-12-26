@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, Sphere, Vector3, Vector4, type Material } from 'three';
+import { LIGHT, lightBy, ONE, ONE_LIGHT } from './lite'; import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, Sphere, Vector3, Vector4, type Material } from 'three';
 import { open } from './pack';
 import { Q } from './quality';
 
@@ -6,13 +6,14 @@ import { Q } from './quality';
 type P3 = [number, number, number];
 export type GunMeta = { muzzle?: P3; port?: P3; fore?: P3; mag?: P3; sight?: P3; top?: P3; stock?: number; big?: number; melee?: number; bomb?: number; fit?: number; eye?: number; bolt?: number };
 type Raw = { meta: GunMeta; parts: Record<string, { v: number; p: number; n: number; c: number; s: number; i: [number, number]; c0: [number, number] }> };
-let head: Record<string, Raw> | null = null, src: { at: number; buf: ArrayBuffer }; const geo = new Map<string, BufferGeometry>(); let mat: Material | null = null;
+let head: Record<string, Raw> | null = null, src: { at: number; buf: ArrayBuffer }; const geo = new Map<string, BufferGeometry>(); const mats: (Material | undefined)[] = [];
 export async function loadGuns() { if (head) return; const o = await open<Record<string, Raw>>('guns.bin.gz'); head = o.head; src = o; }
 export const gunMeta = (n: string) => head![n]!.meta;
 /** Bare metal shows at the edges; wood gets a grain, plastic a fine roughness. All without pictures. */
-const uLit = { value: new Vector4(1, 1, 0.05, 0) };
+const uLit = ONE;
 export function gunMaterial() {
-  if (mat) return mat; const m = Q.pbr ? new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 }) : new MeshLambertMaterial({ vertexColors: true });
+  const old = mats[+Q.pbr]; if (old) return old; const m = Q.pbr ? new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 }) : new MeshLambertMaterial({ vertexColors: true });
+  if (!Q.pbr) { m.onBeforeCompile = s => { s.uniforms.uLit = uLit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uLit; attribute vec4 surf; attribute float wear;').replace(LIGHT, `${ONE_LIGHT} { vec3 c = pow(vColor.rgb, vec3(2.2)); float kind = surf.z * 255. / 60.; vColor.rgb = kind < .5 ? mix(c, vec3(.42, .42, .43), wear * .4 * step(surf.y, .95)) : c * (1. + .15 * wear); /* bright metal mirrors the sky */ dzSky *= 1. + surf.y * .5; }`); }; m.customProgramCacheKey = () => 'gunl'; return mats[0] = m; }
   m.onBeforeCompile = s => { s.uniforms.uLit = uLit;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; attribute float wear; varying vec4 vS; varying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = vec4(surf.xyz, wear); vG = position * 1.2;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -23,9 +24,9 @@ if (kind > .5 && kind < 1.5) { float g = n1(vec3(vG.x * 160., vG.y * 260., vG.z 
 else if (kind > 1.5 && kind < 2.5) { C *= .85 + .3 * b; gR = clamp(gR + (b - .5) * .2, 0., 1.); }
 else { C *= .82 + .36 * a; gR = clamp(gR + (a - .5) * .3, .12, 1.); }
 float w = vS.w * smoothstep(.38, .62, a * .55 + b * .45) * step(gM, .95); if (kind < .5) { C = mix(C, vec3(.42, .42, .43), w * .75); gR = mix(gR, .3, w); } else C = mix(C, C * 1.5 + .02, w * .5);
-diffuseColor.rgb *= C;`).replace('float roughnessFactor = roughness;', 'float roughnessFactor = gR;').replace('float metalnessFactor = metalness;', 'float metalnessFactor = gM;').replace('#include <lights_fragment_begin>', 'dzSky = uLit.x; dzSpec = .15 + .85 * uLit.x; dzSunB = uLit.y; dzAdd = dzTone[0] * uLit.z + vec3(1., .66, .34) * uLit.w + dzTone[1] * (1. + 3. * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.));\n#include <lights_fragment_begin>');
+diffuseColor.rgb *= C;`).replace('float roughnessFactor = roughness;', 'float roughnessFactor = gR;').replace('float metalnessFactor = metalness;', 'float metalnessFactor = gM;').replace('#include <lights_fragment_begin>', 'dzSky = uLit.x; dzSpec = .15 + .85 * uLit.x; dzSunB = uLit.y; dzAdd = dzTone[0] * uLit.z + vec3(1., .66, .34) * uLit.w + dzTone[1] * DZRIM;\n#include <lights_fragment_begin>');
   };
-  return mat = m;
+  return mats[1] = m;
 }
 export function part(n: string, p: string, lod = 0) {
   const k = `${n}:${p}:${lod}`, old = geo.get(k); if (old) return old; const r = head![n]!.parts[p]!, g = new BufferGeometry(), base = geo.get(`${n}:${p}:0`), { at, buf } = src;
@@ -47,7 +48,7 @@ export class Gun extends Group {
     if (fit.sight && t) put(fit.sight, t[0], t[1], t[2] + (fit.sight === 'reddot' ? 0.02 : 0.03)); if (fit.muzzle && this.meta.muzzle) put('silencer', ...this.meta.muzzle); if (fit.grip && this.meta.fore) put('foregrip', 0, this.meta.fore[1] - 0.012, this.meta.fore[2]); if (fit.mag && this.parts.mag) { this.parts.mag.scale.y = 1.22; }
   }
   /** the light where the weapon is: sky, sun, bounce, lamps */
-  lit(v: Vector4) { this.traverse(o => { if (o instanceof Mesh) o.onBeforeRender = (_r, _s, _c, _g, m) => { uLit.value.copy(v); (m as Material & { uniformsNeedUpdate: boolean }).uniformsNeedUpdate = true; }; }); }
+  lit(v: Vector4) { lightBy(this, v); }
   detail(l: number) { if (l === this.lod) return; this.lod = l; for (const [p, m] of Object.entries(this.parts)) m.geometry = head![this.kind]!.parts[p] ? part(this.kind, p, l) : part(p, 'body', l); }
   /** height and place of the eye when looking through the sights */
   eye(o: Vector3) { const t = this.meta.top ?? [0, 0.1, 0], s = this.fit.sight; return s ? o.set(0, t[1] + (gunMeta(s).eye ?? 0.03), t[2]) : o.set(...(this.meta.sight ?? [0, 0.12, 0]) as P3); }

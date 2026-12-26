@@ -1,4 +1,4 @@
-import { BackSide, BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, DoubleSide, FloatType, FrontSide, Group, InterleavedBufferAttribute, Matrix4, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, ShaderChunk, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4, type IUniform, type Material, type Object3D, type Texture } from 'three';
+import { LIGHT, ONE_LIGHT } from './lite'; import { BackSide, BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, DoubleSide, FloatType, FrontSide, Group, InterleavedBufferAttribute, Matrix4, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, ShaderChunk, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4, type IUniform, type Material, type Object3D, type Texture } from 'three';
 import { open, texture } from './pack';
 import { B, Body, N, Pose, REST } from './motion';
 import { AO, AO_PARS } from './ao'; import { fine, FINER, LEATHER, WEAVE } from './town'; import { Q } from './quality';
@@ -92,10 +92,11 @@ ${near ? `{ vec3 p = vRest.xyz, w = abs(cross(dFdx(p), dFdy(p))); vec2 q = w.x >
 C *= 1. - uWet * .35; gRough = mix(gRough, .35, uWet * .6); if (uFade < .99) { vec2 q = mod(gl_FragCoord.xy, 4.); if (fract(dot(floor(gl_FragCoord.xy), vec2(.7548776, .5698402))) > uFade) discard; }
 diffuseColor.rgb *= C;`)
       .replace('float roughnessFactor = roughness;', 'float roughnessFactor = gRough;');
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', `dzSky = uLit.x; dzSpec = uLit.x${kind === 'hair' ? ' * .08' : ''}; dzSunB = uLit.y; dzAdd = dzTone[0] * uLit.z + vec3(1., .66, .34) * uLit.w + dzTone[1] * (1. + 3. * pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.));${near > 1 ? ' { float o = dzOpen(); dzSky *= o; dzAdd *= o; dzSpec *= o; }' : ''}\n#include <lights_fragment_begin>`).replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0', 'dzn(texture2D(normalMap, vNormalMapUv))')).replace('void main() {', 'vec3 dzn(vec4 t){ vec2 p = t.ra * 2. - 1.; return vec3(p, sqrt(max(.05, 1. - dot(p, p)))); }\nvoid main() {');
+    if (!Q.pbr && !near) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uLit;').replace(LIGHT, ONE_LIGHT); if (kind === 'body') s.vertexShader = s.vertexShader.replace('varying vec4 vRest;', '#define PIECE\nattribute float piece;\nvarying vec4 vRest;'); return; }
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', `dzSky = uLit.x; dzSpec = uLit.x${kind === 'hair' ? ' * .08' : ''}; dzSunB = uLit.y; dzAdd = dzTone[0] * uLit.z + vec3(1., .66, .34) * uLit.w + dzTone[1] * DZRIM;${near > 1 ? ' { float o = dzOpen(); dzSky *= o; dzAdd *= o; dzSpec *= o; }' : ''}\n#include <lights_fragment_begin>`).replace('#include <normal_fragment_maps>', ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0', 'dzn(texture2D(normalMap, vNormalMapUv))')).replace('void main() {', 'vec3 dzn(vec4 t){ vec2 p = t.ra * 2. - 1.; return vec3(p, sqrt(max(.05, 1. - dot(p, p)))); }\nvoid main() {');
     if (kind === 'body') s.vertexShader = s.vertexShader.replace('varying vec4 vRest;', '#define PIECE\nattribute float piece;\nvarying vec4 vRest;');
   };
-  m.defines = { ...(m.defines ?? {}), ...(u.uZed.value ? { ZED: 1 } : {}), ...(hurt ? { HURT: 1 } : {}) }; m.customProgramCacheKey = () => `p${kind}${u.uZed.value ? 'z' : ''}${hurt ? 'h' : ''}${near}`;
+  m.defines = { ...(m.defines ?? {}), ...(u.uZed.value ? { ZED: 1 } : {}), ...(hurt ? { HURT: 1 } : {}) }; m.customProgramCacheKey = () => `p${kind}${u.uZed.value ? 'z' : ''}${hurt ? 'h' : ''}${near}${Q.pbr}`;
 }
 /** Places of a body that can touch the ground, well spread: under both shoes, and over the trunk and the legs. x y z, 4 bones, 4 weights */
 const touches = new Map<string, Float32Array>();

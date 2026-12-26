@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, TorusGeometry, type Object3D } from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LIGHT, ONE_LIGHT } from './lite'; import { Q } from './quality'; import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector4, MeshLambertMaterial, TorusGeometry, type Object3D } from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CARS, type Car, type CarK } from '../../shared/dz/car'; import { build, colourOf, helm, prop3, rotor, tailRotor, tyre } from './autos'; import { glassMaterial } from './things'; import { RIDES } from '../../shared/dz/config';
 /** The motorbike and the CNG, built from round and flat shapes. Front is +z, wheels stand on 0. */
 import { ball, box, paint, rod, rough, slab } from './metal';
@@ -71,7 +71,11 @@ export function mechanics(r: Ride, dt: number, now: number, night: boolean) {
 }
 /** The paint of one vehicle: chrome shines, tyres do not, and what it has been through is drawn over it (dents, scratches, bare and rusty metal, at last soot). uScar: 0 new, 1 at its end, 2 burnt */
 const skin = (seed: number) => {
-  const u = { uScar: { value: 0 }, uSeed: { value: seed * 7.3 } }, m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.12 }); m.userData.u = u; m.customProgramCacheKey = () => 'ride';
+  const u = { uScar: { value: 0 }, uSeed: { value: seed * 7.3 } }, lit = { value: new Vector4(1, 1, 0.05, 0) }; if (!Q.pbr) { // the light way: chrome and paint catch the sky at their rims, a burnt one is black
+    const m = new MeshLambertMaterial({ vertexColors: true }); m.userData.u = u; m.userData.lit = lit.value; m.customProgramCacheKey = () => 'ridel'; m.onBeforeCompile = s => { Object.assign(s.uniforms, u, { uLit: lit }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uLit; uniform float uScar; varying float vMir;').replace(LIGHT, `${ONE_LIGHT} { float cloth = step(3., vColor.r); vColor.rgb -= 4. * cloth; vec3 k = vColor.rgb; float hi = max(k.r, max(k.g, k.b)), lo = min(k.r, min(k.g, k.b)); vMir = (1. - cloth) * (vDzF.y - 1.) / 3. * (.35 + .5 * (1. - smoothstep(.04, .14, hi - lo)) * smoothstep(.12, .3, hi)) * step(uScar, 1.5); vColor.rgb = uScar > 1.5 ? vec3(.022, .019, .017) : k * (1. - .4 * min(uScar, 1.) * step(.5, fract(position.x * 1.7 + position.z * 2.3))); }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMir;').replace('#include <opaque_fragment>', 'outgoingLight += dzMir_ * vMir;\n#include <opaque_fragment>').replace('#include <color_pars_fragment>', '#include <color_pars_fragment>\nuniform vec3 dzMir[5];\n#define dzMir_ dzMir[1]'); }; return m as unknown as MeshStandardMaterial;
+  }
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.12 }); m.userData.u = u; m.userData.lit = lit.value; m.customProgramCacheKey = () => 'ride';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
