@@ -2,7 +2,7 @@
 # From next the installer goes into the pre-release "windows-test", from main into the release of that version, beside the app for phones. Pictures and log: branch "win-out".
 name: Windows
 on:
-  push: { branches: [main, next] }
+  push: { branches: [main, next, win-try] }
   workflow_dispatch:
 concurrency: { group: windows, cancel-in-progress: true }
 permissions: { contents: write }
@@ -14,18 +14,21 @@ jobs:
     timeout-minutes: 60
     defaults: { run: { shell: bash } }
     steps:
+      - run: git config --global core.autocrlf false # every byte as it is in the repo, or the marks do not fit
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: mkdir -p out && npm ci && (cd win && npm ci)
       - name: The installer
         run: |
+          set -o pipefail; exec > >(tee out/build.txt) 2>&1
           npm run build
           # the list must be the very one that carries our mark, or no later update would be believed
           base64 -d public/files.sig > /tmp/s; openssl dgst -sha256 -verify win/key.pem -signature /tmp/s dist/files.json
           (cd win && npm run dist) 2>&1 | tail -15; mv out-win/Dead-Zone-Setup.exe out/; ls -la out; sha256sum out/Dead-Zone-Setup.exe | cut -d' ' -f1 > out/Dead-Zone-Setup.exe.sha256
       - name: The same for the test, with a server on this machine and a key of its own
         run: |
+          set -o pipefail; exec > >(tee out/build2.txt) 2>&1
           openssl genrsa -out /tmp/t.pem 2048 2>/dev/null; openssl rsa -in /tmp/t.pem -pubout -out win/key.pem 2>/dev/null; sg() { openssl dgst -sha256 -sign /tmp/t.pem $1/files.json | base64 -w0 > $1/files.sig; }
           as() { sed -i "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" package.json && VITE_SERVER=http://localhost:8787 npm run build > /dev/null; }
           mkdir nextv; as 9.1.0; cp -r dist nextv/good; sg nextv/good; cp -r nextv/good nextv/false; sed -i 's/9\.1\.0/9.4.0/' nextv/false/files.json; as 9.2.0; cp -r dist nextv/bad
