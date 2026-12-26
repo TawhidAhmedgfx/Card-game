@@ -2,9 +2,9 @@ import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from '
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { applyPrefs, back, connect, endPractice, findServer, get, hook, leaveArena, openTarget, set, useStore, watch, type Page } from './store';
-import { onBack, saidReady, tableMode } from './native';
+import { isPc, onBack, saidReady, tableMode } from './native';
 import { endSplash, hurrySplash } from './splash';
-import { UpdateScreen, greetNew } from './Update';
+import { UpdateScreen, greetNew, newer, runUpdate } from './Update';
 import { CodeSheet } from './Share';
 import { wakeSound } from './sound';
 import { t } from './i18n';
@@ -39,15 +39,18 @@ function Screen({ p }: { p: Page }) {
     case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />; case 'lan': return <LanPage game={p.game} />;
   }
 }
+let tried = false;
 function App() {
-  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz', table = (!!room && tableOpen) || dz;
+  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz' || (isPc && !!token), table = (!!room && tableOpen) || dz;
   const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
   useEffect(() => { loadArt(); saidReady(); endSplash(); greetNew(); }, []);
   useEffect(() => { if (calls) hurrySplash(); }, [calls]);
   useEffect(() => { tableMode(table); }, [table]);
+  // the PC brings itself up to date, once each start, never in a match or a room
+  const fresh = useStore(s => isPc && newer(s.latest) && !s.arena && !s.fight && s.update === null); useEffect(() => { if (fresh && !tried) { tried = true; runUpdate(); } }, [fresh]);
   return (
     <>
-      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : ready ? <Main /> : <NoLine />}</div>
+      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : isPc ? null : ready ? <Main /> : <NoLine />}</div>
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
       {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
@@ -82,5 +85,5 @@ if (CSS.supports('color', 'color-mix(in srgb, red, blue)')) { // otherwise index
   void findServer(); connect();
   // Drawing the first page takes a moment in which nothing else moves. It waits until the opening has nearly ended, unless somebody is calling.
   let shown = false; const show = () => { if (!shown) { shown = true; stop(); createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>); } };
-  const stop = watch(s => { if (s.call) show(); }); setTimeout(show, Math.max(0, ((window as any).splashAt ?? 0) + 1480 - performance.now()));
+  const stop = watch(s => { if (s.call) show(); }); setTimeout(show, isPc ? 0 : Math.max(0, ((window as any).splashAt ?? 0) + 1480 - performance.now()));
 }

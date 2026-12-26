@@ -1,0 +1,4 @@
+// Puts the finished app (../dist, after "npm run build") beside the window's own files, without the large files of the game: those are fetched once, as on the phones.
+const fs = require('node:fs'), path = require('node:path'), from = path.join(__dirname, '../dist'), to = path.join(__dirname, 'web'), m = JSON.parse(fs.readFileSync(path.join(from, 'files.json'), 'utf8'));
+fs.rmSync(to, { recursive: true, force: true }); for (const p of ['/files.json', ...Object.keys(m.files)]) { fs.mkdirSync(path.dirname(path.join(to, p)), { recursive: true }); fs.copyFileSync(path.join(from, p), path.join(to, p)); }
+const own = path.join(__dirname, 'package.json'), j = JSON.parse(fs.readFileSync(own, 'utf8')); if (j.version !== m.version) { j.version = m.version; fs.writeFileSync(own, JSON.stringify(j, null, 2) + '\n'); } console.log('Dead Zone', m.version, Object.keys(m.files).length, 'files');

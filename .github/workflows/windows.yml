@@ -1,0 +1,56 @@
+# Builds Dead Zone for Windows and tries it on a real Windows machine. When the message says [windows].
+# From next the installer goes into the pre-release "windows-test", from main into the release of that version, beside the app for phones. Pictures and log: branch "win-out".
+name: Windows
+on:
+  push: { branches: [main, next] }
+  workflow_dispatch:
+concurrency: { group: windows, cancel-in-progress: true }
+permissions: { contents: write }
+env: { WRANGLER_SEND_METRICS: "false", CI: "1" }
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[windows]')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: mkdir -p out && npm ci && (cd win && npm ci)
+      - name: The installer
+        run: |
+          npm run build
+          # the list must be the very one that carries our mark, or no later update would be believed
+          base64 -d public/files.sig > /tmp/s; openssl dgst -sha256 -verify win/key.pem -signature /tmp/s dist/files.json
+          (cd win && npm run dist) 2>&1 | tail -15; mv out-win/Dead-Zone-Setup.exe out/; ls -la out; sha256sum out/Dead-Zone-Setup.exe | cut -d' ' -f1 > out/Dead-Zone-Setup.exe.sha256
+      - name: The same for the test, with a server on this machine and a key of its own
+        run: |
+          openssl genrsa -out /tmp/t.pem 2048 2>/dev/null; openssl rsa -in /tmp/t.pem -pubout -out win/key.pem 2>/dev/null; sg() { openssl dgst -sha256 -sign /tmp/t.pem $1/files.json | base64 -w0 > $1/files.sig; }
+          as() { sed -i "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" package.json && VITE_SERVER=http://localhost:8787 npm run build > /dev/null; }
+          mkdir nextv; as 9.1.0; cp -r dist nextv/good; sg nextv/good; cp -r nextv/good nextv/false; sed -i 's/9\.1\.0/9.4.0/' nextv/false/files.json; as 9.2.0; cp -r dist nextv/bad
+          node -e 'const fs=require("fs"),s=d=>require("crypto").createHash("sha256").update(d).digest("hex"),b=Buffer.from("<!doctype html><title>x</title>");fs.writeFileSync("nextv/bad/index.html",b);const j=JSON.parse(fs.readFileSync("nextv/bad/files.json"));j.files["/index.html"]=[s(b),b.length];fs.writeFileSync("nextv/bad/files.json",JSON.stringify(j))'; sg nextv/bad; rm -rf nextv/*/dz
+          git checkout package.json; VITE_SERVER=http://localhost:8787 npm run build > /dev/null; (cd win && npm run dist) 2>&1 | tail -5
+          npm run server > out/server.txt 2>&1 &
+          for i in $(seq 90); do sleep 1; curl -sf localhost:8787/api/health && break; done
+      - name: Installs without a question, opens, plays, updates
+        run: |
+          set -o pipefail; exec > >(tee out/windows.txt) 2>&1
+          powershell -Command "Start-Process -Wait out-win/Dead-Zone-Setup.exe -ArgumentList '/S'"; EXE="$(cygpath -m "$LOCALAPPDATA")/Programs/dead-zone/Dead Zone.exe"; ls "$(dirname "$EXE")" || find "$(cygpath -u "$LOCALAPPDATA")/Programs" -maxdepth 2
+          [ -f "$EXE" ] || EXE="$(cygpath -m "$(find "$(cygpath -u "$LOCALAPPDATA")/Programs" -name 'Dead Zone.exe' | head -1)")"; echo "installed: $EXE"; ls "$(cygpath -u "$USERPROFILE")/Desktop" | grep -i "dead zone" && echo "ok   an icon on the desktop"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -1
+          node test/windows.mjs "$EXE" out nextv; R=$?
+          UN="$(dirname "$EXE")/Uninstall Dead Zone.exe"; powershell -Command "Start-Process -Wait '$UN' -ArgumentList '/S'"; sleep 5; [ -f "$EXE" ] && echo "FAIL still there after uninstalling" || echo "ok   uninstalls"
+          exit $R
+      - name: Hand over the installer
+        if: success()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(node -p "require('./package.json').version"); if [ "$GITHUB_REF" = refs/heads/main ]; then T=v$V; curl -fsSL -o out/Plaxo.apk https://raw.githubusercontent.com/$GITHUB_REPOSITORY/apk/Plaxo.apk; gh release view $T > /dev/null 2>&1 || gh release create $T --title "Dead Zone + Plaxo $V" --notes "Dead-Zone-Setup.exe: Windows 10/11. Plaxo.apk: Android. Made by Tawhid Ahmed" --target $GITHUB_SHA --latest; gh release upload $T out/Dead-Zone-Setup.exe out/Dead-Zone-Setup.exe.sha256 out/Plaxo.apk --clobber
+          else T=windows-test; gh release view $T > /dev/null 2>&1 || gh release create $T --prerelease --title "Windows test build" --notes "Not for playing: the newest build that passed its test on Windows. The real one is under the newest version." --target $GITHUB_SHA; gh release upload $T out/Dead-Zone-Setup.exe out/Dead-Zone-Setup.exe.sha256 --clobber; fi
+      - name: Hand over the result
+        if: always()
+        run: |
+          rm -f out/*.exe out/*.apk; echo "${{ github.sha }} ${{ job.status }}" > out/status.txt
+          cd out && git init -q -b win-out && git config user.name ci && git config user.email ci@users.noreply.github.com && git add -A && git commit -qm "Windows result of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" win-out

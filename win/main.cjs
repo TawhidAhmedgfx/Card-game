@@ -1,0 +1,25 @@
+// Dead Zone for Windows: one window that shows our own files and nothing else. Made by Tawhid Ahmed
+const { app, BrowserWindow, Menu, clipboard, ipcMain, net, protocol, session, shell } = require('electron'), path = require('node:path'), fs = require('node:fs'), { Web } = require('./web.cjs');
+const HOME = 'app://dead-zone', TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', mp3: 'audio/mpeg', woff2: 'font/woff2', wasm: 'application/wasm' };
+app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('ignore-gpu-blocklist'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
+if (process.env.DZ_HOME) app.setPath('userData', process.env.DZ_HOME); // the test uses a folder of its own
+if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(open);
+let win, web, watch; app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } }); app.on('window-all-closed', () => app.quit());
+function open() {
+  Menu.setApplicationMenu(null); const S = session.defaultSession;
+  web = new Web({ packed: path.join(__dirname, 'web'), home: path.join(app.getPath('userData'), 'web'), key: fs.readFileSync(path.join(__dirname, 'key.pem'), 'utf8'), get: async u => { const r = await net.fetch(u, { cache: 'no-store', bypassCustomProtocolHandlers: true }); if (!r.ok) throw new Error(`${r.status} ${u}`); return Buffer.from(await r.arrayBuffer()); } }); web.start();
+  protocol.handle('app', q => { const p = decodeURIComponent(new URL(q.url).pathname), n = p === '/' ? '/index.html' : p; try { const d = web.read(n); return d ? new Response(d, { headers: { 'content-type': TYPE[n.split('.').pop()] ?? 'application/octet-stream', 'cache-control': 'no-store' } }) : new Response('', { status: 404 }); } catch (e) { console.log(e.message); return new Response('', { status: 500 }); } });
+  const mine = u => u?.startsWith(HOME + '/') || u === HOME, may = ['media', 'fullscreen', 'pointerLock', 'keyboardLock', 'clipboard-sanitized-write', 'notifications']; S.setPermissionRequestHandler((c, p, cb) => cb(may.includes(p) && mine(c.getURL()))); S.setPermissionCheckHandler((c, p, from) => may.includes(p) && !!from?.startsWith(HOME));
+  const at = web.state().win ?? {}; win = new BrowserWindow({ width: at.w ?? 1280, height: at.h ?? 720, minWidth: 860, minHeight: 480, show: false, backgroundColor: '#0c0f10', title: 'Dead Zone', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  if (at.max) win.maximize(); if (at.full) win.setFullScreen(true); win.once('ready-to-show', () => win.show()); win.on('page-title-updated', e => e.preventDefault());
+  win.on('close', () => { const [w, h] = win.getNormalBounds ? [win.getNormalBounds().width, win.getNormalBounds().height] : win.getSize(); try { web.state({ win: { w, h, max: win.isMaximized(), full: win.isFullScreen() } }); } catch { /* the disk is full: not worth a word */ } });
+  const C = win.webContents; C.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: 'deny' }; }); C.on('will-navigate', (e, u) => { if (!mine(u)) e.preventDefault(); }); C.on('will-attach-webview', e => e.preventDefault());
+  C.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.key === 'F11' || k.key === 'Enter' && k.alt)) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } }); C.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit') { console.log('the page fell over:', d.reason); load(); } });
+  const own = f => (e, ...a) => { if (mine(e.senderFrame?.url)) f(e, ...a); }, say = x => { if (!win.isDestroyed()) void C.executeJavaScript(`globalThis.onShellUpdate?.(${JSON.stringify(String(x))})`).catch(() => {}); };
+  ipcMain.on('version', e => { e.returnValue = app.getVersion(); }); ipcMain.on('ready', own(() => { clearTimeout(watch); web.ready(); })); ipcMain.on('restart', own(() => { web.start(); load(); })); ipcMain.on('quit', own(() => app.quit())); ipcMain.on('full', own(() => win.setFullScreen(!win.isFullScreen()))); ipcMain.on('copy', own((_, t) => clipboard.writeText(t)));
+  ipcMain.on('update', own((_, s) => { if (/^https:\/\/[\w.-]+$/.test(s) || process.env.DZ_HOME && /^http:\/\/localhost:\d+$/.test(s)) void web.update(s, say); else say('fail'); }));
+  load();
+}
+/** a fetched version has 40 seconds to say that it runs, then the one before comes back */
+function load() { clearTimeout(watch); if (web.trial) watch = setTimeout(() => { web.drop(); load(); }, 40_000); void win.loadURL(HOME + '/').catch(e => console.log('load', e.message)); }

@@ -1,0 +1,53 @@
+{
+  "name": "dead-zone",
+  "productName": "Dead Zone",
+  "version": "3.7.0",
+  "description": "Dead Zone for Windows",
+  "author": "Tawhid Ahmed",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "web": "node web-copy.cjs",
+    "dist": "node web-copy.cjs && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.tawhidahmed.deadzone",
+    "productName": "Dead Zone",
+    "copyright": "Made by Tawhid Ahmed",
+    "directories": {
+      "output": "../out-win"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "web.cjs",
+      "key.pem",
+      "icon.png",
+      "web/**"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Dead Zone",
+      "artifactName": "Dead-Zone-Setup.${ext}",
+      "differentialPackage": false
+    },
+    "npmRebuild": false
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

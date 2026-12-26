@@ -123,6 +123,11 @@ Only with `rules.gen` 4 (`rich4` in `shared/dz/car.ts`). With an older phone in 
 - Ice walls: `GENS` '3.7.0': about 130 lie about, never more than two in one room, guards drop one in 25%; 60 s, `wt` 3 s before the end, 5 s outside of the zone. Smart wall: `wallTap`, explained once (`wallTold`).
 - Ship: `ship.ts` builds hull and room (4,700 triangles) from one sheet of paint (`tools/dz/ship.py`), light sits in the corners. `cut.ts`: `WAY` is the way of the camera, one smooth line; from the leap on measured from my own man. The Earth is one flat picture that meets a ball with the look; twelve clouds in one call; white covers the change to the town.
 
+## Dead Zone for Windows (3.7, folder `win/`)
+- The same page as on the phones in a window of its own (Electron, installer NSIS): `Shell.pc()` in `preload.cjs` makes `isPc` in `native.ts` true, then only sign-in and Dead Zone are shown. Same server, account and matches.
+- Updates: `win/web.cjs` does what `Web.java` does on the phones: list `files.json`, mark `files.sig` (public key `win/key.pem`), only changed files, kept by SHA-256; a version that does not say `ready` within 40 seconds goes away and the one before comes back. A new installer is needed only when something in `win/` changes.
+- Build and test: a message with `[windows]` on `next` (pre-release `windows-test`) or `main` (release of the version). `test/windows.mjs` installs and plays it on a real Windows, `test/winweb.test.ts` tests the updater.
+
 ## Playing by hotspot (3.2.1)
 The phone of the host is the server, for Dead Zone and for the six card games. No internet, no account needed.
 - **Android part:** `LanServer.java` (HTTP and WebSocket in plain Java, door 45454, UDP 45453 answers "who is there?"), `LanTunnel.java` (the page may only speak to `localhost`, so every phone has a small tunnel to the host, with a secret in its path), `Lan.java` (keeps to the WiFi with `requestNetwork`, finds rooms, opens the settings of the hotspot). Strangers get in only with the code; five wrong codes from one phone mean a minute of waiting; everything closes with the room.

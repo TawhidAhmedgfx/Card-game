@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Bot, Download, Hash, KeyRound, User } from 'lucide-react';
 import { ApiError, enter, findServer, go as openPage, setPrefs, useStore } from './store';
 import { t } from './i18n';
-import { isAndroid, isApp } from './native';
+import { isAndroid, isApp, isPc } from './native';
+import { DzMark, cover } from './dz/Mark';
 import { Btn, Logo, Pick, Sheet, Field } from './ui';
 import { LanButton } from './Lan';
 import { GameArt } from './Games';
@@ -23,15 +24,16 @@ export function Login() {
   const open = (k: typeof kind) => { setKind(k); setErr(''); setForm(true); };
   return (
     <div className="relative h-full overflow-hidden">
-      <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(110% 60% at 50% 0, color-mix(in srgb, var(--acc) 58%, transparent), transparent), radial-gradient(70% 40% at 100% 62%, color-mix(in srgb, var(--hot) 32%, transparent), transparent)' }} />
+      {isPc && <div aria-hidden className="absolute inset-0 bg-[#14191a]"><img src={cover} alt="" className="size-full object-cover object-[50%_30%]" /><div className="absolute inset-0" style={{ background: 'linear-gradient(rgb(20 25 26 / .35), rgb(20 25 26 / .9) 72%)' }} /></div>}
+      <div aria-hidden hidden={isPc} className="absolute inset-0" style={{ background: 'radial-gradient(110% 60% at 50% 0, color-mix(in srgb, var(--acc) 58%, transparent), transparent), radial-gradient(70% 40% at 100% 62%, color-mix(in srgb, var(--hot) 32%, transparent), transparent)' }} />
       <div className="top absolute top-0 right-0 z-10 p-3 [--pt:12px]"><div className="w-42"><Pick label={t('language')} value={prefs.lang} options={[['bn', 'বাংলা'], ['en', 'English']]} onChange={lang => setPrefs({ lang })} /></div></div>
       <div className="noscroll sides relative h-full overflow-y-auto"><div className="bottom mx-auto flex min-h-full max-w-md flex-col justify-end px-5 pt-20 [--pb:22px]">
-        <div className="relative mx-auto mb-7 h-[min(34vh,250px)] min-h-32 w-full max-w-80"><span className="absolute bottom-0 left-0 h-[74%] w-[54%] -rotate-6"><GameArt id="twentynine" className="size-full rounded-[26px] shadow-2xl" /></span><span className="absolute right-0 bottom-0 h-[74%] w-[54%] rotate-6"><GameArt id="callbridge" className="size-full rounded-[26px] shadow-2xl" /></span><img src="/mascot.png" alt="" draggable={false} className="absolute top-0 left-1/2 h-[78%] -translate-x-1/2 drop-shadow-2xl" /></div>
-        <h1 className="flex justify-center"><Logo h={70} /></h1><p className="mt-1 mb-7 text-center text-lg text-mute">{t('tagline')}</p>
+        {isPc ? <div className="mb-8 flex justify-center"><DzMark size={104} /></div> : <><div className="relative mx-auto mb-7 h-[min(34vh,250px)] min-h-32 w-full max-w-80"><span className="absolute bottom-0 left-0 h-[74%] w-[54%] -rotate-6"><GameArt id="twentynine" className="size-full rounded-[26px] shadow-2xl" /></span><span className="absolute right-0 bottom-0 h-[74%] w-[54%] rotate-6"><GameArt id="callbridge" className="size-full rounded-[26px] shadow-2xl" /></span><img src="/mascot.png" alt="" draggable={false} className="absolute top-0 left-1/2 h-[78%] -translate-x-1/2 drop-shadow-2xl" /></div>
+        <h1 className="flex justify-center"><Logo h={70} /></h1><p className="mt-1 mb-7 text-center text-lg text-mute">{t('tagline')}</p></>}
         {server ? <><Btn kind="white" className="min-h-14 w-full text-lg" onClick={() => open('signup')}>{t('newAcc')}</Btn><Btn kind="soft" className="mt-3 min-h-14 w-full text-lg" onClick={() => open('login')}>{t('oldAcc')}</Btn></>
           : <p className="box p-4 text-center leading-snug text-mute">{t('noServer')}</p>}
-        {isApp && <LanButton className="mt-3" />}
-        <button onClick={() => openPage({ k: 'cards' })} className="mt-2 flex min-h-13 items-center justify-center gap-2 font-semibold text-mute"><Bot size={20} />{t('practiceNoAcc')}</button>
+        {isApp && !isPc && <LanButton className="mt-3" />}
+        {!isPc && <button onClick={() => openPage({ k: 'cards' })} className="mt-2 flex min-h-13 items-center justify-center gap-2 font-semibold text-mute"><Bot size={20} />{t('practiceNoAcc')}</button>}
         {!isApp && isAndroid && server && <a href={`${server}/app`} className="flex items-center justify-center gap-2 py-2 font-semibold"><Download size={19} />{t('getApp')}</a>}
         <p className="mt-2 text-center text-[13px] text-mute">Made by Tawhid Ahmed</p>
       </div></div>

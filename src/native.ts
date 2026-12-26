@@ -3,11 +3,13 @@ interface Shell {
   table(on: boolean): void; minimize(): void; speak(text: string, lang: string): void; buzz(ms: number): void; bars(color: string, light: boolean): void;
   signIn(server: string, token: string): void; signOut(): void; language(lang: string): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
   callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string; update(url: string, version: string): void; rotate(): void;
-  share(text: string): void; refresh(server: string): void; restart(): void; ready(): void;
+  share(text: string): void; refresh(server: string): void; restart(): void; ready(): void; /** only the Windows app has these */ pc?(): boolean; quit?(): void; full?(): void;
 }
 const shell = (globalThis as any).Shell as Shell | undefined;
 export const isApp = !!shell;
 export const isAndroid = /Android/.test(navigator.userAgent);
+/** our own window on a PC: only Dead Zone, with mouse and keys (folder win/) */ export const isPc = !!shell?.pc?.();
+export const quitPc = () => shell?.quit?.(), fullPc = () => shell?.full?.();
 const safe = <T,>(f: () => T, d: T): T => { try { return shell ? f() : d; } catch (e) { console.error('shell', e); return d; } };
 
 let vibrate = true;

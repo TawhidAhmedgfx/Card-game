@@ -23,6 +23,7 @@ html { background: #100c16; }
 /* Nothing starts at exactly 0: a browser draws invisible parts late, and on a slow phone they would then be missing for a moment. */
 #splash { position: fixed; inset: 0; z-index: 999; overflow: hidden; background: #100c16; transition: opacity .2s ease-in; }
 #splash::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 42% at 50% 50%, #3d1030, transparent 78%); animation: glow0 .5s ease-out both; } @keyframes glow0 { from { opacity: 0; } }
+.on-pc #splash { display: none; }
 #splash.out { opacity: 0; pointer-events: none; }
 #splash .lock { position: absolute; left: 50%; top: 50%; width: 256px; height: 88px; margin: -44px 0 0 -128px; }
 #splash .wp { position: absolute; z-index: 1; left: 71px; top: -31px; animation: hop 2s both; transform-origin: 50% 100%; }
@@ -33,7 +34,7 @@ html { background: #100c16; }
 @media (prefers-reduced-motion: reduce) { #splash .wp, #splash .lax svg, .wink > * { animation: none !important; } #splash .wp { transform: translate(-94.5px, -31px) scale(.587); } }
 </style>
 </head>
-<body><div id="splash" aria-hidden="true"><div class="lock">
+<body><script>if (window.Shell && Shell.pc && Shell.pc()) { document.documentElement.classList.add('on-pc'); document.title = 'Dead Zone'; }</script><div id="splash" aria-hidden="true"><div class="lock">
   <span class="wp wink"><img src="/p-wink.webp" alt="" /><svg class="eo" viewBox="-55 -72 110 144"><defs><radialGradient id="we" cx=".36" cy=".26" r=".9"><stop stop-color="#5b2140"/><stop offset=".5" stop-color="#2a0c1e"/><stop offset="1" stop-color="#14040d"/></radialGradient></defs><ellipse rx="55" ry="72" fill="url(#we)"/><ellipse cx="-16" cy="-27" rx="22" ry="26" fill="#fff"/><circle cx="20" cy="26" r="11" fill="#fff" opacity=".85"/></svg><svg class="ec" viewBox="-55 -72 110 144"><path d="M-50 16Q0-46 50 16" fill="none" stroke="#2a0c1e" stroke-width="21" stroke-linecap="round"/></svg><svg class="st" viewBox="0 0 40 40"><path d="M20 1c2 11 7 16 18 19-11 3-16 8-18 19-2-11-7-16-18-19C13 17 18 12 20 1Z" fill="#ffd35c"/></svg></span>
   <span class="lax">
     <svg viewBox="0 -730 1946 750" style="--i:0;transform-origin:8.5% 62%"><path d="M233 9Q192 9 160 4Q129 0 106 -12Q84 -24 70 -45Q56 -66 50 -100Q43 -133 43 -182V-644Q43 -664 46 -681Q50 -698 66 -709Q82 -720 118 -720Q154 -720 170 -709Q185 -698 189 -681Q193 -664 193 -644V-189Q193 -173 194 -162Q196 -152 200 -146Q205 -140 213 -138Q221 -136 234 -136Q246 -136 258 -133Q271 -130 280 -115Q289 -100 289 -65Q289 -29 280 -13Q271 3 258 6Q246 9 233 9Z"/></svg>

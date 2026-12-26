@@ -41,7 +41,7 @@ function Screen({ g, talk, onLeave, onSettings: openSettings, offline }: Props) 
   const act = (f: () => void) => (e: React.PointerEvent) => { e.preventDefault(); e.stopPropagation(); f(); }, cool = Math.max(0, H.ab.ready - g.time), using = H.ab.until > g.time, busy = H.job ?? (H.use ? { ...H.use, label: itemName(H.use.k)[g.en ? 'en' : 'bn'] } : null);
   const intro = H.phase === 'wait' || H.phase === 'ship' || H.phase === 'sky';
   return (
-    <div ref={root} className="sides pointer-events-none absolute inset-0 overflow-hidden text-[14px] leading-tight select-none">
+    <div ref={root} data-keys={touch ? undefined : ''} className="sides pointer-events-none absolute inset-0 overflow-hidden text-[14px] leading-tight select-none">
       <canvas ref={over} className="absolute inset-0 size-full" />
       {intro && <div className="absolute inset-x-0 bottom-[max(18px,env(safe-area-inset-bottom))] flex items-end justify-between px-6">
         <p className="shade max-w-[60%] text-[15px] font-semibold">{H.phase === 'wait' ? W.wait : H.phase === 'sky' ? W.land : `${MISSIONS[M].n[g.en ? 'en' : 'bn']}: ${MISSIONS[M].d[g.en ? 'en' : 'bn']}`}</p>

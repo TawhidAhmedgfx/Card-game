@@ -1,4 +1,4 @@
-import type { Way } from './steer'; import { chill, ORDER, PLAIN, PRESETS, setQuality, type Preset, type Quality } from './quality'; import { ease, heat } from './heat'; import { checkWheel, WHEEL } from '../../shared/dz/road';
+import { isPc } from '../native'; import type { Way } from './steer'; import { chill, ORDER, PLAIN, PRESETS, setQuality, type Preset, type Quality } from './quality'; import { ease, heat } from './heat'; import { checkWheel, WHEEL } from '../../shared/dz/road';
 /** What a player can tune. Kept on the phone; the button layouts and the choices of a person also travel with the account. */
 export type Pair = [h: number, v: number]; export type SensId = 'general' | 'reddot' | 'x2' | 'x4' | 'x8' | 'free';
 export type Place = { x: number; y: number; s: number; o: number };  // share of the screen (from the middle of the button), size, opacity
@@ -20,7 +20,7 @@ export function chip(gl: WebGL2RenderingContext | WebGLRenderingContext): 0 | 1 
 }
 /** The first start chooses a level. The levels of 3.1.1 each show more than those before: who still has what an older version had chosen by itself gets the new level that costs the phone as much as the old one. */
 export function firstPreset(gl: WebGL2RenderingContext | WebGLRenderingContext) {
-  const p = chip(gl), now = (['low', 'low', 'medium', 'ultra'] as const)[p]!, plain = p === 0; if (!S.picked || (S.ver < 2 && S.preset === ORDER[p])) tune({ preset: now, picked: true, plain, ver: 2 }); else if (S.ver < 2 || S.plain !== plain) tune({ plain, ver: 2 }); else applyQuality();
+  const p = chip(gl), now = isPc ? 'low' as const : (['low', 'low', 'medium', 'ultra'] as const)[p]!, plain = p === 0; if (!S.picked || (S.ver < 2 && S.preset === ORDER[p])) tune({ preset: now, picked: true, plain, ver: 2 }); else if (S.ver < 2 || S.plain !== plain) tune({ plain, ver: 2 }); else applyQuality();
 }
 // ---- buttons ----
 export type BtnId = 'move' | 'fire' | 'fire2' | 'aim' | 'jump' | 'crouch' | 'prone' | 'reload' | 'run' | 'change' | 'eye' | 'ability' | 'bomb' | 'wall' | 'heal' | 'food' | 'guns' | 'bag' | 'take' | 'ping' | 'mode' | 'map' | 'team' | 'hp' | 'voice' | 'chat' | 'emote' | 'torch' | RideBtn;

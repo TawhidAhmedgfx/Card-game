@@ -17,3 +17,4 @@ dist-*
 next
 lansteps.gen.mjs
 __pycache__
+out-win

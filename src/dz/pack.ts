@@ -1,4 +1,4 @@
-import { Camera, CompressedArrayTexture, RGBA_ASTC_4x4_Format, RGBA_BPTC_Format, RGBA_ETC2_EAC_Format, RGBA_S3TC_DXT5_Format, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
+import { isPc } from '../native'; import { Camera, CompressedArrayTexture, RGBA_ASTC_4x4_Format, RGBA_BPTC_Format, RGBA_ETC2_EAC_Format, RGBA_S3TC_DXT5_Format, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
@@ -11,15 +11,16 @@ export const setBase = (server: string) => { base = `${server}/dz`; };
 let near: ((n: string) => string) | null = null; export const setSource = (f: ((n: string) => string) | null) => { near = f; };
 const sum = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 /** a file of mine, for somebody in the same hotspot */
-export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match('list'); if (n === 'files.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!where(n)) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
+export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match(LIST); if (n === 'files.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!where(n)) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
+/** the list itself is kept beside the files; our window on a PC has an address of its own kind, which the browser does not keep things under */ const LIST = isPc ? 'https://dead-zone.local/list' : 'list';
 const where = (n: string) => list!.files[n] ?? list!.extra?.files[n] ?? list!.songs?.files[n], url = (n: string) => `${base}/${n}?${where(n)![1]}`;
 const shelf = async () => { try { return await caches.open(SHELF); } catch { return null; } };  // no cache storage: files then live only as long as the page
 
 export async function plan(): Promise<{ total: number; have: number }> {
   const c = await shelf();
-  try { const r = await fetch(`${base}/files.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); list = await r.json() as Files; await c?.put('list', new Response(JSON.stringify(list))); }
+  try { const r = await fetch(`${base}/files.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); list = await r.json() as Files; await c?.put(LIST, new Response(JSON.stringify(list))); }
   catch (e) {
-    const old = await (await c?.match('list'))?.arrayBuffer(); let own = old && await sum(old) === __DZLIST__ ? old : null; if (!own && near) try { const b = await (await fetch(near('files.json'))).arrayBuffer(); if (await sum(b) === __DZLIST__) { own = b; await c?.put('list', new Response(b.slice(0))); } } catch (x) { console.error('the list of the host', x); }
+    const old = await (await c?.match(LIST))?.arrayBuffer(); let own = old && await sum(old) === __DZLIST__ ? old : null; if (!own && near) try { const b = await (await fetch(near('files.json'))).arrayBuffer(); if (await sum(b) === __DZLIST__) { own = b; await c?.put(LIST, new Response(b.slice(0))); } } catch (x) { console.error('the list of the host', x); }
     const b = own ?? old; if (!b) throw e; list = JSON.parse(new TextDecoder().decode(b)) as Files;
   }
   let have = 0; const keys = new Set((await c?.keys())?.map(k => k.url) ?? []), got = (n: string) => ready.has(n) || keys.has(new URL(url(n), location.href).href);

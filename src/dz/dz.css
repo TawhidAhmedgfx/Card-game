@@ -24,3 +24,22 @@
 [data-dz] .dz-glow-legend { background-size: 300% 100% !important; animation: dz-run 7s linear infinite; } @keyframes dz-run { to { background-position: 300% 0; } }
 [data-dz] .dz-fly { box-shadow: 0 0 7px 2px rgb(232 255 122 / .75); animation: dz-fly 3s ease-in-out infinite; } @keyframes dz-fly { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { [data-dz] .dz-pop, [data-dz] .dz-wheel, [data-dz] .dz-glow-fire, [data-dz] .dz-glow-legend, [data-dz] .dz-fly { animation: none; } }
+
+/* mouse and keyboard: every button shows its key */
+[data-keys] :is([data-k=wall], [data-k=ability], [data-k=bomb], [data-k=heal], [data-k=food], [data-k=torch], [data-k=bag], [data-k=mode], [data-k=g0], [data-k=g1], [data-k=g2], [data-k=g3], [data-k=take], [data-k=emote], [data-k=map])::after { position: absolute; top: -3px; left: -3px; min-width: 17px; padding: 0 4px; border-radius: 4px; background: rgb(12 15 16 / .85); box-shadow: 0 0 0 1px rgb(255 255 255 / .4); color: #fff; font: 700 11px/16px var(--font-sans, sans-serif); text-align: center; text-shadow: none; pointer-events: none; }
+[data-keys] [data-k=wall]::after { content: '5'; }
+[data-keys] [data-k=ability]::after { content: 'Q'; }
+[data-keys] [data-k=bomb]::after { content: 'G'; }
+[data-keys] [data-k=heal]::after { content: 'H'; }
+[data-keys] [data-k=food]::after { content: 'J'; }
+[data-keys] [data-k=torch]::after { content: 'L'; }
+[data-keys] [data-k=bag]::after { content: 'B'; }
+[data-keys] [data-k=mode]::after { content: 'X'; }
+[data-keys] [data-k=g0]::after { content: '1'; }
+[data-keys] [data-k=g1]::after { content: '2'; }
+[data-keys] [data-k=g2]::after { content: '3'; }
+[data-keys] [data-k=g3]::after { content: '4'; }
+[data-keys] [data-k=take]::after { content: 'F'; }
+[data-keys] [data-k=emote]::after { content: 'Y'; }
+[data-keys] [data-k=map]::after { content: 'M'; }
+[data-keys] :is([data-k=g0], [data-k=g1], [data-k=g2], [data-k=g3])::after { top: 2px; left: 2px; }
