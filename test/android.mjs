@@ -79,7 +79,7 @@ await step('picture is picked and cropped', async () => {
   for (let open = false; !open;) {
     if (++tries > 3) throw new Error('three picks, no picture'); if (tries > 1) { console.log('     (that photo could not be read, picking it again)', errors.filter(cannot).join(' | ')); errors.splice(0, errors.length, ...errors.filter(e => !cannot(e))); await said.waitFor({ state: 'detached' }); await touch(btn('ছবি বদলাও')); await sleep(4500); }
     try { await tapNode(pick, 'the picture', 8000); } catch (e) { writeFileSync(`${OUT}/picker.txt`, nodes().map(k => `${k.id} | ${k.text} | ${k.desc} | ${k.b}`).join('\n')); throw e; }
-    open = await until(async () => (await said.count()) ? 'no' : (await use.count()) && (await use.isEnabled()) && 'yes', 'the photo opens or is refused', 20000) === 'yes';
+    open = await until(async () => (await said.count()) || errors.some(cannot) && !(await use.count()) ? 'no' : (await use.count()) && (await use.isEnabled()) && 'yes', 'the photo opens or is refused', 20000) === 'yes';
   }
   await sleep(600); shot('crop'); await touch(use); await until(() => page.locator('img[src*="/api/avatar/"]').first().evaluate(e => e.complete && e.naturalWidth === 512), 'saved picture'); return `opened on pick ${tries}`;
 });
