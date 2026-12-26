@@ -32,7 +32,7 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /** bg = the phone's background connection: it only receives notifications and never counts as being online. */
-interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number; /** the part of the world he is in */ near?: string }
+interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number; /** the part of the world he is in */ near?: string; /** he has Dead Zone open */ dz?: boolean }
 type Room = Table & { emptySince?: number };
 /** Phones that still run version 1 know two games and plain messages. Anything newer would crash them, so it is left out or put into words. */
 const V1 = ['callbridge', 'teenpatti'], HINT = 'Plaxo 2 দিয়ে দেখা যাবে, অ্যাপ আপডেট করো';
@@ -59,7 +59,7 @@ function forV21(m: ToClient): ToClient | null {
   return x;
 }
 /** Version 2.2 had ঝড়, with other rooms and other matches. It hears nothing about the rooms of Dead Zone and is told to update when it tries. */
-const forV22 = (m: ToClient): ToClient | null => (m.t === 'fight' || m.t === 'fights' || m.t === 'dz' || m.t === 'dzBoard' || m.t === 'fightSay' ? null : m);
+const forV22 = (m: ToClient): ToClient | null => (m.t === 'fight' || m.t === 'fights' || m.t === 'dz' || m.t === 'dzBoard' || m.t === 'fightSay' || m.t === 'dzAsk' || m.t === 'dzAns' || m.t === 'dzNow' ? null : m);
 const older = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
 const MAX_MSG = 1000, RING_MS = 45_000, STALE_MS = 80_000, STALE_BG_MS = 40 * 60_000, IDLE_ROOM_MS = 15 * 60_000;
 export const id = (n: number) => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => a[b % 32]).join(''); };
@@ -268,6 +268,8 @@ export class Hub extends DurableObject<Env> {
   awake(): string[] { return [...new Set(this.conns().filter(([, c]) => c.uid && !c.bg).map(([, c]) => c.uid!))]; }
   isAdmin(uid: string) { return !!this.sql.exec<{ admin: number }>('SELECT admin FROM users WHERE id=?', uid).toArray()[0]?.admin; }
   online(uid: string) { return this.conns().some(([, c]) => c.uid === uid && c.active); }
+  /** looks at Dead Zone right now. Phones before 3.6 do not say it */
+  inZone(uid: string) { return this.conns().some(([, c]) => c.uid === uid && c.active && !!c.dz); }
   here(uid: string) { return this.conns().some(([, c]) => c.uid === uid && !c.bg); }
 
   user(r: any): User {
@@ -363,7 +365,7 @@ export class Hub extends DurableObject<Env> {
     const room = this.roomOf(uid), now = Date.now(), err = (code: string, name?: string) => this.send(ws, { t: 'err', code, name });
     const seat = room ? room.seats.findIndex(s => s.uid === uid) : -1, at = room ?? this.watching(uid);
     if (await this.social.handle(uid, m, x => this.send(ws, x))) return;
-    if (m.t === 'fight') return older((ws.deserializeAttachment() as Conn).v || '1.0.0', '3.0.0') ? err('need_update') : this.fights.handle(uid, m, err); if (m.t === 'dz') return this.fights.say(uid, m);
+    if (m.t === 'fight') return older((ws.deserializeAttachment() as Conn).v || '1.0.0', '3.0.0') ? err('need_update') : this.fights.handle(uid, m, err); if (m.t === 'dz') return m.do === 'open' ? this.save(ws, { ...c, dz: !!m.on }) : this.fights.say(uid, m);
     switch (m.t) {
       case 'active':
         if (c.active !== !!m.on) { this.save(ws, { ...c, active: !!m.on }); this.touch(uid); }
@@ -577,7 +579,7 @@ export class Hub extends DurableObject<Env> {
   notifyMsg(uid: string, m: Msg) {
     if (m.kind === 'call' || m.kind === 'info') return;
     const nick = this.sql.exec<{ name: string }>('SELECT name FROM nicks WHERE conv=? AND uid=?', m.conv, m.from).toArray()[0]?.name, name = nick || this.getUser(m.from)?.name || '', group = isGroup(m.conv) ? this.social.group(m.conv)?.name : null, x = m.text.slice(0, 180);
-    const body: Lang2 = m.kind === 'invite' ? m.text.length === 5 ? { bn: `ডেড জোন খেলতে ডাকছে, রুম ${bn(m.text)}`, en: `Invites you to Dead Zone, room ${m.text}` } : { bn: `খেলতে ডাকছে, টেবিল ${bn(m.text)}`, en: `Invites you to table ${m.text}` } : m.kind === 'missed' ? { bn: 'তোমাকে কল দিয়েছিল', en: 'Missed call' } : m.kind === 'image' ? { bn: 'একটা ছবি পাঠিয়েছে', en: 'Sent a picture' } : m.kind === 'voice' ? { bn: 'ভয়েস মেসেজ পাঠিয়েছে', en: 'Sent a voice message' } : { bn: x, en: x };
+    const body: Lang2 = m.kind === 'invite' ? m.text.length === 5 ? this.fights.call(m.text) : { bn: `খেলতে ডাকছে, টেবিল ${bn(m.text)}`, en: `Invites you to table ${m.text}` } : m.kind === 'missed' ? { bn: 'তোমাকে কল দিয়েছিল', en: 'Missed call' } : m.kind === 'image' ? { bn: 'একটা ছবি পাঠিয়েছে', en: 'Sent a picture' } : m.kind === 'voice' ? { bn: 'ভয়েস মেসেজ পাঠিয়েছে', en: 'Sent a voice message' } : { bn: x, en: x };
     const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${group})` : name, body, `m:${m.id}`);
     if (ok) this.got(uid, `m:${m.id}`);
   }

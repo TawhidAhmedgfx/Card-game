@@ -2,13 +2,13 @@
 import { bn, L } from '../../shared/cards';
 import { checkRules, dayOf, DUEL, duelled, goalsOf, HEROES, levelOf, MISSIONS, rankOf, RULES, season, SIZES, type HeroId, type Rules, type Style } from '../../shared/dz/config';
 import type { Row, Seat } from '../../shared/dz/match';
-import { checkStyle, NEW_CARD, ROOM_MAX, type BoardRow, type Card, type DzDo, type FightDo, type FightInfo, type FightView, type Mine, type Seated } from '../../shared/dz/lobby';
+import { checkStyle, NEW_CARD, ROOM_MAX, type BoardRow, type Card, type DzDo, type FightDo, type FightInfo, type FightView, type Mine, type NowRow, type Seated } from '../../shared/dz/lobby';
 import { checkFace, EMOTES, mayUse, takeOver } from '../../shared/dz/road';
 import { dmId, isGroup, type ToClient } from '../../shared/protocol';
 import { clean, id, type Hub } from './index';
 
-interface Fight { id: string; code: string; host: string; kind: 'squad' | 'custom'; rules: Rules; open: boolean; status: 'lobby' | 'finding' | 'playing'; players: Seated[]; out: string[]; arena: string; tickets: Record<string, string>; in: string[] /* who plays the running match */; side: Record<string, number>; since: number; empty: number }
-const IDLE = 10 * 60_000, ALONE = 7000, TOGETHER = 14_000, LONGEST = 30 * 60_000;
+interface Fight { id: string; code: string; host: string; kind: 'squad' | 'custom'; rules: Rules; open: boolean; status: 'lobby' | 'finding' | 'playing'; players: Seated[]; out: string[]; arena: string; tickets: Record<string, string>; in: string[] /* who plays the running match */; side: Record<string, number>; since: number; empty: number; /** who called whom, until he comes or says later */ asks?: { by: string; to: string; at: number }[] }
+const IDLE = 10 * 60_000, ALONE = 7000, TOGETHER = 14_000, LONGEST = 30 * 60_000, AGAIN = 25_000 /* the same friend is called again after this at the earliest */;
 export const DZ_TABLES = 'CREATE TABLE IF NOT EXISTS dz(uid TEXT PRIMARY KEY, d TEXT, xp INT DEFAULT 0, rp INT DEFAULT 0, season INT DEFAULT 0, wins INT DEFAULT 0, kills INT DEFAULT 0);';
 const BOTS = ['রাজু', 'সুমন', 'টুটুল', 'মিলন', 'রতন', 'বাবু', 'শিমুল', 'পলাশ', 'জুয়েল', 'সোহাগ', 'নয়ন', 'কাজল', 'লিটন', 'মামুন', 'রিপন', 'শাকিল', 'হাসান', 'রনি', 'ইমন', 'সজীব', 'তারেক', 'আরিফ', 'ফাহিম', 'নাঈম', 'সাগর', 'আকাশ', 'বিপ্লব', 'হিমেল', 'রুবেল', 'মুন্না', 'ঝর্ণা', 'বৃষ্টি', 'শিউলি', 'চাঁদনী', 'লাবণী', 'পাখি', 'রিমা', 'সুমি', 'মিতু', 'নিশি', 'আঁখি', 'পারুল', 'জবা', 'বেলী', 'কলি', 'রূপা', 'তমা', 'দোলা', 'ঊর্মি', 'কেয়া'];
 const FACES = Object.keys(HEROES) as HeroId[], rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n, botStyle = (): Style => { const C = [0x9a3b2e, 0x4d7a3a, 0x2f7d78, 0x3a5f94, 0x8f8f86, 0x4a4a4c, 0xc06a2c, 0xe8e2d4]; return { hero: FACES[rnd(FACES.length)], topC: C[rnd(8)], lowC: C[rnd(8)], skin: 1 + rnd(4), bag: rnd(5), chute: rnd(6) }; };
@@ -39,9 +39,10 @@ export class Fights {
       }
       case 'join': {
         if (h.blocked(`code:${uid}`, 20)) return err('too_many'); const f = this.rooms.get(String(m.code)); if (!f) { h.fail(`code:${uid}`); return err('no_table'); }
-        if (f === r) return this.show(f, false); if (f.out.includes(uid)) return err('shut_out'); if (f.players.length >= ROOM_MAX[f.kind]) return err('fight_full'); if (f.rules.mode !== 'all' && h.lowest(new Set([uid])) < 2) return err('need_update'); if (f.rules.mode !== 'all' && !f.rules.watch && f.players.filter(p => !p.sit).length >= 2 * this.places(f)) return err('fight_full');
-        h.leaveRoom(uid); await this.leave(uid); if (f.status === 'finding') this.idle(f); const t = f.kind === 'custom' ? this.free(f) : 0, q = this.seated(uid, Math.max(0, t)); q.sit = t < 0; f.players.push(q); f.empty = 0; return this.show(f);
+        if (f === r) return this.show(f, false); if (f.out.includes(uid)) return err('shut_out'); if (m.ask && f.status === 'playing') return err('fight_busy'); if (m.ask && f.players.length >= this.most(f)) return err('fight_full'); if (f.players.length >= ROOM_MAX[f.kind]) return err('fight_full'); if (f.rules.mode !== 'all' && h.lowest(new Set([uid])) < 2) return err('need_update'); if (f.rules.mode !== 'all' && !f.rules.watch && f.players.filter(p => !p.sit).length >= 2 * this.places(f)) return err('fight_full');
+        h.leaveRoom(uid); await this.leave(uid); if (f.status === 'finding') this.idle(f); const t = f.kind === 'custom' ? this.free(f) : 0, q = this.seated(uid, Math.max(0, t)); q.sit = t < 0; f.players.push(q); f.empty = 0; this.answer(f, uid, true); return this.show(f);
       }
+      case 'later': { const f = this.rooms.get(String(m.code)); if (f) { this.answer(f, uid, false); this.keep(f); } return; }
       case 'leave': return this.leave(uid);
       case 'set': if (!r || !boss || !lobby) return; if (m.rules && typeof m.rules === 'object') { const was = r.rules; r.rules = checkRules({ ...r.rules, ...m.rules }); if (r.kind === 'custom') r.rules.size = 'custom'; else r.rules.mode = 'all'; if (r.rules.mode !== 'all') { if (h.lowest(new Set(r.players.map(p => p.uid))) < 2) { r.rules = was; return err('old_app'); } if (was.mode === 'all' || was.side !== r.rules.side) this.two(r); } } if (typeof m.open === 'boolean') r.open = m.open; return this.show(r);
       case 'team': { const t = Number(m.team), two = !!r && r.rules.mode !== 'all', who = typeof m.uid === 'string' && boss ? r!.players.find(p => p.uid === m.uid) : me; if (!r || !who || !lobby || r.kind !== 'custom' || !Number.isInteger(t) || t < 0 || t > (two ? 1 : 49)) return; if (who.team === t && !who.sit) return; if (r.players.filter(x => x.team === t && !x.sit).length >= (two ? this.places(r) : 10)) return err('team_full'); who.team = t; who.sit = false; if (who !== me) who.ready = false; return this.show(r, false); }
@@ -54,8 +55,11 @@ export class Fights {
       case 'close': { const f = [...this.rooms.values()].find(x => x.id === m.id); if (!f || !(f.host === uid || h.isAdmin(uid))) return; for (const p of f.players) if (p.uid !== uid) h.to(p.uid, { t: 'err', code: 'closed' }); return this.close(f); }
       case 'share': { if (!r || !Array.isArray(m.convs)) return; let n = 0; for (const conv of [...new Set(m.convs.map(String))].slice(0, 60)) if (h.canSend(uid, conv)) { if (!isGroup(conv)) this.welcome(r, uid, conv.split(':').find(x => x !== uid)!); await h.post(conv, uid, r.code, 'invite'); n++; } return n ? h.to(uid, { t: 'ok', code: 'shared' }) : undefined; }
       case 'invite': {
-        if (!r || m.uid === uid || !h.getUser(m.uid)) return; this.welcome(r, uid, m.uid); if (h.canSend(uid, dmId(uid, m.uid))) return h.post(dmId(uid, m.uid), uid, r.code, 'invite');
-        if (h.isAdmin(uid)) h.social.note(m.uid, 'invite', uid, r.code, 'jhor', L(`ডেড জোন খেলতে ডাকছে, রুম ${bn(r.code)}`, `Invites you to Dead Zone, room ${r.code}`)); return;
+        if (!r || m.uid === uid || !h.getUser(m.uid) || h.social.barred(uid, m.uid) || r.players.some(p => p.uid === m.uid)) return; const pal = h.canSend(uid, dmId(uid, m.uid)), now = Date.now(); if (!pal && !h.isAdmin(uid)) return;
+        if (r.asks?.some(a => a.by === uid && a.to === m.uid && now - a.at < AGAIN)) return; this.welcome(r, uid, m.uid); if (boss && lobby && r.kind === 'squad' && r.rules.size === 'solo') { r.rules.size = 'squad'; this.show(r); } /* nobody is called into a team of one */
+        r.asks = [...(r.asks ?? []).filter(a => now - a.at < LONGEST && !(a.by === uid && a.to === m.uid)), { by: uid, to: m.uid, at: now }]; this.keep(r);
+        if (h.accountOf(m.uid).games) h.to(m.uid, { t: 'dzAsk', ask: { by: uid, code: r.code, what: this.what(r), n: r.players.length, most: this.most(r), at: now }, user: h.getUser(uid)! });
+        if (pal) return h.post(dmId(uid, m.uid), uid, r.code, 'invite'); h.social.note(m.uid, 'invite', uid, r.code, 'jhor', L(`ডেড জোন খেলতে ডাকছে, রুম ${bn(r.code)}`, `Invites you to Dead Zone, room ${r.code}`)); return;
       }
       case 'say': { const text = String(m.text ?? '').trim().slice(0, 120); if (!r || !me || !text || h.off.chat) return; for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, text }); return; }
       case 'emo': if (r && me && Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length && (() => { const c = this.card(uid); return mayUse('emote', m.i, levelOf(c.xp).lv, c.keep); })()) for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, emo: m.i }); return;
@@ -93,6 +97,15 @@ export class Fights {
   /** the room now has two teams: everybody gets a place, the first come first; who finds none watches */
   private two(r: Fight) { const n = [0, 0], most = this.places(r); for (const p of r.players) { if (p.sit) continue; let t = p.team === 1 ? 1 : p.team === 0 ? 0 : n[0]! <= n[1]! ? 0 : 1; if (n[t]! >= most) t = 1 - t; if (n[t]! >= most) { p.sit = true; continue; } p.team = t; n[t]!++; } }
   private free(r: Fight) { if (r.rules.mode !== 'all') { const n = [0, 1].map(t => r.players.filter(p => p.team === t && !p.sit).length), t = n[0]! <= n[1]! ? 0 : 1; return n[t]! >= this.places(r) ? -1 : t; } for (let t = 0; ; t++) if (!r.players.some(p => p.team === t && !p.sit)) return t; }
+  /** how many belong into the team, or into a room of one's own */
+  private most(r: Fight) { const M = MISSIONS[r.rules.mission]; return r.kind === 'custom' ? r.rules.mode === 'all' ? ROOM_MAX.custom : 2 * this.places(r) : M.pve ? Math.max(4, Math.min(ROOM_MAX.squad, M.fighters)) : SIZES[r.rules.size].team; }
+  private what(r: Fight): { bn: string; en: string } { const m = r.rules.mode, a = m === 'all' ? MISSIONS[r.rules.mission].n : { rounds: L('দুই দলের রাউন্ড', 'Two teams, rounds'), fight: L('দুই দলের লড়াই', 'Two teams, fight'), last: L('শেষ দল', 'Last team') }[m], b = r.kind === 'squad' && !MISSIONS[r.rules.mission].pve ? SIZES[r.rules.size].n : r.kind === 'custom' ? L('নিজেদের রুম', 'private room') : null; return b ? L(`${a.bn}, ${b.bn}`, `${a.en}, ${b.en}`) : a; }
+  /** what a phone shows that was closed when somebody called */
+  call(code: string) { const r = this.rooms.get(code); return r ? L(`তোমাকে ডেড জোনে ডাকছে, দলে ${bn(r.players.length)}/${bn(this.most(r))} জন`, `Calls you into Dead Zone, ${r.players.length} of ${this.most(r)} are there`) : L('তোমাকে ডেড জোনে ডেকেছিল, সেই দল এখন আর নেই', 'Called you into Dead Zone, that team is gone by now'); }
+  /** those who called him hear whether he comes */
+  private answer(r: Fight, uid: string, ok: boolean) { const l = (r.asks ?? []).filter(a => a.to === uid); if (!l.length) return; r.asks = r.asks!.filter(a => a.to !== uid); for (const a of l) if (r.players.some(p => p.uid === a.by)) this.h.to(a.by, { t: 'dzAns', uid, ok }); }
+  /** friends who have Dead Zone open. Who hides whether he is online is not in it */
+  private now(uid: string): NowRow[] { const h = this.h; return h.social.friends(uid).filter(p => h.accountOf(p).showOnline && (h.inZone(p) || (h.online(p) && this.of(p)))).map(p => { const r = this.of(p), at = r && this.playing(p) ? 'match' as const : r && r.players.length > 1 ? 'team' as const : 'lobby' as const; return { uid: p, at, n: r?.players.length ?? 1, most: r ? this.most(r) : 4, since: at === 'match' ? r!.since : 0 }; }); }
   private welcome(r: Fight, by: string, uid: string) { if (r.host === by) r.out = r.out.filter(x => x !== uid); }
   private idle(r: Fight) { r.status = 'lobby'; r.arena = ''; r.tickets = {}; r.in = []; r.side = {}; r.since = 0; for (const p of r.players) p.ready = false; }
   async leave(uid: string) {
@@ -115,6 +128,7 @@ export class Fights {
   takeOver() { for (const x of this.h.sql.exec<{ uid: string; d: string }>('SELECT uid, d FROM dz').toArray()) { const o = JSON.parse(x.d); if ((o.v ?? 1) < 2) this.h.sql.exec('UPDATE dz SET d=?, xp=? WHERE uid=?', JSON.stringify({ ...o, ...takeOver(o) }), takeOver(o).xp!, x.uid); } }
   say(uid: string, m: DzDo) {
     const h = this.h; switch (m.do) {
+      case 'now': return h.to(uid, { t: 'dzNow', list: this.now(uid) });
       case 'me': return h.to(uid, { t: 'dz', me: this.card(uid) });
       case 'who': return h.getUser(m.uid) ? h.to(uid, { t: 'dz', who: this.open(this.card(m.uid)) }) : undefined;
       case 'style': { const c = this.card(uid), lv = levelOf(c.xp).lv; c.style = checkStyle(m.style, lv, c.keep); this.store(c); const r = this.of(uid), p = r?.players.find(x => x.uid === uid); if (r && p) { p.style = c.style; p.lv = lv; this.show(r, false); } return h.to(uid, { t: 'dz', me: c }); }

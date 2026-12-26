@@ -18,6 +18,7 @@ import { CardRoom, GamePage } from './Games';
 import { Compose, PostPage } from './Feed';
 import { Notes } from './Notes';
 import { Admin } from './Admin';
+import { Asks } from './Asks';
 import { Solitaire } from './Solitaire';
 import { CardSettings, Settings } from './Settings';
 import { TableScreen } from './Table';
@@ -51,7 +52,7 @@ function App() {
       {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
       {code && ready && !table && <CodeSheet first={code} onClose={() => { linkCode = ''; setCode(''); }} />}
-      <LanWait /><LanOld /><CallScreen /><UpdateScreen /><Toast />
+      <Asks /><LanWait /><LanOld /><CallScreen /><UpdateScreen /><Toast />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import type { Card } from './cards';
-import type { BoardRow, Card as DzCard, DzDo, FightDo, FightInfo, FightView, Mine } from './dz/lobby';
+import type { Ask, BoardRow, Card as DzCard, DzDo, FightDo, FightInfo, FightView, Mine, NowRow } from './dz/lobby';
 import type { GameAction, GameId, GameView, Opts, Said, Table } from './table';
 
 /** Ways to reach each other. Everybody may close them for themselves, the owner of the app for all. */
@@ -86,7 +86,7 @@ export type ToClient =
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }
   | { t: 'read'; conv: string; uid: string; id: number } | { t: 'typing'; conv: string; uid: string }
   | { t: 'rooms'; rooms: RoomInfo[]; users: User[] } | { t: 'room'; room: RoomView | null; now: number; users?: User[] }
-  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] } | { t: 'fightSay'; uid: string; text?: string; emo?: number } | { t: 'dz'; me?: Mine; who?: DzCard } | { t: 'dzBoard'; all: boolean; list: BoardRow[]; users: User[] }
+  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] } | { t: 'fightSay'; uid: string; text?: string; emo?: number } | { t: 'dz'; me?: Mine; who?: DzCard } | { t: 'dzBoard'; all: boolean; list: BoardRow[]; users: User[] } | { t: 'dzAsk'; ask: Ask; user: User } | { t: 'dzAns'; uid: string; ok: boolean } | { t: 'dzNow'; list: NowRow[] }
   | { t: 'react'; seat: number; uid: string; e: string } | { t: 'said'; said: Said }
   | { t: 'match'; match: Match; stats: Stat[] }
   | { t: 'call'; call: Call | null; ended?: string; user?: User }
