@@ -1,0 +1,4 @@
+
+> plaxo@3.8.0 server
+> grep -v '"build"' wrangler.jsonc > wrangler.dev.jsonc && wrangler dev -c wrangler.dev.jsonc --port 8787
+

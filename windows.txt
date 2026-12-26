@@ -1,0 +1,40 @@
+ls: cannot access 'C:/Users/runneradmin/AppData/Local/Programs/dead-zone': No such file or directory
+/c/Users/runneradmin/AppData/Local/Programs
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/chrome_100_percent.pak
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/chrome_200_percent.pak
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/d3dcompiler_47.dll
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/Dead Zone.exe
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/dxcompiler.dll
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/electron_wer.dll
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/ffmpeg.dll
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/icudtl.dat
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/LICENSE.electron.txt
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/LICENSES.chromium.html
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/locales
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/resources
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/resources.pak
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/snapshot_blob.bin
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/Uninstall Dead Zone.exe
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/v8_context_snapshot.bin
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/vk_swiftshader.dll
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/vk_swiftshader_icd.json
+/c/Users/runneradmin/AppData/Local/Programs/Dead Zone/vulkan-1.dll
+installed: C:/Users/runneradmin/AppData/Local/Programs/Dead Zone/Dead Zone.exe
+Dead Zone.lnk
+ok   an icon on the desktop
+found 0 vulnerabilities
+ok   opens with the sign-in of Dead Zone, no card games 3.8.0 (2 s)
+ok   new account, files come by themselves, the square  (12 s)
+ok   settings: keys, full screen, sign out, quit  (2 s)
+ok   a practice match is painted, W walks, the keys stand on the buttons 0% grey, 4705 colours, 12 frames a second, ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11) (26 s)
+ok   closed and opened again: still signed in, nothing to fetch  (6 s)
+ok   without internet: opens, and a practice match runs  (29 s)
+     exe: update: the list does not carry our mark
+ok   a list with a false mark is refused  (4 s)
+ok   brings itself up to date, still signed in 3.8.0 -> 9.1.0 (2 s)
+ok   a version that does not open goes away again  (45 s)
+ok   stays with the new version after a restart  (3 s)
+ok   no errors on the page  (0 s)
+ALL PASSED
+ok   uninstalls

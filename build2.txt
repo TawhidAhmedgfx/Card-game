@@ -1,0 +1,28 @@
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+Updated 1 path from the index
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\win-unpacked\Dead Zone.exe
+  • building        target=nsis file=D:\a\Card-game\Card-game\out-win\Dead-Zone-Setup.exe archs=x64 oneClick=false perMachine=false
+  • no code signing certificate configured, signing is skipped  path=C:\Users\RUNNER~1\AppData\Local\Temp\t-PeooUO\elevate-staging-1\resources\elevate.exe
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\Dead-Zone-Setup.__uninstaller.exe
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\Dead-Zone-Setup.exe
+{"ok":true,"app":"plaxo","version":"3.8.0","open":true,"fresh":true,"relay":false}

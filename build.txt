@@ -1,0 +1,119 @@
+
+> plaxo@3.8.0 build
+> vite build
+
+[36mvite v8.4.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2460 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/assets/anek-bangla-latin-ext-wght-normal-dgFCsCY0.woff2      2.83 kB
+dist/assets/12-Dzh5rk1-.webp                                      3.03 kB
+dist/assets/38-DEWa4Im8.webp                                      3.24 kB
+dist/assets/00-BivY9FBV.webp                                      3.38 kB
+dist/assets/51-oWUwa3Ey.webp                                      3.42 kB
+dist/assets/25-CcMvLEc6.webp                                      3.55 kB
+dist/assets/26-CUGowHE-.webp                                      3.68 kB
+dist/assets/39-CRBBCeys.webp                                      3.87 kB
+dist/assets/01-CkIw6KpD.webp                                      3.92 kB
+dist/assets/13-B4KjUhAw.webp                                      4.10 kB
+dist/assets/27-DzbGeJ5g.webp                                      4.32 kB
+dist/assets/02-CqBdXOHl.webp                                      4.34 kB
+dist/assets/40-BO1wqsd0.webp                                      4.45 kB
+dist/assets/14-BEthOUwn.webp                                      4.76 kB
+dist/assets/03-Dtniq31o.webp                                      4.77 kB
+dist/assets/41-fqjz5dyk.webp                                      4.80 kB
+dist/assets/28-CDB1T3S1.webp                                      4.86 kB
+dist/assets/15-ChvBf5RV.webp                                      5.17 kB
+dist/assets/29-m2qUZ4Hk.webp                                      5.40 kB
+dist/assets/04-BI_-XOt7.webp                                      5.46 kB
+dist/assets/42-DKZqMJon.webp                                      5.47 kB
+dist/assets/16-BQwtGELi.webp                                      5.79 kB
+dist/assets/05-BB8AIZdg.webp                                      5.94 kB
+dist/assets/43-CyqiyW1O.webp                                      5.99 kB
+dist/assets/30-d9EweHFK.webp                                      6.21 kB
+dist/assets/44-DnaMVhhc.webp                                      6.41 kB
+dist/assets/17-DVHOTTr8.webp                                      6.54 kB
+dist/assets/06-CK84BcS2.webp                                      6.60 kB
+dist/assets/31-DbLp2UAR.webp                                      6.65 kB
+dist/assets/wall-DwyoojA6.webp                                    6.74 kB
+dist/assets/07-DiBZdPMt.webp                                      7.06 kB
+dist/assets/18-D05wWoCb.webp                                      7.10 kB
+dist/assets/45-GXuVLPIR.webp                                      7.10 kB
+dist/assets/46-Bz0phRou.webp                                      7.50 kB
+dist/assets/08-07b-Cagp.webp                                      7.54 kB
+dist/assets/32-CvQX8mB-.webp                                      7.56 kB
+dist/assets/19-BOqrY8_J.webp                                      7.94 kB
+dist/assets/33-CFm0WJj3.webp                                      8.02 kB
+dist/assets/47-Dz9etJ-O.webp                                      8.08 kB
+dist/assets/20-BmFU6dPb.webp                                      8.52 kB
+dist/assets/34-MwFnbabm.webp                                      8.70 kB
+dist/assets/21-DhpMX2s_.webp                                      9.17 kB
+dist/index.html                                                  27.02 kB │ gzip:  18.78 kB
+dist/assets/back-navy-Dp6Ka8l7.webp                              30.55 kB
+dist/assets/back-red-DYoZEeLB.webp                               31.07 kB
+dist/assets/back-green-B41oa6BE.webp                             31.85 kB
+dist/assets/back-black-BbdhkaFK.webp                             32.82 kB
+dist/assets/11-cqzrHhAd.webp                                     36.05 kB
+dist/assets/37--ihKuuia.webp                                     37.04 kB
+dist/assets/09-h96bbKWe.webp                                     37.06 kB
+dist/assets/49-C_GwVezQ.webp                                     37.34 kB
+dist/assets/50-C84Veg4F.webp                                     38.39 kB
+dist/assets/48-CNlyVTEj.webp                                     38.55 kB
+dist/assets/10-B7LQS081.webp                                     39.09 kB
+dist/assets/23-DnHQDDIW.webp                                     39.33 kB
+dist/assets/36-DLAq5rhX.webp                                     39.39 kB
+dist/assets/35-BixezMkz.webp                                     39.41 kB
+dist/assets/logo-CAMU0LOL.mp3                                    40.48 kB
+dist/assets/24-Ba4idSL4.webp                                     42.07 kB
+dist/assets/anek-bangla-latin-wght-normal-SsiSBGyZ.woff2         42.81 kB
+dist/assets/22-Cn3l4cDd.webp                                     45.18 kB
+dist/assets/logo-line-CvZjYzHb.webp                              68.30 kB
+dist/assets/cover-CZsbWypu.webp                                  78.09 kB
+dist/assets/table-carbon-DXlJDcNx.webp                           79.78 kB
+dist/assets/table-violet-1a5arnlM.webp                           88.02 kB
+dist/assets/table-royal-D5RriIG0.webp                            88.08 kB
+dist/assets/table-ruby-qHRJKWi_.webp                             93.05 kB
+dist/assets/table-emerald-BquTGgVR.webp                         104.85 kB
+dist/assets/logo-rn7-2DX8.webp                                  110.02 kB
+dist/assets/anek-bangla-bengali-wght-normal-fF1wxCIt.woff2      155.67 kB
+dist/assets/app-C0JqefoI.sfx                                    208.80 kB
+dist/assets/deshi-CWl31Ii7.mp3                                  501.38 kB
+dist/assets/lounge-CrSKQHRE.mp3                                 569.51 kB
+dist/assets/lofi-BBbAzPwb.mp3                                   606.92 kB
+dist/assets/Dz-DHAX1u7_.css                                       4.13 kB │ gzip:   1.44 kB
+dist/assets/index--X-6JhMl.css                                  102.41 kB │ gzip:  18.75 kB
+dist/assets/jsQR-DKXzoiFk.js                                    129.92 kB │ gzip:  47.47 kB
+dist/assets/pack-BR05SHc_.js                                    347.63 kB │ gzip: 107.29 kB
+dist/assets/index-JeOsiQ7C.js                                   919.60 kB │ gzip: 300.69 kB
+dist/assets/Dz-Um6K2iuS.js                                    1,184.11 kB │ gzip: 379.96 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 1.34s[39m
+Verified OK
+  • searching for node modules  pm=npm searchDir=D:\a\Card-game\Card-game\win
+  • no node modules found in collection, trying next search directory  pm=npm searchDir=D:\a\Card-game\Card-game\win
+  • searching for node modules  pm=traversal searchDir=D:\a\Card-game\Card-game\win
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules found in collection, trying next search directory  pm=traversal searchDir=D:\a\Card-game\Card-game\win
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • updating asar integrity executable resource  executablePath=D:\a\Card-game\Card-game\out-win\win-unpacked\Dead Zone.exe
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\win-unpacked\Dead Zone.exe
+  • building        target=nsis file=D:\a\Card-game\Card-game\out-win\Dead-Zone-Setup.exe archs=x64 oneClick=false perMachine=false
+  • downloaded      label=7zip-win-x64.tar.gz progress=100%
+  • downloaded      label=nsis-3.0.4.1.7z progress=100%
+  • no code signing certificate configured, signing is skipped  path=C:\Users\RUNNER~1\AppData\Local\Temp\t-WeFHT2\elevate-staging-1\resources\elevate.exe
+  • downloaded      label=nsis-resources-3.4.1.7z progress=100%
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\Dead-Zone-Setup.__uninstaller.exe
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\Dead-Zone-Setup.exe
+total 105716
+drwxr-xr-x 1 runneradmin 197121         0 Dec 26 18:53 .
+drwxr-xr-x 1 runneradmin 197121         0 Dec 26 18:51 ..
+-rwxr-xr-x 1 runneradmin 197121 108231243 Dec 26 18:53 Dead-Zone-Setup.exe
+-rw-r--r-- 1 runneradmin 197121      8523 Dec 26 18:53 build.txt
