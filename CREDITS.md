@@ -219,6 +219,9 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 ### Ice wall (3.6)
 Form, picture and cracks are calculated in `src/dz/ice.ts`, the button picture is a photo of that model, and all seven sounds are calculated in `tools/dz/sounds36.py`. Nothing of it comes from anywhere else.
 
+### Songs, logo, ship (3.7)
+The three songs and the logo were supplied by Tawhid. Ship, Earth and clouds are painted by `tools/dz/ship.py`, the new sounds calculated by `tools/dz/sounds37.py`. The jab comes from the same free recordings as the other movements (see above).
+
 ## The rest of Plaxo
 
 | What | Source | Licence |

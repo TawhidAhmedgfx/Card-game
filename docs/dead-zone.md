@@ -115,6 +115,14 @@ Only with `rules.gen` 4 (`rich4` in `shared/dz/car.ts`). With an older phone in 
 - `GENS` '3.6.0': with an older phone in the match no walls and the old number of bags lying about.
 - Our own sounds: `tools/dz/sounds36.py` → `dzpack/ice.sfx` (36 KB). Tests: `ice.test.ts`, `bag.test.ts`, `walls.e2e.mjs`, `walls.e2e.py`, `invite.e2e.mjs`, `invite.e2e.py`.
 
+## Movement, songs, ship (3.7)
+- Where the body looks (`Figure.tick`): running: where he runs; standing: where he looked before; only who fights turns to the view. Byte 16 of a pose carries it to the others (0: an older phone). Sprint works in every direction; the run button `auto` is steered with the stick.
+- Fists: left, right, the third harder; the blow arrives at 39% of 0.441 s. `moves.bin.gz` (from `tools/dz/moves.txt`) holds the jab.
+- Songs: `dzpack/songs/` (`tools/dz/songs.sh`), a part of its own in the list of files, streamed by `ears.ts`. The hit of the start song (`HIT` 21.52 s) falls on `JUMP` in `cut.ts`: change one and the other follows. 30% while somebody talks.
+- Logo and opening: `Mark.tsx`, `Opening.tsx`, 2.5 s, not while a match runs.
+- Ice walls: `GENS` '3.7.0': about 130 lie about, never more than two in one room, guards drop one in 25%; 60 s, `wt` 3 s before the end, 5 s outside of the zone. Smart wall: `wallTap`, explained once (`wallTold`).
+- Ship: `ship.ts` builds hull and room (4,700 triangles) from one sheet of paint (`tools/dz/ship.py`), light sits in the corners. `cut.ts`: `WAY` is the way of the camera, one smooth line; from the leap on measured from my own man. The Earth is one flat picture that meets a ball with the look; twelve clouds in one call; white covers the change to the town.
+
 ## Playing by hotspot (3.2.1)
 The phone of the host is the server, for Dead Zone and for the six card games. No internet, no account needed.
 - **Android part:** `LanServer.java` (HTTP and WebSocket in plain Java, door 45454, UDP 45453 answers "who is there?"), `LanTunnel.java` (the page may only speak to `localhost`, so every phone has a small tunnel to the host, with a secret in its path), `Lan.java` (keeps to the WiFi with `requestNetwork`, finds rooms, opens the settings of the hotspot). Strangers get in only with the code; five wrong codes from one phone mean a minute of waiting; everything closes with the room.
