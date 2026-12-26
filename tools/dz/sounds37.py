@@ -40,5 +40,7 @@ put('leap', fade(mix((0, sweep(.7, 300, 1800) * (t(.7) / .7) ** 2 * .8), (.68, t
 head, body = {}, b''
 for n, (x, kb) in S.items():
     r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', f'{kb}k', '-ar', '44100', '/tmp/one.mp3', '-y'], input=x.astype('<f4').tobytes()); assert not r.returncode
-    b = open('/tmp/one.mp3', 'rb').read(); head[n] = [len(body), len(b)]; body += b; print(n, f'{len(x) / SR:.2f} s', len(b))
+    b = open('/tmp/one.mp3', 'rb').read()
+    if n == 'logo': open('src/dz/art/logo.mp3', 'wb').write(b); continue  # travels with the app: it is heard before the pack is there
+    head[n] = [len(body), len(b)]; body += b; print(n, f'{len(x) / SR:.2f} s', len(b))
 h = json.dumps(head).encode(); h += b' ' * (-len(h) % 4); open('dzpack/show.sfx', 'wb').write(struct.pack('<I', len(h)) + h + body); print('show.sfx', 4 + len(h) + len(body))
