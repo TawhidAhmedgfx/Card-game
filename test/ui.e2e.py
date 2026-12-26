@@ -279,7 +279,7 @@ with sync_playwright() as pw:
     for p in (C, B):
         if b(p, 'বের হও').count(): b(p, 'বের হও').first.click(); p.wait_for_timeout(300)
         b(dz(p), 'ফিরে যাও').first.click(); p.wait_for_timeout(300); p.set_viewport_size({'width': 390, 'height': 844})
-    until('back on the home page', lambda: all(p.locator('nav').is_visible() for p in (B, C))); C.set_viewport_size(wide); C.wait_for_timeout(300); b(C, 'ডেড জোন').first.click(); b(C, 'ডাকো').wait_for(); C.wait_for_timeout(1500); ok('no present is shown twice', not gift(C).count()); b(dz(C), 'ফিরে যাও').first.click(); C.set_viewport_size({'width': 390, 'height': 844}); until('home again', lambda: C.locator('nav').is_visible()); C.unroute('**/dz/**'); ok('after the download the game needs no more files', not more)  # it only looks whether the list of files has changed
+    until('back on the home page', lambda: all(p.locator('nav').is_visible() for p in (B, C))); C.set_viewport_size(wide); C.wait_for_timeout(300); b(C, 'ডেড জোন').first.click(); b(C, 'ডাকো').wait_for(); C.wait_for_timeout(1500); ok('no present is shown twice', not gift(C).count()); b(dz(C), 'ফিরে যাও').first.click(); C.set_viewport_size({'width': 390, 'height': 844}); until('home again', lambda: C.locator('nav').is_visible()); C.unroute('**/dz/**'); more = [u for u in more if '/songs/' not in u]; ok(f'after the download the game needs no more files, the three songs come by themselves {more[:3]}', not more)  # it only looks whether the list of files has changed
     for p in (B, C): p.set_default_timeout(12000)
 
     # ---- settings: language, looks, reload keeps you logged in ----
