@@ -123,6 +123,18 @@ Only with `rules.gen` 4 (`rich4` in `shared/dz/car.ts`). With an older phone in 
 - Ice walls: `GENS` '3.7.0': about 130 lie about, never more than two in one room, guards drop one in 25%; 60 s, `wt` 3 s before the end, 5 s outside of the zone. Smart wall: `wallTap`, explained once (`wallTold`).
 - Ship: `ship.ts` builds hull and room (4,700 triangles) from one sheet of paint (`tools/dz/ship.py`), light sits in the corners. `cut.ts`: `WAY` is the way of the camera, one smooth line; from the leap on measured from my own man. The Earth is one flat picture that meets a ball with the look; twelve clouds in one call; white covers the change to the town.
 
+## The light engine (3.8)
+What stands above about four levels, relief and shadow pictures ("Pictures (3.1.1)", "Heat (3.1)") is history: there are three settings, Smooth, Standard, Ultra (`low`, `medium`, `ultra` in `quality.ts`), and all three use the light way.
+- **Light** (`lite.ts`): takes the place of three's Lambert material. Light is worked out in the corners of a shape, baked light is in the shapes. No relief, no gloss, no shadow pictures; round shadows under people, vehicles and trees. The old heavy way (`Q.pbr`) is still in the code and used by nobody.
+- **What can be seen** (`tools/dz/see.ts` → `see.bin.gz`): for each square of 8 m and three heights which of the 212 pieces of the town a ray can reach. Make it again when walls move. People behind walls: `hidden_()`, rays to head, chest and feet five times a second, gone only after two misses.
+- **The town** (`town.ts`): squares of 64 m, drawn in quarters, three steps of detail. Windows, frames, railings and cloths are part of the houses (`join()` in `kit.ts`). Everything far is one shape and one call (`Ranges`, borrows the engine's multi-draw). A square is unpacked by a worker (`unpack.ts`) shortly before it is needed and given back 60 m later; until it is there its far shape is shown.
+- **Loot** lies in one shape (`Pile` in `things.ts`), weapons far away are one piece.
+- **Rhythm**: `beat()` draws every, every second or every third picture of the screen, never an uneven number, unless somebody chose a number. When pictures come late the guard takes fewer pictures first (`heat.slow`), then the rest.
+- **First start**: memory and chip, then two seconds of painting in the lobby (`bench.ts`). 2 or 3 GB: always Smooth. Older choices: Low → Smooth, Medium → Standard, High and Ultra → Ultra.
+- **No stops**: `warm()` makes every surface ready under the loading page; `hyp()` instead of `Math.hypot`; particles send only what is new.
+- A phone tells the referee what it can carry (`ready`), a weak one leads fewer guards.
+- Not done: near shadows of people on Ultra; it has round ones too.
+
 ## Dead Zone for Windows (3.7, folder `win/`)
 - The same page as on the phones in a window of its own (Electron, installer NSIS): `Shell.pc()` in `preload.cjs` makes `isPc` in `native.ts` true, then only sign-in and Dead Zone are shown. Same server, account and matches.
 - Updates: `win/web.cjs` does what `Web.java` does on the phones: list `files.json`, mark `files.sig` (public key `win/key.pem`), only changed files, kept by SHA-256; a version that does not say `ready` within 40 seconds goes away and the one before comes back. A new installer is needed only when something in `win/` changes.
