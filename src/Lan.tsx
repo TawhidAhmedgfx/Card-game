@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Hash, Keyboard, LogOut, Router, ScanLine, Search, Settings2, Signal, SignalHigh, SignalLow, SignalZero, Square, Users, Wifi, X } from 'lucide-react';
 import qr from 'qrcode-generator';
 import type { LanGame } from '../shared/lan'; import type { GameId } from '../shared/table'; import type { User } from '../shared/protocol';
-import { get, set, toast, useStore } from './store'; import { card, guestCard, host, ips, join, oldDone, quit, rooms, search, stopMatch, type Found } from './lan';
+import { get, set, toast, useStore } from './store'; import { card, guestCard, host, ips, join, oldDone, quit, rooms, search, stopMatch, type Found } from './lanline';
 import { canLan, isApp, netSettings } from './native'; import { num, t } from './i18n'; import { sfx } from './sound'; import { Avatar, Btn, Field, PageView, Sheet, cx } from './ui'; import { GameArt, PLAYS, gameName } from './Games';
 
 const latin = (s: string) => s.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
