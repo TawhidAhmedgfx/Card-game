@@ -43,7 +43,7 @@ export function prop(k: string, c?: number): Object3D | null { const o = prop0(k
 function prop0(k: string, c?: number): Object3D | null {
   if (k === 'wall') return iceItem();
   if (['frag', 'smoke', 'flash', 'molotov', 'reddot', 'x2', 'x4', 'x8', 'silencer', 'foregrip'].includes(k)) { const g = new Group(), m = new Mesh(part(k, 'body'), gunMaterial()); m.scale.setScalar(1.2); g.add(m); return g; }
-  if (isGun(k)) return new Gun(k); if (k in AMMO) k = `#a${k}`; if (k.startsWith('#a')) { const n = k; let g = geo.get(n); if (!g) geo.set(n, g = ammoBox(AMMO[k.slice(2) as 'a7'].c)); const m = new Mesh(g, thingMaterial()); m.castShadow = true; return m; }
+  if (isGun(k)) return new Gun(k, {}, 2); if (k in AMMO) k = `#a${k}`; if (k.startsWith('#a')) { const n = k; let g = geo.get(n); if (!g) geo.set(n, g = ammoBox(AMMO[k.slice(2) as 'a7'].c)); const m = new Mesh(g, thingMaterial()); m.castShadow = true; return m; }
   if (k === 'xeno') { const g = new Group(); const a = new Mesh(shape('xcase'), thingMaterial()), b = new Mesh(shape('xmetal'), glowMaterial()); g.add(a, b); return g; }  if (!k.startsWith('#bag') && !SHAPE[k]) return null; const m = new Mesh(shape(k, c), thingMaterial()); m.castShadow = true; return m;
 }
 export const isFood = (k: string) => !!(USES as Record<string, { food?: boolean }>)[k]?.food; export type { Kind, Material };

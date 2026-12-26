@@ -1,4 +1,4 @@
-import { Group, Matrix4, Quaternion, Vector3, Vector4, Mesh, type Object3D } from 'three';
+import { Q } from './quality'; import { Group, Matrix4, Quaternion, Vector3, Vector4, Mesh, type Object3D } from 'three';
 import { GUNS, type GunId } from '../../shared/dz/config'; import { P } from '../../shared/dz/match'; import type { World } from '../../shared/dz/world';
 import { B, Body, MASK, mix, N, Pose, reach, REST, sample, setWorld, clip } from './motion'; import { Person, type Look } from './people'; import { emoteClip, groundOf, track } from './emotes'; import { Gun, gunMeta, type Fit } from './guns'; import { prop } from './things'; import type { Seating } from './cars'; import { AT_BOLT, AT_MAG, AT_POST, bend, HAFT, HOLDS, lay, OPEN, PALM, side, THICK, wrist, type Bend, type Hold, type Spot3 } from './hands'; import { around, shapeOf } from './people';
 /** One person in the world: walks, aims, and does everything with weapons by hand. Legs come from recorded motion, both hands always find the weapon by themselves. */
@@ -19,7 +19,7 @@ export class Figure {
   constructor(public look: Look, zed = 0) { this.p = new Person(look); this.root.add(this.p); this.root.rotation.order = 'YXZ'; this.zed = zed; this.p.u.uLit.value = this.lit; }
   /** what somebody carries, seen by all */
   carry(list: Held[], cur: number, quick = false) {
-    for (let i = 0; i < 4; i++) { const a = this.held[i], b = list[i] ?? null; if (a?.k === b?.k && (a?.fit.join() ?? '') === (b?.fit.join() ?? '')) continue; if (this.guns[i]) { this.guns[i]!.removeFromParent(); this.guns[i] = null; } this.held[i] = b ? { k: b.k, fit: [...b.fit] } : null; if (b) { const g = this.guns[i] = new Gun(b.k, toFit(b.fit), this.far > 1 ? 1 : 0); g.lit(this.lit); this.p.add(g); } if (i === this.cur && this.act?.k === 'reload') this.act = null; }
+    for (let i = 0; i < 4; i++) { const a = this.held[i], b = list[i] ?? null; if (a?.k === b?.k && (a?.fit.join() ?? '') === (b?.fit.join() ?? '')) continue; if (this.guns[i]) { this.guns[i]!.removeFromParent(); this.guns[i] = null; } this.held[i] = b ? { k: b.k, fit: [...b.fit] } : null; if (b) { const g = this.guns[i] = new Gun(b.k, toFit(b.fit), Math.min(2, this.far)); g.lit(this.lit); this.p.add(g); } if (i === this.cur && this.act?.k === 'reload') this.act = null; }
     if (cur !== this.cur) this.swap(cur, quick);
   }
   swap(i: number, quick = false) { if (i === this.cur && this.next === null) return; if (quick) { this.cur = i; this.act = null; this.next = null; return; } if (this.act?.k === 'swap' && this.act.t < this.act.d * 0.42) { this.act.b = i; return; } this.act = { k: 'swap', t: 0, d: this.guns[this.cur] && this.cur < 3 ? 0.62 : 0.42, a: this.cur, b: i }; if (!(this.guns[this.cur] && this.cur < 3)) this.act.t = 0; this.onCue?.('swap'); }
@@ -35,7 +35,7 @@ export class Figure {
   private bare() { for (const m of this.props) m.removeFromParent(); this.props = []; } /** what he shows at the moment, and how far it is */ get showing() { return this.emo && !this.emo.done ? this.emo.n : ''; } get emoteTime() { return this.emo?.t ?? 0; }
   private item(k: string | null) { this.itemM?.removeFromParent(); this.itemM = null; if (k) { const m = prop(k); if (m) { this.itemM = m; this.p.add(m); } } }
   private bagD = 0; gear(l: string[], bag: number, bagColor = 0x4a5038) { this.p.gear(l); this.bagD = bag ? [0, 0.156, 0.183, 0.214][bag]! : 0; this.bagM?.removeFromParent(); this.bagM = null; if (bag) { const m = prop(`#bag${bag}`, bagColor); if (m) { this.bagM = m; this.p.add(m); } } }
-  detail(d: number) { const l = d < 14 ? 0 : d < 34 ? 1 : d < 80 ? 2 : 3; this.far = l; this.p.detail(l); for (const g of this.guns) g?.detail(l > 1 ? 1 : 0); }
+  detail(d: number) { const [a, b, c] = Q.body, l = d < a ? 0 : d < b ? 1 : d < c ? 2 : 3; this.far = l; this.p.detail(l); for (const g of this.guns) g?.detail(Math.min(2, l)); }
   private bone(i: number, o: Vector3) { return this.p.bone(i, o); } private wq(i: number, o: Quaternion) { const w = this.p.body.wq; return o.set(w[i * 4]!, w[i * 4 + 1]!, w[i * 4 + 2]!, w[i * 4 + 3]!); }
   /** how far behind the spine the back ends, with the clothes and the vest on it */
   private behind() { const S = shapeOf(this.look.top), R = REST[this.look.sex]!, y = R[B.spine2 * 3 + 1]!; let m = 0; for (const d of [0.03, -0.06, -0.15]) m = Math.max(m, around(S, y + d, Math.PI)); return R[B.spine2 * 3 + 2]! - S.cz + m + (this.p.look.gear?.some(g => g.startsWith('#vest')) ? 0.034 : 0); }

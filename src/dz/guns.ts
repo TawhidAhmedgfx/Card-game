@@ -37,19 +37,27 @@ export function part(n: string, p: string, lod = 0) {
   }
   g.setIndex(new BufferAttribute(new Uint16Array(buf, at + r.i[lod]!, r.c0[lod]), 1)); g.boundingSphere = new Sphere(new Vector3(0, 0, 0.12), 0.6); geo.set(k, g); return g;
 }
+/** the simple shape of a weapon with all that is on it, as one piece: for the ground, for people far away, and for weak phones */
+function whole(list: { g: BufferGeometry; at: [number, number, number]; sy: number }[]) {
+  const n = list.reduce((a, x) => a + x.g.index!.count, 0), ix = new Uint16Array(n), P: number[] = [], N: number[] = [], C: number[] = [], S: number[] = [], w: number[] = []; let at = 0, v = 0; const cl = (x: number) => Math.max(-32767, Math.min(32767, Math.round(x)));
+  for (const { g, at: o, sy } of list) { const A = (k: string) => (g.getAttribute(k) as BufferAttribute).array, p = A('position'), q = A('normal'), c = A('color'), s = A('surf'), e = A('wear'), I = g.index!.array, to = new Map<number, number>(); for (let i = 0; i < I.length; i++) { const k = I[i]!; let j = to.get(k); if (j === undefined) { to.set(k, j = v++); P.push(cl(p[k * 4]! + o[0] * 32767), cl(p[k * 4 + 1]! * sy + o[1] * 32767), cl(p[k * 4 + 2]! + o[2] * 32767), 0); for (let d = 0; d < 4; d++) { N.push(q[k * 4 + d]!); C.push(c[k * 4 + d]!); S.push(s[k * 4 + d]!); } w.push(e[k]!); } ix[at++] = j; } }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Int16Array(P), 4, true)); g.setAttribute('normal', new BufferAttribute(new Int8Array(N), 4, true)); g.setAttribute('color', new BufferAttribute(new Uint8Array(C), 4, true)); g.setAttribute('surf', new BufferAttribute(new Uint8Array(S), 4, true)); g.setAttribute('wear', new BufferAttribute(new Uint8Array(w), 1, true)); g.setIndex(new BufferAttribute(ix, 1)); g.boundingSphere = new Sphere(new Vector3(0, 0, 0.12), 0.6); return g;
+}
 export type Fit = { sight?: string; muzzle?: string; grip?: boolean; mag?: boolean };
 /** One weapon in the world. Its points are stored as shares of 1.2 metres, so the group inside is scaled. */
 export class Gun extends Group {
   parts: Record<string, Mesh> = {}; meta: GunMeta; box = new Group(); lod = 0;
   constructor(public kind: string, public fit: Fit = {}, lod = 0) {
-    super(); const id = kind; this.meta = gunMeta(id); this.box.scale.setScalar(1.2); this.add(this.box); this.lod = lod;
+    super(); const id = kind; this.meta = gunMeta(id); this.box.scale.setScalar(1.2); this.add(this.box); this.lod = lod; if (lod > 1) { this.simple(); return; } this.build(); }
+  private one: Mesh | null = null; /** everything as one piece */ private simple() { const id = this.kind, f = this.fit, k = `${id}:one:${f.sight ?? ''}${f.muzzle ? 'm' : ''}${f.grip ? 'g' : ''}${f.mag ? 'l' : ''}`; let g = geo.get(k); if (!g) { const l: { g: BufferGeometry; at: [number, number, number]; sy: number }[] = Object.keys(head![id]!.parts).map(p => ({ g: part(id, p, 1), at: [0, 0, 0], sy: p === 'mag' && f.mag ? 1.22 : 1 })), t = this.meta.top, put = (n: string, x: number, y: number, z: number) => { l.push({ g: part(n, 'body', 1), at: [x / 1.2, y / 1.2, z / 1.2], sy: 1 }); }; if (f.sight && t) put(f.sight, t[0], t[1], t[2] + (f.sight === 'reddot' ? 0.02 : 0.03)); if (f.muzzle && this.meta.muzzle) put('silencer', ...this.meta.muzzle); if (f.grip && this.meta.fore) put('foregrip', 0, this.meta.fore[1] - 0.012, this.meta.fore[2]); geo.set(k, g = whole(l)); } const m = this.one ??= new Mesh(g, gunMaterial()); m.castShadow = Q.shadows > 0; m.receiveShadow = true; if (!m.parent) this.box.add(m); }
+  private build() { const id = this.kind, fit = this.fit, lod = Math.min(1, this.lod);
     for (const p of Object.keys(head![id]!.parts)) { const m = new Mesh(part(id, p, lod), gunMaterial()); m.castShadow = Q.shadows > 0; m.receiveShadow = true; this.parts[p] = m; this.box.add(m); }
     const t = this.meta.top, put = (n: string, x: number, y: number, z: number) => { const m = new Mesh(part(n, 'body', lod), gunMaterial()); m.position.set(x / 1.2, y / 1.2, z / 1.2); m.castShadow = Q.shadows > 0; this.box.add(m); this.parts[n] = m; };
     if (fit.sight && t) put(fit.sight, t[0], t[1], t[2] + (fit.sight === 'reddot' ? 0.02 : 0.03)); if (fit.muzzle && this.meta.muzzle) put('silencer', ...this.meta.muzzle); if (fit.grip && this.meta.fore) put('foregrip', 0, this.meta.fore[1] - 0.012, this.meta.fore[2]); if (fit.mag && this.parts.mag) { this.parts.mag.scale.y = 1.22; }
   }
   /** the light where the weapon is: sky, sun, bounce, lamps */
-  lit(v: Vector4) { lightBy(this, v); }
-  detail(l: number) { if (l === this.lod) return; this.lod = l; for (const [p, m] of Object.entries(this.parts)) m.geometry = head![this.kind]!.parts[p] ? part(this.kind, p, l) : part(p, 'body', l); }
+  lit(v: Vector4) { this.light = v; lightBy(this, v); } private light: Vector4 | null = null;
+/** 0: all parts, full; 1: all parts, simple; 2: one piece */ detail(l: number) { if (l === this.lod) return; this.lod = l; if (l > 1) this.simple(); else if (!Object.keys(this.parts).length) this.build(); else for (const [p, m] of Object.entries(this.parts)) m.geometry = head![this.kind]!.parts[p] ? part(this.kind, p, l) : part(p, 'body', l); if (this.one) this.one.visible = l > 1; for (const m of Object.values(this.parts)) m.visible = l < 2; if (this.light) lightBy(this, this.light); }
   /** height and place of the eye when looking through the sights */
   eye(o: Vector3) { const t = this.meta.top ?? [0, 0.1, 0], s = this.fit.sight; return s ? o.set(0, t[1] + (gunMeta(s).eye ?? 0.03), t[2]) : o.set(...(this.meta.sight ?? [0, 0.12, 0]) as P3); }
 }
