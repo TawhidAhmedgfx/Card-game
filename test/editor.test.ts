@@ -14,3 +14,6 @@ describe('buttons that came with 3.1.1 (run, quick change)', () => {
   });
   it('finds a free place also when somebody has moved his buttons there', () => { for (let i = 0; i < 40; i++) { const saved = old(LAYOUTS.two); let r = i * 7919; const rnd = () => (r = (r * 16807 + 11) % 2147483647) / 2147483647; for (const k of ['jump', 'crouch', 'aim', 'heal', 'bomb', 'eye'] as BtnId[]) saved[k] = { ...saved[k]!, x: 0.05 + rnd() * 0.9, y: 0.1 + rnd() * 0.8 }; saved.jump = { ...saved.jump!, x: LAYOUTS.two.run!.x, y: LAYOUTS.two.run!.y }; const all = complete(saved); for (const k of Object.keys(saved) as BtnId[]) expect(all[k]).toEqual(saved[k]); for (const k of ['run', 'change'] as BtnId[]) for (const o of Object.keys(saved) as BtnId[]) expect(hit(box(k, all), box(o, all)), `${i}: ${k} on ${o}`).toBe(false); } });
 });
+describe('the emote button of 3.6', () => {
+  it('comes to the left thumb for everybody who never moved it, and nobody else loses his place', () => { const old = { ...LAYOUTS.two, emote: { x: 0.748, y: 0.165, s: 0.75, o: 0.7 }, fire: { x: 0.8, y: 0.6, s: 1.2, o: 0.8 } } as Layout, n = complete(old); expect(n.emote).toEqual(LAYOUTS.two.emote); expect(n.fire).toEqual(old.fire); const own = { ...old, emote: { x: 0.6, y: 0.2, s: 0.75, o: 0.7 } } as Layout; expect(complete(own)).toEqual(own); expect(LAYOUTS.left.emote!.x).toBeGreaterThan(0.7); });
+});
