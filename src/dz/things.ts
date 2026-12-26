@@ -1,5 +1,5 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3, type Material, type Object3D } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import { AMMO, isGun, USES, type Kind } from '../../shared/dz/config'; import { Gun, part, gunMaterial } from './guns'; import { lightBy, solid, solidLit } from './lite'; import { Q } from './quality'; import { iceItem } from './ice';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, IcosahedronGeometry, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3, Vector4, type Material, type Object3D } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'; import { AMMO, isGun, USES, type Kind } from '../../shared/dz/config'; import { Gun, part, gunMaterial } from './guns'; import { LIGHT, lightBy, ONE_LIGHT, solid, solidLit } from './lite'; import { Q } from './quality'; import { iceItem } from './ice';
 /** Small things: medicine, food, ammo boxes, armour, bags. Built from simple round and flat shapes with their own colours. */
 const paint = (g: BufferGeometry, c: number, m = 0) => { const n = g.index ? g.toNonIndexed() : g, k = new Color(c), a = new Float32Array(n.attributes.position!.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } n.setAttribute('color', new Float32BufferAttribute(a, 3)); n.deleteAttribute('uv'); void m; return n; };
 const box = (w: number, h: number, d: number, c: number, x = 0, y = 0, z = 0) => paint(new BoxGeometry(w, h, d).translate(x, y, z), c), cyl = (r: number, h: number, c: number, x = 0, y = 0, z = 0, r2 = r, n = 14) => paint(new CylinderGeometry(r2, r, h, n).translate(x, y, z), c), ball = (r: number, c: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => paint(new SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z), c), lathe = (p: [number, number][], c: number) => paint(new LatheGeometry(p.map(q => new Vector2(q[0], q[1])), 16), c), all = (...g: BufferGeometry[]) => mergeGeometries(g)!;
@@ -47,3 +47,32 @@ function prop0(k: string, c?: number): Object3D | null {
   if (k === 'xeno') { const g = new Group(); const a = new Mesh(shape('xcase'), thingMaterial()), b = new Mesh(shape('xmetal'), glowMaterial()); g.add(a, b); return g; }  if (!k.startsWith('#bag') && !SHAPE[k]) return null; const m = new Mesh(shape(k, c), thingMaterial()); m.castShadow = true; return m;
 }
 export const isFood = (k: string) => !!(USES as Record<string, { food?: boolean }>)[k]?.food; export type { Kind, Material };
+
+type Flat = { p: Float32Array; n: Float32Array; c: Float32Array; s: Float32Array; k: number };
+const flats = new Map<string, Flat | null>();
+/** one kind of thing as plain triangles with its own colours, or null when it is made of something special (ice, light) */
+function flat(k: string, o: Object3D): Flat | null {
+  let f = flats.get(k); if (f !== undefined) return f; f = null; const l: Mesh[] = []; o.updateMatrixWorld(true); const inv = o.matrixWorld.clone().invert(); o.traverse(x => { if (x instanceof Mesh) l.push(x); });
+  if (l.length && l.every(m => m.material === thingMaterial() || m.material === gunMaterial())) {
+    const n = l.reduce((a, m) => a + (m.geometry.index ?? m.geometry.attributes.position!).count, 0); f = { p: new Float32Array(n * 3), n: new Float32Array(n * 3), c: new Float32Array(n * 3), s: new Float32Array(n).fill(1), k: n }; let j = 0; const v = new Vector3(), M = new Matrix4();
+    for (const m of l) { const g = m.geometry, a = g.attributes, gun = m.material === gunMaterial(), ix = g.index; M.multiplyMatrices(inv, m.matrixWorld); for (let i = 0; i < (ix ?? a.position!).count; i++, j++) { const q = ix ? ix.getX(i) : i; v.fromBufferAttribute(a.position!, q).applyMatrix4(M).toArray(f.p, j * 3); v.fromBufferAttribute(a.normal!, q).transformDirection(M).toArray(f.n, j * 3); for (let d = 0; d < 3; d++) f.c[j * 3 + d] = a.color!.getComponent(q, d);
+      if (gun) { /* the same as the light weapon material does */ const kind = a.surf!.getZ(q) * 255 / 60, metal = a.surf!.getY(q), wear = a.wear!.getX(q); for (let d = 0; d < 3; d++) { const c = f.c[j * 3 + d]! ** 2.2, w = kind < 0.5 && metal < 0.95 ? wear * 0.4 : 0; f.c[j * 3 + d] = kind < 0.5 ? c + ((d === 2 ? 0.43 : 0.42) - c) * w : c * (1 + 0.15 * wear); } f.s[j] = 1 + metal * 0.5; } } }
+  } flats.set(k, f); return f;
+}
+const pileMaterial = () => once('pile', () => { const m = solid({ vertexColors: true }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uLit;').replace(LIGHT, ONE_LIGHT); }; m.customProgramCacheKey = () => 'pile'; return m; });
+/** Everything that lies around near the player, in one drawing (Smooth and Standard). Put together again only when something comes, goes or gets hidden. */
+export class Pile {
+  mesh = new Mesh(new BufferGeometry(), pileMaterial()); private all = new Map<number, { f: Flat; m: Matrix4; l: Vector4; on: boolean }>(); private dirty = false; private room = 0;
+  constructor() { this.mesh.frustumCulled = false; this.mesh.visible = false; }
+  has(id: number) { return this.all.has(id); }
+  put(id: number, k: string, o: Object3D, l: Vector4) { const at = new Matrix4(); o.updateMatrix(); at.copy(o.matrix); const f = flat(k, o); if (!f) return false; this.all.set(id, { f, m: at, l: l.clone(), on: true }); this.dirty = true; return true; }
+  drop(id: number) { if (this.all.delete(id)) this.dirty = true; } clear() { this.all.clear(); this.dirty = true; }
+  show(id: number, on: boolean) { const t = this.all.get(id); if (t && t.on !== on) { t.on = on; this.dirty = true; } }
+  flush() {
+    if (!this.dirty) return; this.dirty = false; let n = 0; for (const t of this.all.values()) if (t.on) n += t.f.k; this.mesh.visible = n > 0; if (!n) return; let g = this.mesh.geometry;
+    if (n > this.room) { this.room = Math.ceil(n * 1.3); g.dispose(); g = this.mesh.geometry = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.room * 3), 3)); g.setAttribute('normal', new BufferAttribute(new Int8Array(this.room * 4), 4, true)); g.setAttribute('color', new BufferAttribute(new Uint16Array(this.room * 4), 4, true)); g.setAttribute('uLit', new BufferAttribute(new Float32Array(this.room * 4), 4)); }
+    const P = g.attributes.position!.array, N = g.attributes.normal!.array, C = g.attributes.color!.array, L = g.attributes.uLit!.array; let j = 0;
+    for (const { f, m, l, on } of this.all.values()) if (on) { const e = m.elements; for (let i = 0; i < f.k; i++, j++) { const a = i * 3, b = j * 4, x = f.p[a]!, y = f.p[a + 1]!, z = f.p[a + 2]!, u = f.n[a]!, v = f.n[a + 1]!, w = f.n[a + 2]!; for (let d = 0; d < 3; d++) { P[j * 3 + d] = e[d]! * x + e[4 + d]! * y + e[8 + d]! * z + e[12 + d]!; N[b + d] = (e[d]! * u + e[4 + d]! * v + e[8 + d]! * w) * 127; C[b + d] = Math.min(1, f.c[a + d]!) * 65535; } C[b + 3] = 65535; L[b] = l.x * f.s[i]!; L[b + 1] = l.y; L[b + 2] = l.z; L[b + 3] = l.w; } }
+    for (const a of Object.values(g.attributes) as BufferAttribute[]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } g.setDrawRange(0, n);
+  }
+}
