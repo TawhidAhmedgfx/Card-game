@@ -1,4 +1,4 @@
-import { solid } from './lite'; import { BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, SRGBColorSpace, DoubleSide, type Vector3 , type Material, type Texture } from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { hyp } from './num'; import { solid } from './lite'; import { BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, SRGBColorSpace, DoubleSide, type Vector3 , type Material, type Texture } from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HELIPADS } from '../../shared/dz/car'; import { STRIP } from '../../shared/dz/drive'; import type { World } from '../../shared/dz/world'; import { ball, box, rod } from './metal';
 /** What stands on the airfield: concrete places for helicopters, white stones along the strip and a windsock. The mown grass itself is painted into the ground (town.ts). */
 function padPic() {
@@ -24,6 +24,6 @@ export class Field {
     const G = new BufferGeometry(); G.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); G.setAttribute('color', new BufferAttribute(new Float32Array(c), 3)); G.setIndex(ix); const cloth = solid({ vertexColors: true, roughness: 0.9, side: DoubleSide }); this.sock = new Mesh(G, cloth); this.sock.position.set(SOCK.x, h + SOCK.h - 0.12, SOCK.z); this.sock.rotation.y = -0.7; this.sock.castShadow = true; this.root.add(this.sock); this.mats.push(pm, side, paint, cloth); this.wave(0); this.sock.geometry.computeBoundingSphere(); this.sock.geometry.boundingSphere!.radius = 2.6;
   }
   private wave(t: number) { const P = this.sock.geometry.attributes.position!, N = 11, S = 14; let dy = 0; for (let i = 0; i <= N; i++) { const u = i / N, r = 0.27 - u * 0.12; dy -= (0.045 + 0.02 * Math.sin(t * 0.7)) * (0.4 + u * 1.5); const sy = Math.sin(t * 5.1 - u * 5) * 0.05 * u, sz = Math.sin(t * 3.7 - u * 4) * 0.13 * u; for (let k = 0; k <= S; k++) { const a = k / S * 6.2832; P.setXYZ(i * (S + 1) + k, 0.06 + u * 1.85, dy + sy + Math.cos(a) * r, sz + Math.sin(a) * r); } } P.needsUpdate = true; this.sock.geometry.computeVertexNormals(); }
-  tick(dt: number, eye: Vector3) { this.t += dt; if (Math.hypot(eye.x - SOCK.x, eye.z - SOCK.z) < 130) this.wave(this.t); }
+  tick(dt: number, eye: Vector3) { this.t += dt; if (hyp(eye.x - SOCK.x, eye.z - SOCK.z) < 130) this.wave(this.t); }
   free() { this.root.traverse(o => { if (o instanceof Mesh) o.geometry.dispose(); }); this.mats[0]!.map?.dispose(); for (const m of this.mats) m.dispose(); }
 }
