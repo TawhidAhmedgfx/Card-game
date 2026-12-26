@@ -14,7 +14,7 @@ Play and hang out in one place: card games, a 3D battle game, a feed, friends, g
 | `src/` | The app (React, Vite, Tailwind) |
 | `shared/dz/`, `src/dz/`, `dzpack/`, `tools/dz/` | Dead Zone. `match.ts` is the referee (server and practice use the same one), `world.ts` walls and floors, `config.ts` every number of the game, `game.ts` one match on the phone, `ai.ts` guards, zombies and bots. `dzpack/` holds the big files, made by the scripts in `tools/dz/`. More: `docs/dead-zone.md` |
 | `server/` | Cloudflare Worker with two kinds of Durable Objects: the Hub for everything, and one Arena per match of Dead Zone (`arena.ts`, its rooms and profiles are in `dz.ts`). `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
-| `shared/lan.ts`, `src/lan.ts`, `src/Lan.tsx` | Playing by hotspot without internet: the phone of the host is the server. How it works: `docs/dead-zone.md`, "Playing by hotspot" |
+| `shared/lan.ts`, `src/lanline.ts`, `src/Lan.tsx` | Playing by hotspot without internet: the phone of the host is the server. How it works: `docs/dead-zone.md`, "Playing by hotspot" |
 | `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates, and holds the small server for the hotspot (`Lan*.java`) |
 | `app.json` | Server address, newest version, and the oldest Android part it works with (`shell`). Installed apps read it, so the server can move without a new install |
 
