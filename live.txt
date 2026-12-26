@@ -1,0 +1,13 @@
+ok   server answers Plaxo 3.7.0, accounts kept: true, anybody may sign up: true
+ok   web version loads /assets/index-C5xE3FwY.js
+ok   phones can fetch this version inside the app 88 files, every one as listed
+ok   Dead Zone: every big file is there, and other addresses may read it 110 files, 42.8 MB
+ok   Dead Zone: the referee can open the town {"parts":28223,"doors":1054,"ms":8,"at":"ATL","near":"enam","hub":"ORD"}
+ok   Dead Zone: nobody gets into a match without a ticket 
+ok   the page behind a shared link 
+ok   wrong login is refused politely 
+ok   live connection opens and talks back 38 ms
+ok   app may call the server from the phone 
+ok   download link gives the Android app 6.1 MB
+ok   installed apps can find the server 3.7.0
+a30357a86715dba13beb5f17e33b2bbf6bf06b63
