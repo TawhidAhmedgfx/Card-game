@@ -61,3 +61,7 @@ describe('dead zone', () => {
   it('levels, ranks and daily goals', () => { expect(levelOf(0).lv).toBe(1); expect(levelOf(130).lv).toBe(2); expect(levelOf(60_000).lv).toBeGreaterThan(20); expect(rankOf(0)).toBe(0); expect(rankOf(99999)).toBe(6); for (let d = 0; d < 30; d++) expect(goalsOf(20000 + d).length).toBe(3); });
   it('one beat of a full match is quick', () => { const seats = Array.from({ length: 50 }, (_, i) => seat(i, i, i > 0)), { m, to, t } = start(seats); const a = performance.now(); to(t() + 60_000); const ms = (performance.now() - a) / 480; expect(ms).toBeLessThan(2); m.box.length = 0; });
 });
+describe('who leads the guards', () => { it('a weak phone leads fewer than a strong one beside it, together they lead all', () => {
+  const { m, put } = start([seat(0, 0), seat(1, 1)], { bots: false }), g = m.npcs.filter(n => n.k === 'guard' && !n.dead), at = g[0]!; put(0, at.x, at.z); put(1, at.x, at.z); for (const n of m.npcs) { n.owner = -1; Object.assign(n, { x: at.x, z: at.z }); }
+  m.tell(0, ['ready', 0], 5000); m.tell(1, ['ready', 2], 5000); (m as unknown as { lead(): void }).lead(); const n = (s: number) => m.npcs.filter(q => !q.dead && q.owner === s).length; expect(n(1)).toBeGreaterThan(n(0) * 1.5); expect(n(0)).toBeGreaterThan(0); expect(n(0) + n(1)).toBe(m.npcs.filter(q => !q.dead && q.k !== 'hostage').length);
+}); });

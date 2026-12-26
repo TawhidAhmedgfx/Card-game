@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; 
 vi.mock('../src/dz/pack', () => ({ texture: async () => null, usable: (_: unknown, t: unknown) => t, open: async (n: string) => { const b = gunzipSync(readFileSync(new URL(`../dzpack/${n}`, import.meta.url))), buf = b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, l = new DataView(buf).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, l))), at: 4 + l, buf }; } }));
 import { LAY, Town } from '../src/dz/town';
 it('hangs all 24 signboards and 16 posters the right way round', async () => {
-  const t = new Town(); await t.load(); const names = ['sign0', 'sign1', 'sign2', 'post'], seen = new Set<string>(), bad: string[] = [], up = new Vector3(0, 1, 0);
+  const t = new Town(); await t.load(); { const p = t as unknown as { chunks: { live: boolean }[]; wake(c: unknown): void }; for (const c of p.chunks) p.wake(c); } const names = ['sign0', 'sign1', 'sign2', 'post'], seen = new Set<string>(), bad: string[] = [], up = new Vector3(0, 1, 0);
   for (const m of t.still as (Mesh | InstancedMesh)[]) {
     const s = (m as unknown as { s?: number }).s, M = s ? new Matrix4().makeScale(s, s, s) : m.matrixWorld, P = m.geometry.attributes.position!.array, U = m.geometry.attributes.uv!.array, I = m.geometry.index!.array;
     for (let i = 0; i < I.length; i += 3) {
