@@ -216,6 +216,9 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 | [433578](https://freesound.org/s/433578/) | Nissan Altima car horn honk (raw) | ChrisReierson |
 | [434430](https://freesound.org/s/434430/) | explosion05.wav | V-ktor |
 
+### Ice wall (3.6)
+Form, picture and cracks are calculated in `src/dz/ice.ts`, the button picture is a photo of that model, and all seven sounds are calculated in `tools/dz/sounds36.py`. Nothing of it comes from anywhere else.
+
 ## The rest of Plaxo
 
 | What | Source | Licence |

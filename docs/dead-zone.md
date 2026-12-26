@@ -105,6 +105,16 @@ Only with `rules.gen` 4 (`rich4` in `shared/dz/car.ts`). With an older phone in 
 - **Parachutes** of the others are drawn too since 3.5 (at most eight), each with the one he chose (`chute.ts`).
 - **Files:** pictures of all presents in `prizes.webp`, backgrounds `back-*.webp`, sounds `emotes.sfx` (`tools/dz/sounds35.py`), motions from `tools/dz/anims.py emotes.txt emotes.bin.gz`.
 
+## Sound, bags, inviting, ice walls (3.6)
+- Sound: `src/sound.ts` looks twice a second whether the engine still runs and builds a new one after 1.4 s; `ears.ts` counts sounds by their planned end (42 at most) and starts loops and music again.
+- Emotes start in every situation (`emote`, `posing` in `game.ts`); only a new push of the stick, a key or a shot ends one.
+- Bags: numbers in `BAG`, `AMMO`, `AMMO_MOST` (`config.ts`); a smaller bag is refused while the things do not fit.
+- Inviting: the phone says `dz open`, the server answers `dz now`; `dzAsk` is the card (`src/Asks.tsx`), `dzAns` tells the one who called. Asked are kept with the room, so they survive a sleeping server.
+- Ice walls: `WALL` in `config.ts`, place and form in `shared/dz/ice.ts` (`fit` for the referee, `point` for the preview). A wall is one to three straight pieces; in a door or lane it is as wide as there is room. `World.ice(id, pieces)` puts them into free places at the end of the lists; `near()` and `ray()` ask a small list for each square, so nothing else needs to know about them. `Nav.ice` keeps bots away.
+- Fair shots: while hits are checked, walls younger than 700 ms do not count (`World.young`): the phone of the shooter had not heard of them yet.
+- `GENS` '3.6.0': with an older phone in the match no walls and the old number of bags lying about.
+- Our own sounds: `tools/dz/sounds36.py` → `dzpack/ice.sfx` (36 KB). Tests: `ice.test.ts`, `bag.test.ts`, `walls.e2e.mjs`, `walls.e2e.py`, `invite.e2e.mjs`, `invite.e2e.py`.
+
 ## Playing by hotspot (3.2.1)
 The phone of the host is the server, for Dead Zone and for the six card games. No internet, no account needed.
 - **Android part:** `LanServer.java` (HTTP and WebSocket in plain Java, door 45454, UDP 45453 answers "who is there?"), `LanTunnel.java` (the page may only speak to `localhost`, so every phone has a small tunnel to the host, with a secret in its path), `Lan.java` (keeps to the WiFi with `requestNetwork`, finds rooms, opens the settings of the hotspot). Strangers get in only with the code; five wrong codes from one phone mean a minute of waiting; everything closes with the room.
