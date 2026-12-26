@@ -127,6 +127,7 @@ Only with `rules.gen` 4 (`rich4` in `shared/dz/car.ts`). With an older phone in 
 - The same page as on the phones in a window of its own (Electron, installer NSIS): `Shell.pc()` in `preload.cjs` makes `isPc` in `native.ts` true, then only sign-in and Dead Zone are shown. Same server, account and matches.
 - Updates: `win/web.cjs` does what `Web.java` does on the phones: list `files.json`, mark `files.sig` (public key `win/key.pem`), only changed files, kept by SHA-256; a version that does not say `ready` within 40 seconds goes away and the one before comes back. A new installer is needed only when something in `win/` changes.
 - Build and test: a message with `[windows]` on `next` (pre-release `windows-test`) or `main` (release of the version). `test/windows.mjs` installs and plays it on a real Windows, `test/winweb.test.ts` tests the updater.
+- **A release is finished only when `D:\Plaxo` on Tawhid's PC is new too:** `win/folder/VERSION.txt` is written for every release, then exe, source and that file are renewed there (or he starts `Get-Latest.bat`, which fetches both from the newest GitHub release and keeps one old version).
 
 ## Playing by hotspot (3.2.1)
 The phone of the host is the server, for Dead Zone and for the six card games. No internet, no account needed.

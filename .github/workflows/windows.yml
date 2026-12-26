@@ -51,6 +51,11 @@ jobs:
         run: |
           V=$(node -p "require('./package.json').version"); if [ "$GITHUB_REF" = refs/heads/main ]; then T=v$V; curl -fsSL -o out/Plaxo.apk https://raw.githubusercontent.com/$GITHUB_REPOSITORY/apk/Plaxo.apk; gh release view $T > /dev/null 2>&1 || gh release create $T --title "Dead Zone + Plaxo $V" --notes "Dead-Zone-Setup.exe: Windows 10/11. Plaxo.apk: Android. Made by Tawhid Ahmed" --target $GITHUB_SHA --latest; gh release upload $T out/Dead-Zone-Setup.exe out/Dead-Zone-Setup.exe.sha256 out/Plaxo.apk --clobber
           else T=windows-test; gh release view $T > /dev/null 2>&1 || gh release create $T --prerelease --title "Windows test build" --notes "Not for playing: the newest build that passed its test on Windows. The real one is under the newest version." --target $GITHUB_SHA; gh release upload $T out/Dead-Zone-Setup.exe out/Dead-Zone-Setup.exe.sha256 --clobber; fi
+      - name: Get-Latest.bat fetches it, as on the PC of the owner
+        if: success() && github.ref == 'refs/heads/main'
+        run: |
+          D=$(mktemp -d); cp win/folder/Get-Latest.bat $D/; cd $D; echo mine > keep.txt; for k in 1 2; do cmd //c Get-Latest.bat; done | tee -a "$GITHUB_WORKSPACE/out/folder.txt"; ls -la . Source | tee -a "$GITHUB_WORKSPACE/out/folder.txt"
+          [ "$(sha256sum Dead-Zone-Setup.exe | cut -d' ' -f1)" = "$(cat "$GITHUB_WORKSPACE/out/Dead-Zone-Setup.exe.sha256")" ] && [ -f Source/server/src/index.ts ] && [ -d Source/dzpack ] && [ -f VERSION.txt ] && [ "$(cat keep.txt)" = mine ] && echo "ok   the folder is complete" | tee -a "$GITHUB_WORKSPACE/out/folder.txt"
       - name: Hand over the result
         if: always()
         run: |
