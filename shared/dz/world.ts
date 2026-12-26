@@ -1,6 +1,6 @@
 /** The solid town: the same code on the phone and on the server. Shapes stand upright (they only turn around the upright axis), so everything stays simple and fast. */
 import { more } from './places';
-export const SEE = 1, BARS = 2, SOFT = 4, DOOR = 8, SHEET = 16, GLASS = 32, STAIR = 64;  // SHEET: a thin sloping roof, hollow below; STAIR: a sloping slab one can also walk under
+export const SEE = 1, BARS = 2, SOFT = 4, DOOR = 8, SHEET = 16, GLASS = 32, STAIR = 64, ICE = 128;  // SHEET: a thin sloping roof, hollow below; STAIR: a sloping slab one can also walk under
 export const WATER = -1.5, EDGE = 498;
 const HN = 513, H0 = -512, HS = 2, CELL = 4, GN = 256;
 export type DoorInfo = { x: number; y: number; z: number; yaw: number; w: number; h: number; k: number; lock?: number };
@@ -11,30 +11,48 @@ export type Head = { n: number; doors: DoorInfo[]; panes: PaneInfo[]; spots: Spo
 export type Hit = { t: number; x: number; y: number; z: number; nx: number; ny: number; nz: number; m: number; id: number; f: number };
 export type Body = { x: number; y: number; z: number; vy: number; ground: boolean; r: number; h: number; m: number; wet: number };
 export type Flight = { i: number; foot: [number, number, number]; head: [number, number, number] };
+/** a straight piece of an ice wall: middle, half sizes, turn */
+export type Slab = [x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number];
+const ICES = 48 /* 40, and a few that a phone shows before the referee has answered */, PARTS = 3;
 export const newHit = (): Hit => ({ t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, m: 0, id: -1, f: 0 });
 const STEP = 0.48, STEPS = 8;  // every flight is drawn with eight steps; bodies move on a slope over them
 
 export class World {
   n: number; t: Uint8Array; m: Uint8Array; f: Uint8Array; off: Uint8Array; x: Float32Array; y: Float32Array; z: Float32Array; hx: Float32Array; hy: Float32Array; hz: Float32Array; c: Float32Array; s: Float32Array;
-  H: Int16Array; private start: Int32Array; private list: Int32Array; private seen: Uint32Array; private mark = 0; doorAt: number; paneAt: number; /** from here on: machines and stalls, only there when the match has them */ moreAt: number;
+  H: Int16Array; private start: Int32Array; private list: Int32Array; private seen: Uint32Array; private mark = 0; doorAt: number; paneAt: number; /** from here on: machines and stalls, only there when the match has them */ moreAt: number; /** from here on: free places for ice walls, they come and go */ iceAt: number;
   constructor(public head: Head, buf: ArrayBuffer, at: number) {
-    const n0 = head.n, n = this.n = n0 + head.doors.length + head.panes.length + more.length; this.moreAt = n0 + head.doors.length + head.panes.length; this.doorAt = n0; this.paneAt = n0 + head.doors.length;
+    const n0 = head.n, n = this.n = n0 + head.doors.length + head.panes.length + more.length + ICES * PARTS; this.iceAt = n - ICES * PARTS; this.moreAt = n0 + head.doors.length + head.panes.length; this.doorAt = n0; this.paneAt = n0 + head.doors.length;
     const q = new Int16Array(buf.slice(at, at + n0 * 14)), b = new Uint8Array(buf, at + n0 * 14, n0 * 3); this.H = new Int16Array(buf.slice(at + n0 * 17, at + n0 * 17 + HN * HN * 2));
     const F = () => new Float32Array(n); this.x = F(); this.y = F(); this.z = F(); this.hx = F(); this.hy = F(); this.hz = F(); this.c = F(); this.s = F(); this.t = new Uint8Array(n); this.m = new Uint8Array(n); this.f = new Uint8Array(n); this.off = new Uint8Array(n); this.seen = new Uint32Array(n);
     const set = (i: number, t: number, m: number, f: number, x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number) => { this.t[i] = t; this.m[i] = m; this.f[i] = f; this.x[i] = x; this.y[i] = y; this.z[i] = z; this.hx[i] = hx; this.hy[i] = hy; this.hz[i] = hz; this.c[i] = Math.cos(yaw); this.s[i] = Math.sin(yaw); };
     for (let i = 0; i < n0; i++) set(i, b[i]!, b[n0 + i]!, b[2 * n0 + i]!, q[i]! / 60, q[n0 + i]! / 250, q[2 * n0 + i]! / 60, q[3 * n0 + i]! / 250, q[4 * n0 + i]! / 250, q[5 * n0 + i]! / 250, q[6 * n0 + i]! / 10000);
     head.doors.forEach((d, i) => set(n0 + i, 0, d.k ? 2 : 1, DOOR | (d.k ? 0 : SOFT), d.x, d.y + d.h / 2, d.z, d.w / 2, d.h / 2, 0.03, d.yaw)); head.panes.forEach((d, i) => set(this.paneAt + i, 0, 4, SEE | SOFT | GLASS, d.x, d.y + d.h / 2, d.z, d.w / 2, d.h / 2, 0.02, d.yaw)); more.forEach((q, i) => set(this.moreAt + i, q[0], q[1], q[2], q[3], this.land(q[10], q[11]) + q[4], q[5], q[6], q[7], q[8], q[9])); this.extras(false);
-    const cnt = new Int32Array(GN * GN + 1), each = (g: (c: number, i: number) => void) => { for (let i = 0; i < n; i++) { const c = Math.abs(this.c[i]!), s = Math.abs(this.s[i]!), ex = this.hx[i]! * c + this.hz[i]! * s, ez = this.hx[i]! * s + this.hz[i]! * c, x0 = cell(this.x[i]! - ex), x1 = cell(this.x[i]! + ex), z0 = cell(this.z[i]! - ez), z1 = cell(this.z[i]! + ez); for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) g(zz * GN + xx, i); } };
+    const cnt = new Int32Array(GN * GN + 1), each = (g: (c: number, i: number) => void) => { this.off.fill(1, this.iceAt); for (let i = 0; i < this.iceAt; i++) { const c = Math.abs(this.c[i]!), s = Math.abs(this.s[i]!), ex = this.hx[i]! * c + this.hz[i]! * s, ez = this.hx[i]! * s + this.hz[i]! * c, x0 = cell(this.x[i]! - ex), x1 = cell(this.x[i]! + ex), z0 = cell(this.z[i]! - ez), z1 = cell(this.z[i]! + ez); for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) g(zz * GN + xx, i); } };
     each(c => { cnt[c + 1]!++; }); for (let i = 0; i < GN * GN; i++) cnt[i + 1]! += cnt[i]!; this.start = cnt; this.list = new Int32Array(cnt[GN * GN]!); const w = cnt.slice(); each((c, i) => { this.list[w[c]!++] = i; });
   }
   door(i: number, open: boolean) { this.off[this.doorAt + i] = open ? 1 : 0; } doorOpen(i: number) { return this.off[this.doorAt + i] === 1; }
-  extras(on: boolean) { for (let i = this.moreAt; i < this.n; i++) this.off[i] = on ? 0 : 1; }
+  extras(on: boolean) { for (let i = this.moreAt; i < this.iceAt; i++) this.off[i] = on ? 0 : 1; }
   /** The airfield of 3.4: strip and helicopter places are made level. Every match has its own copy of the heights */
   level = false; even(x: number, z: number, hx: number, hz: number, y: number) { for (let j = Math.ceil((z - hz - H0) / HS); j <= (z + hz - H0) / HS; j++) for (let i = Math.ceil((x - hx - H0) / HS); i <= (x + hx - H0) / HS; i++) this.H[j * HN + i] = Math.round(y * 256); }
+  // ---- ice walls ----
+  private ices = new Map<number, number>(); private iceIn = new Map<number, number[]>(); private iceFree = Array.from({ length: ICES }, (_, i) => i); private iceId = new Int32Array(ICES); private iceBorn = new Float64Array(ICES);
+  /** walls that came after this moment do not count for the question asked now; 0: all count */ young = 0; /** walls a phone only hopes for (numbers below zero) do not count now */ sure = false;
+  /** puts up wall id, or takes it away. Twice the same changes nothing: phone and referee may share one world */
+  ice(id: number, slabs: Slab[] | null, born = 0): boolean {
+    const old = this.ices.get(id); if (slabs ? old !== undefined : old === undefined) return false;
+    if (!slabs) { this.ices.delete(id); this.iceFree.push(old!); for (let p = 0; p < PARTS; p++) { const i = this.iceAt + old! * PARTS + p; if (!this.off[i]) this.iceCells(i, (c, l) => { const k = l.indexOf(i); if (k >= 0) l.splice(k, 1); if (!l.length) this.iceIn.delete(c); }); this.off[i] = 1; } return true; }
+    const q = this.iceFree.pop(); if (q === undefined) return false; this.ices.set(id, q); this.iceId[q] = id; this.iceBorn[q] = born;
+    slabs.slice(0, PARTS).forEach((s, p) => { const i = this.iceAt + q * PARTS + p; this.t[i] = 0; this.m[i] = 4; this.f[i] = ICE; [this.x[i], this.y[i], this.z[i], this.hx[i], this.hy[i], this.hz[i]] = s; this.c[i] = Math.cos(s[6]); this.s[i] = Math.sin(s[6]); this.off[i] = 0; this.iceCells(i, (_, l) => l.push(i)); }); return true;
+  }
+  private iceCells(i: number, g: (c: number, l: number[]) => void) { const c = Math.abs(this.c[i]!), s = Math.abs(this.s[i]!), ex = this.hx[i]! * c + this.hz[i]! * s, ez = this.hx[i]! * s + this.hz[i]! * c; for (let zz = cell(this.z[i]! - ez); zz <= cell(this.z[i]! + ez); zz++) for (let xx = cell(this.x[i]! - ex); xx <= cell(this.x[i]! + ex); xx++) { const k = zz * GN + xx; let l = this.iceIn.get(k); if (!l) this.iceIn.set(k, l = []); g(k, l); } }
+  /** the wall this solid belongs to */
+  iceOf(i: number): number | null { return i >= this.iceAt ? this.iceId[Math.floor((i - this.iceAt) / PARTS)]! : null; } get iced() { return this.ices.size > 0; }
+  get standing() { return [...this.ices.keys()]; }
+  private icy(i: number) { if (this.off[i]) return false; const q = Math.floor((i - this.iceAt) / PARTS); return !(this.sure && this.iceId[q]! < 0) && !(this.young && this.iceBorn[q]! > this.young); }
   pane(i: number, gone: boolean) { this.off[this.paneAt + i] = gone ? 1 : 0; }
   land(x: number, z: number) { const u = Math.max(0, Math.min(HN - 1.001, (x - H0) / HS)), v = Math.max(0, Math.min(HN - 1.001, (z - H0) / HS)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * HN + i, H = this.H; return ((H[k]! * (1 - a) + H[k + 1]! * a) * (1 - b) + (H[k + HN]! * (1 - a) + H[k + HN + 1]! * a) * b) / 256; }
   /** every solid whose square touches the box around x,z. open: also doors that stand open and broken windows */
-  near(x: number, z: number, r: number, g: (i: number) => void, open = false) { const x0 = cell(x - r), x1 = cell(x + r), z0 = cell(z - r), z1 = cell(z + r), m = ++this.mark; for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) { const c = zz * GN + xx; for (let k = this.start[c]!, e = this.start[c + 1]!; k < e; k++) { const i = this.list[k]!; if (this.seen[i] !== m) { this.seen[i] = m; if (open || !this.off[i]) g(i); } } } }
+  near(x: number, z: number, r: number, g: (i: number) => void, open = false) { const x0 = cell(x - r), x1 = cell(x + r), z0 = cell(z - r), z1 = cell(z + r), m = ++this.mark; for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) { const c = zz * GN + xx; for (let k = this.start[c]!, e = this.start[c + 1]!; k < e; k++) { const i = this.list[k]!; if (this.seen[i] !== m) { this.seen[i] = m; if (open || !this.off[i]) g(i); } } if (this.iceIn.size) { const l = this.iceIn.get(c); if (l) for (const i of l) if (this.seen[i] !== m) { this.seen[i] = m; if (this.icy(i)) g(i); } } } }
   /** height of the top of solid i at a place, or -1e9 when the place is beside it (grow: how far feet may hang over) */
   private top(i: number, x: number, z: number, grow: number, steps = false) {
     const dx = x - this.x[i]!, dz = z - this.z[i]!, t = this.t[i]!; if (t === 2) return dx * dx + dz * dz <= (this.hx[i]! + grow) ** 2 ? this.y[i]! + this.hy[i]! : -1e9;
@@ -72,7 +90,7 @@ export class World {
   /** first thing on a line. skip: flags that do not stop it. d must have length 1. */
   ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, skip: number, out: Hit, land = true): boolean {
     if (!(max < 1e4)) max = 1e4; out.t = max; out.id = -2; const m = ++this.mark, ix = Math.abs(dx) < 1e-9 ? 1e9 : 1 / dx, iz = Math.abs(dz) < 1e-9 ? 1e9 : 1 / dz; let cx = Math.floor((ox - H0) / CELL), cz = Math.floor((oz - H0) / CELL); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1; let tx = ((cx + (dx > 0 ? 1 : 0)) * CELL + H0 - ox) * ix, tz = ((cz + (dz > 0 ? 1 : 0)) * CELL + H0 - oz) * iz; const ex = Math.abs(CELL * ix), ez = Math.abs(CELL * iz); if (tx < 0) tx = 1e9; if (tz < 0) tz = 1e9;
-    for (let g = 0, t0 = 0; g < 600 && t0 <= out.t; g++) { if (cx >= 0 && cz >= 0 && cx < GN && cz < GN) { const c = cz * GN + cx; for (let k = this.start[c]!, e = this.start[c + 1]!; k < e; k++) { const i = this.list[k]!; if (this.seen[i] === m) continue; this.seen[i] = m; if (this.off[i] || (this.f[i]! & skip)) continue; this.one(i, ox, oy, oz, dx, dy, dz, out); } } else if ((cx < 0 && dx <= 0) || (cz < 0 && dz <= 0) || (cx >= GN && dx >= 0) || (cz >= GN && dz >= 0)) break; if (tx < tz) { t0 = tx; tx += ex; cx += sx; } else { t0 = tz; tz += ez; cz += sz; } }
+    for (let g = 0, t0 = 0; g < 600 && t0 <= out.t; g++) { if (cx >= 0 && cz >= 0 && cx < GN && cz < GN) { const c = cz * GN + cx; for (let k = this.start[c]!, e = this.start[c + 1]!; k < e; k++) { const i = this.list[k]!; if (this.seen[i] === m) continue; this.seen[i] = m; if (this.off[i] || (this.f[i]! & skip)) continue; this.one(i, ox, oy, oz, dx, dy, dz, out); } if (this.iceIn.size) { const l = this.iceIn.get(c); if (l) for (const i of l) if (this.seen[i] !== m) { this.seen[i] = m; if (this.icy(i)) this.one(i, ox, oy, oz, dx, dy, dz, out); } } } else if ((cx < 0 && dx <= 0) || (cz < 0 && dz <= 0) || (cx >= GN && dx >= 0) || (cz >= GN && dz >= 0)) break; if (tx < tz) { t0 = tx; tx += ex; cx += sx; } else { t0 = tz; tz += ez; cz += sz; } }
     if (land) { let a = 0, ha = oy - this.land(ox, oz); if (ha > 0) for (let t = 0; t < out.t;) { const st = Math.max(0.8, Math.min(12, ha * 0.8)); const n = Math.min(out.t, t + st), hb = oy + dy * n - this.land(ox + dx * n, oz + dz * n); if (hb <= 0) { let lo = a, hi = n; for (let k = 0; k < 9; k++) { const q = (lo + hi) / 2; if (oy + dy * q - this.land(ox + dx * q, oz + dz * q) > 0) lo = q; else hi = q; } out.t = hi; out.id = -1; out.m = 3; out.f = 0; const px = ox + dx * hi, pz = oz + dz * hi, gx = this.land(px + 0.5, pz) - this.land(px - 0.5, pz), gz = this.land(px, pz + 0.5) - this.land(px, pz - 0.5), l = Math.hypot(gx, 1, gz); out.nx = -gx / l; out.ny = 1 / l; out.nz = -gz / l; break; } a = n; ha = hb; t = n; if (n >= out.t) break; } }
     if (out.id === -2) return false; out.x = ox + dx * out.t; out.y = oy + dy * out.t; out.z = oz + dz * out.t; return true;
   }
@@ -101,7 +119,7 @@ export class World {
   flightAt(x: number, y: number, z: number): Flight | null { let r: Flight | null = null; if (!(this.marked(x, z) & 1)) return r; this.near(x, z, 0.1, i => { if (r || !(this.f[i]! & STAIR)) return; const lz = (x - this.x[i]!) * this.s[i]! + (z - this.z[i]!) * this.c[i]!; if (Math.abs(lz) > this.hz[i]! - 0.12) return; const t = this.top(i, x, z, 0.12); if (Math.abs(t - y) < 0.32) r = this.flights.find(q => q.i === i) ?? null; }); return r; }
   /** something to climb over or onto, right in front? */
   ledge(x: number, y: number, z: number, dx: number, dz: number, r = 0.3): { x: number; y: number; z: number; top: number; over: boolean } | null {
-    let top = -1e9, at = 0; for (const d of [0.45, 0.65, 0.85]) { const px = x + dx * d, pz = z + dz * d; this.near(px, pz, 0.12, i => { if (this.f[i]! & (SHEET | GLASS)) return; const h = this.top(i, px, pz, 0.12); if (h > y + STEP && h < y + 2.15 && h > top) { const free = this.roof(px, h + 0.02, pz, 0.1) - h; if (free > 0.85) { top = h; at = d; } } }); if (top > -1e8) break; }
+    let top = -1e9, at = 0; for (const d of [0.45, 0.65, 0.85]) { const px = x + dx * d, pz = z + dz * d; this.near(px, pz, 0.12, i => { if (this.f[i]! & (SHEET | GLASS | ICE)) return; const h = this.top(i, px, pz, 0.12); if (h > y + STEP && h < y + 2.15 && h > top) { const free = this.roof(px, h + 0.02, pz, 0.1) - h; if (free > 0.85) { top = h; at = d; } } }); if (top > -1e8) break; }
     if (top < -1e8) return null;
     if (top - y < 1.4) for (const d of [at + 0.55, at + 0.75, at + 0.95]) { const nx = x + dx * d, nz = z + dz * d, f = this.floor(nx, y + 0.3, nz, r); if (f.y < top - 0.35 && f.y > y - 3.4 && this.fits(nx, Math.max(f.y, y - 0.6), nz, r, 1.2)) return { x: nx, y: Math.max(f.y, y - 0.6), z: nz, top, over: true }; }
     const nx = x + dx * (at + 0.35), nz = z + dz * (at + 0.35); return this.fits(nx, top, nz, r * 0.8, 1.15) ? { x: nx, y: top, z: nz, top, over: false } : null;
