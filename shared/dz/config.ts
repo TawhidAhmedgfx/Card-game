@@ -1,7 +1,7 @@
 /** Every number of Dead Zone in one place: health, weapons, bombs, food, armour, zone, missions, levels, people. */
 export type L2 = { bn: string; en: string }; const L = (bn: string, en: string): L2 => ({ bn, en });
 /** The world a match is made of. The server takes the newest one that every phone in the match knows, so a phone that has not been updated yet sees the same things as all others. 1: up to 3.1, 2: rice, full fridges */
-export const GENS = ['3.2.0', '3.3.0', '3.4.0', '3.6.0'], GEN = GENS.length + 1;
+export const GENS = ['3.2.0', '3.3.0', '3.4.0', '3.6.0', '3.7.0'], GEN = GENS.length + 1;
 /** the referee speaks so many times a second */
 export const HP = 200, TICK = 12, MAX = 50, KNOCK_HP = 100, REVIVE_MS = 5000, STEAL_MS = 5000, REACH = 2.6, PICK = 2.4;
 /** On foot, metres a second. fight: while shooting or aiming. quick: how fast the legs reach the wanted speed (13 took a quarter of a second, 30 takes a tenth). */
@@ -66,7 +66,8 @@ export const USES: Record<UseId, { n: L2; ms: number; hp: number; over?: number;
 export const VEST = [0, 100, 160, 220], HELM = [0, 60, 100, 140], CUT = [0, 0.3, 0.42, 0.55], BAG = [100, 150, 210, 280], /** automatic picking stops here, for the ammo of a gun he holds */ AMMO_MOST = 360;
 export type Kind = GunId | Ammo | BombId | UseId | 'vest1' | 'vest2' | 'vest3' | 'helm1' | 'helm2' | 'helm3' | 'bag1' | 'bag2' | 'bag3' | 'token' | 'taka' | 'toolkit' | 'jerry' | 'wall' | 'xeno' | 'reddot' | 'x2' | 'x4' | 'x8' | 'silencer' | 'foregrip' | 'bigmag';
 /** The cover wall of 3.6. wide, high, thick: metres; bend: how far its ends turn back; far: how far away it can be put; gap: between two of them; ms: how long it stands; carry: most in a bag, w: weight of one. bomb, fire, ram: how much of a grenade, of fire each second and of every metre a second of a vehicle it loses. */
-export const WALL = { hp: 500, ms: 90_000, wide: 2.8, high: 1.9, thick: 0.35, bend: 0.3, near: 0.95, far: 5, gap: 600, carry: 6, w: 6, each: 4, most: 40, bomb: 2.5, fire: 45, ram: 24, duel: 2 };
+/** since 3.7 a wall lasts ms, before old. Outside of the zone it melts after `out`. For the last `shake` it trembles. drop: share of beaten guards that had one */
+export const WALL = { hp: 500, ms: 60_000, old: 90_000, out: 5_000, shake: 3_000, drop: 0.25, wide: 2.8, high: 1.9, thick: 0.35, bend: 0.3, near: 0.95, far: 5, gap: 600, carry: 6, w: 6, each: 4, most: 40, bomb: 2.5, fire: 45, ram: 24, duel: 2 };
 export const itemName = (k: string): L2 => isGun(k) ? GUNS[k].n : (AMMO as Record<string, { n: L2 }>)[k]?.n ?? (BOMBS as Record<string, { n: L2 }>)[k]?.n ?? (USES as Record<string, { n: L2 }>)[k]?.n ?? FITS[k]?.n ?? ({ vest: L('ভেস্ট', 'Vest'), helm: L('হেলমেট', 'Helmet'), bag: L('ব্যাগ লেভেল', 'Bag level') } as Record<string, L2>)[k.slice(0, -1)] ?? (k === 'token' ? L('ফেরানোর টোকেন', 'Return token') : k === 'taka' ? L('টাকা', 'Taka') : k === 'xeno' ? L('জেনোরিয়াম', 'Xenorium') : k === 'toolkit' ? L('মেরামতের বাক্স', 'Repair kit') : k === 'jerry' ? L('তেলের ক্যান', 'Can of fuel') : k === 'wall' ? L('বরফ দেয়াল', 'Ice wall') : L(k, k));
 export const itemLevel = (k: string) => /^(vest|helm|bag)\d$/.test(k) ? +k.at(-1)! : 0; export const weight = (k: string, n = 1) => (isGun(k) ? 0 : k in AMMO ? AMMO[k as Ammo].w * n : k in BOMBS ? 2 * n : k in USES ? USES[k as UseId].w * 2 * n : k === 'xeno' ? 3 * n : k in FITS ? n : k === 'toolkit' || k === 'jerry' ? 5 * n : k === 'wall' ? WALL.w * n : 0);
 export const packOf = (k: string) => (k in AMMO ? AMMO[k as Ammo].pack : 1);

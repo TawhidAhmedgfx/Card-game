@@ -3,7 +3,7 @@ import { DUEL, WALL } from './config'; import { FEEL, type CarK } from './drive'
 export type Feet = { x: number; y: number; z: number };
 /** who and what is in the way: people (and guards, zombies), round pieces of vehicles, places that have to stay free */
 export type Busy = { men: readonly Feet[]; round: readonly { x: number; y: number; z: number; r: number }[]; free: readonly { x: number; z: number; r: number }[] };
-export type IceWall = { id: number; by: number; s: Slab[]; hp: number; /** ms: since when it stands, and until when at most */ born: number; end: number };
+export type IceWall = { id: number; by: number; s: Slab[]; hp: number; /** ms: since when it stands, and until when at most */ born: number; end: number; /** since when it stands outside of the zone */ out?: number; /** everybody was told that it will go soon */ told?: boolean };
 const H = newHit(), HALF = 0.5, SIDE = (WALL.wide / 2 - HALF) / Math.cos(WALL.bend), T = WALL.thick / 2;
 /** how far in front of him: looking down near his feet, looking up further away */
 export const reach = (pitch: number) => { const k = Math.max(0, Math.min(1, (pitch + 0.75) / 1.05)); return WALL.near + (WALL.far - WALL.near) * k ** 1.8; };
@@ -36,4 +36,4 @@ export const from = (s: Slab[], x: number, y: number, z: number) => Math.min(...
 export const pieces = (f: Feet, cars: readonly { k: CarK; x: number; y: number; z: number; yaw: number; dead: boolean }[]): Busy['round'] => cars.filter(c => Math.abs(c.x - f.x) < 12 && Math.abs(c.z - f.z) < 12).flatMap(c => FEEL[c.k].body.map(([a, r, b]) => ({ x: c.x + Math.sin(c.yaw) * a - Math.cos(c.yaw) * b, y: c.y, z: c.z + Math.cos(c.yaw) * a + Math.sin(c.yaw) * b, r })));
 export const keepFree = (shops: readonly { x: number; z: number; yaw: number }[] | null, base: readonly [number, number] | null): Busy['free'] => [...(shops ? [...MACHINES.map(q => ({ x: q.x + Math.sin(q.yaw) * 1.6, z: q.z + Math.cos(q.yaw) * 1.6, r: 3 })), ...shops.map(s => ({ x: s.x + Math.sin(s.yaw) * 1.4, z: s.z + Math.cos(s.yaw) * 1.4, r: 2.6 }))] : []), ...(base ? [{ x: base[0], z: base[1], r: DUEL.base + 1.6 }] : [])];
 /** the match has ice walls */
-export const rich5 = (r: { gen?: number }) => (r.gen ?? 1) >= 5;
+export const rich5 = (r: { gen?: number }) => (r.gen ?? 1) >= 5; /** the match has the rules of 3.7: more walls, shorter ones */ export const rich6 = (r: { gen?: number }) => (r.gen ?? 1) >= 6;
