@@ -2,7 +2,7 @@ import { Camera, CompressedArrayTexture, RGBA_ASTC_4x4_Format, RGBA_BPTC_Format,
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
-type Names = { [name: string]: [size: number, hash: string] }; export type Files = { v: string; total: number; files: Names; /** only for High and Ultra */ extra?: { total: number; files: Names } };
+type Names = { [name: string]: [size: number, hash: string] }; export type Files = { v: string; total: number; files: Names; /** only for High and Ultra */ extra?: { total: number; files: Names }; /** music, fetched after everything else */ songs?: { total: number; files: Names } };
 const SHELF = 'deadzone';
 let base = '', list: Files | null = null, ktx: KTX2Loader | null = null;
 const ready = new Map<string, ArrayBuffer>();
@@ -11,8 +11,8 @@ export const setBase = (server: string) => { base = `${server}/dz`; };
 let near: ((n: string) => string) | null = null; export const setSource = (f: ((n: string) => string) | null) => { near = f; };
 const sum = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 /** a file of mine, for somebody in the same hotspot */
-export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match('list'); if (n === 'files.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!list.files[n] && !list.extra?.files[n]) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
-const url = (n: string) => `${base}/${n}?${(list!.files[n] ?? list!.extra!.files[n])![1]}`;
+export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match('list'); if (n === 'files.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!where(n)) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
+const where = (n: string) => list!.files[n] ?? list!.extra?.files[n] ?? list!.songs?.files[n], url = (n: string) => `${base}/${n}?${where(n)![1]}`;
 const shelf = async () => { try { return await caches.open(SHELF); } catch { return null; } };  // no cache storage: files then live only as long as the page
 
 export async function plan(): Promise<{ total: number; have: number }> {
@@ -46,7 +46,7 @@ export async function fetchAll(step: (done: number, total: number) => void, stop
     }
   };
   await Promise.all([one(), one(), one()]);
-  const good = new Set([...Object.keys(list!.files), ...Object.keys(list!.extra?.files ?? {})].map(n => new URL(url(n), location.href).href)); for (const k of await c?.keys() ?? []) if (!good.has(k.url) && !k.url.endsWith('/list')) await c!.delete(k);
+  const good = new Set([...Object.keys(list!.files), ...Object.keys(list!.extra?.files ?? {}), ...Object.keys(list!.songs?.files ?? {})].map(n => new URL(url(n), location.href).href)); for (const k of await c?.keys() ?? []) if (!good.has(k.url) && !k.url.endsWith('/list')) await c!.delete(k);
 }
 /** The pictures for close up. They come by themselves as soon as somebody chooses High or Ultra, and the game goes on meanwhile. */
 export const extra = { have: false, run: false, bad: false, done: 0, total: 0 }; const wait = new Set<() => void>(); export const onExtra = (f: () => void) => { wait.add(f); return () => { wait.delete(f); }; };
@@ -104,6 +104,11 @@ export function usable(gl: WebGLRenderer, t: Texture): Texture {
   geo.dispose(); gl.setRenderTarget(was); return out;
 }
 
+/** A song as an address for a media element, which reads it bit by bit: unpacked a song would take 59 MB. Fetched when it is first wanted, one after the other, and kept. */
+let line: Promise<unknown> = Promise.resolve(); const tunes = new Map<string, Promise<string>>();
+export const songUrl = (n: string) => { let u = tunes.get(n); if (!u) { const f = list?.songs?.files[n]; u = !f ? Promise.reject(new Error(`no song ${n}`)) : (line = line.catch(() => {}).then(() => fetchAll(() => {}, new AbortController().signal, { total: f[0], files: { [n]: f } }))).then(() => raw(n)).then(b => URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' }))); u.catch(() => setTimeout(() => tunes.delete(n), 8000)); tunes.set(n, u); } return u; };
+/** all of them, so that they are there without the internet too */
+export const getSongs = () => { for (const n of Object.keys(list?.songs?.files ?? {})) void songUrl(n).catch(e => console.warn('song', n, String(e))); };
 const urls = new Map<string, Promise<string>>();
 /** a picture of the pack for an <img> or a background */
 export const blobUrl = (n: string) => { let u = urls.get(n); if (!u) { u = raw(n).then(b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }))); u.catch(() => urls.delete(n)); urls.set(n, u); } return u; };

@@ -73,7 +73,8 @@ async function playMusic() {
 function stopMusic() { if (!playing || !ac) return; const p = playing; playing = null; p.gain.gain.setTargetAtTime(0, ac.currentTime, 0.25); p.src.stop(ac.currentTime + 1.2); }
 export function tuneSound(p: { sfx: boolean; sfxVol: number; music: boolean; musicVol: number; track: Track }) { sfxOn = p.sfx; sfxVol = p.sfxVol; musicOn = p.music; musicVol = p.musicVol; track = p.track; void playMusic(); }
 /** Music steps aside while people are talking. */
-export function hush(on: boolean) { quiet = on || inMatch; void playMusic(); }
+export function hush(on: boolean) { quiet = on || inMatch; void playMusic(); for (const f of talkers) f(); }
+const talkers = new Set<() => void>(); /** somebody talks or calls: other music steps back */ export const talking = () => quietByVoice || !!ringing; export const onTalking = (f: () => void) => { talkers.add(f); };
 /** No music while ঝড় is running: steps and shots tell where the others are. */
 let inMatch = false;
 export const matchHush = (on: boolean) => { inMatch = on; hush(quietByVoice); };

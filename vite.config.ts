@@ -19,8 +19,8 @@ const list = (): Plugin => ({
   },
 });
 const dzNames = () => readdirSync('dzpack', { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name).replaceAll('\\', '/').slice(7)).filter(n => n !== 'people.json').sort();
-const dzPart = (fine: boolean) => { let total = 0; const files = Object.fromEntries(dzNames().filter(n => n.startsWith('fine/') === fine).map(n => { const d = readFileSync(`dzpack/${n}`); total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return { total, files }; };
-const dzList = JSON.stringify({ v: pkg.version, ...dzPart(false), extra: dzPart(true) }); // extra: pictures for close up, only High and Ultra fetch them
+const dzPart = (kind: string) => { let total = 0; const files = Object.fromEntries(dzNames().filter(n => (/^(fine|songs)\//.exec(n)?.[1] ?? '') === kind).map(n => { const d = readFileSync(`dzpack/${n}`); total += d.length; return [n, [d.length, createHash('sha256').update(d).digest('hex').slice(0, 16)]]; })); return { total, files }; };
+const dzList = JSON.stringify({ v: pkg.version, ...dzPart(''), extra: dzPart('fine'), songs: dzPart('songs') }); // extra: pictures for close up, only High and Ultra fetch them. songs: come after the game
 /** The large files of Dead Zone. The server offers them under /dz; they are not in the list above, so the app and its updates stay small. */
 const deadzone = (): Plugin => {
   return {
