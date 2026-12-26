@@ -6,7 +6,7 @@ const LIGHT = { pbr: false, normals: false, fine: 0, shadows: 0, live: false, re
 export const PRESETS: Record<Preset, Quality> = {
   low: { ...LIGHT, lights: 0, texSkip: 0, aniso: 1, dots: 1, aa: 0, grass: 0.2, steps: [15, 45], body: [0, 20, 48], view: 240, fx: 0.7, fps: 30, people: 10 },
   medium: { ...LIGHT, lights: 1, texSkip: 0, aniso: 2, dots: 1.3, aa: 1, grass: 0.6, steps: [18, 75], body: [0, 28, 70], view: 300, fx: 0.9, fps: 60, people: 18 },
-  ultra: { ...LIGHT, fine: 1, lights: 3, texSkip: 0, aniso: 4, dots: 9, aa: 2, grass: 1.5, steps: [40, 160], body: [0, 40, 90], view: 420, fx: 1.2, fps: 60, people: 30 },
+  ultra: { ...LIGHT, fine: 1, lights: 3, texSkip: 0, aniso: 4, dots: 9, aa: 2, grass: 1.1, steps: [40, 160], body: [0, 40, 90], view: 420, fx: 1.2, fps: 60, people: 30 },
 };
 /** Smooth on a very weak chip */
 export const PLAIN: Quality = { ...PRESETS.low, dots: 0.8, grass: 0, view: 170, fx: 0.4 };
