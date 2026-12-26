@@ -1,0 +1,241 @@
+12-26 18:37:51.721  1004  1004 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 18:37:55.563  1403  1882 W chromium: [1226/183755.563432:WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-26 18:38:00.040  1652  2545 W chromium: [1226/183800.038447:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-26 18:38:00.040  1652  2545 W chromium: 
+12-26 18:38:02.548  1652  2718 W chromium: [1226/183802.548964:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-26 18:38:02.548  1652  2718 W chromium: 
+12-26 18:38:03.027  1652  1838 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-10 from class loader (caller=/data/app/~~g_ymL0889iPtFu3bwEZsVw==/com.google.android.webview-_L5mcgoqpJwW5fyC5f-nLA==/WebViewGoogle.apk): ok
+12-26 18:38:03.039  1652  2794 I chromium: [1226/183803.036949:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-26 18:38:03.039  1652  2794 I chromium: [1226/183803.039559:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-26 18:38:03.050   587   622 I ActivityManager: Start proc 2796:com.google.android.webview:webview_service/u0a151 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-26 18:38:04.003   587  1685 I ActivityManager: Start proc 2860:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.google.android.googlequicksearchbox/org.chromium.content.app.SandboxedProcessService0:0}
+12-26 18:38:04.322  2860  2860 I cr_WebViewApkApp: Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-26 18:38:04.932   587   622 I ActivityManager: Start proc 2928:com.google.android.webview:webview_apk/u0a151 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-26 18:38:05.640   587   920 W JobServiceContext: Sending onNetworkChanged for a job that isn't started. JobStatus{a930975 #u0a151/110 com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService u=0 s=10151 NET READY}
+12-26 18:38:06.048  2928  3005 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:56)
+12-26 18:38:07.958  1652  2879 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.google.android.googlequicksearchbox/cache/WebView/Profile 1/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-26 18:38:07.958  1652  2879 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 18:38:07.961  1652  2878 E chromium: [ERROR:simple_index_file.cc(302)] Could not create a directory to hold the index file
+12-26 18:38:12.159  3326  3344 D nativeloader: Load /data/app/~~3yFPj-8dJW_EpigeAiv9Wg==/com.android.chrome-zhUi6xpBhEHv6VT1gaHNUw==/Chrome.apk!/lib/x86_64/libchromium_android_linker.so using ns clns-8 from class loader (caller=/data/app/~~3yFPj-8dJW_EpigeAiv9Wg==/com.android.chrome-zhUi6xpBhEHv6VT1gaHNUw==/Chrome.apk): ok
+12-26 18:38:31.016  1416  3608 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@8b4b472
+12-26 18:38:31.379  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+12-26 18:38:31.379  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+12-26 18:38:31.379  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.379  3431  3575 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.389  3431  3575 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.getEnabledCronetProviders(PG:25)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.createBuilderDelegate(PG:16)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.CronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.400  3431  3575 D StrictMode: 	at org.chromium.net.ExperimentalCronetEngine$Builder.<init>(PG:1)
+12-26 18:38:31.964  3431  4034 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@5fb07be
+12-26 18:38:33.429  3431  4034 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@706253c
+12-26 18:38:35.661  4106  4106 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 18:38:35.687  4106  4106 I AndroidRuntime: Using default boot image
+12-26 18:38:35.687  4106  4106 I AndroidRuntime: Leaving lock profiling enabled
+12-26 18:38:35.856  4106  4106 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 18:38:35.946  4106  4106 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 18:38:37.211  4106  4106 D AndroidRuntime: Shutting down VM
+12-26 18:38:38.209   587   645 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.tawhidahmed.tashadda token=1 restoreSet=0
+12-26 18:38:38.228  1149  1149 D CarrierSvcBindHelper: onPackageAdded: com.tawhidahmed.tashadda
+12-26 18:38:38.235   587   953 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10209, mPackageName='com.tawhidahmed.tashadda, mAppProcessToken='null'}
+12-26 18:38:38.245  1263  1297 D SessionCommitReceiver: Removing PromiseIcon for package: com.tawhidahmed.tashadda, install reason: 0, alreadyAddedPromiseIcon: false
+12-26 18:38:38.258   587   941 D ShortcutService: adding package: com.tawhidahmed.tashadda userId0
+12-26 18:38:38.258   587   941 D ShortcutService: handlePackageAdded: com.tawhidahmed.tashadda user=0
+12-26 18:38:38.258   587   941 D ShortcutService: rescanPackageIfNeeded 0@com.tawhidahmed.tashadda, forceRescan=true , isNewApp=true
+12-26 18:38:38.261   587   941 D ShortcutService: Package com.tawhidahmed.tashadda has 0 manifest shortcut(s), and 0 share target(s)
+12-26 18:38:38.276  1149  1377 D ImsResolver: maybeAddedImsService, packageName: com.tawhidahmed.tashadda
+12-26 18:38:38.282   587   941 D ShortcutService: changing package: com.tawhidahmed.tashadda userId0
+12-26 18:38:38.282   587   941 D ShortcutService: handlePackageChanged: com.tawhidahmed.tashadda user=0
+12-26 18:38:38.282   587   941 D ShortcutService: rescanPackageIfNeeded 0@com.tawhidahmed.tashadda, forceRescan=true , isNewApp=true
+12-26 18:38:38.282   587   941 D ShortcutService: Package com.tawhidahmed.tashadda has 0 manifest shortcut(s), and 0 share target(s)
+12-26 18:38:38.296  1149  1149 D CarrierSvcBindHelper: onPackageModified: com.tawhidahmed.tashadda
+12-26 18:38:38.310  1149  1377 D ImsResolver: maybeAddedImsService, packageName: com.tawhidahmed.tashadda
+12-26 18:38:38.320   982   982 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: com.tawhidahmed.tashadda, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-26 18:38:38.361  1263  1297 D PackageUpdatedTask: Package updated: mOp=ADD packages=[com.tawhidahmed.tashadda]
+12-26 18:38:38.370  1575  1575 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.tawhidahmed.tashadda], userId:[0], reason:[package is added.].
+12-26 18:38:38.392  1575  1575 I AiAiEcho: AppFetcherImpl onPackageChanged com.tawhidahmed.tashadda.
+12-26 18:38:38.401  1575  2081 I AiAiEcho: AppIndexer Package:[com.tawhidahmed.tashadda] UserProfile:[0] Enabled:[true].
+12-26 18:38:38.401  1575  2081 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.tawhidahmed.tashadda], userId:[0], reason:[package is updated.].
+12-26 18:38:38.454  1263  1297 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[com.tawhidahmed.tashadda]
+12-26 18:38:38.760  1253  3921 I ProximityAuth: [RecentAppsMediator] Package added: (user=UserHandle{0}) com.tawhidahmed.tashadda
+12-26 18:38:38.775  1253  1557 I FontLog : Package com.tawhidahmed.tashadda has no metadata [CONTEXT service_id=132 ]
+12-26 18:38:38.834  1416  3306 I Blockstore: [DataStoreImpl] Clearing Blockstore Data for package com.tawhidahmed.tashadda [CONTEXT service_id=258 ]
+12-26 18:38:49.377  4226  4226 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 18:38:49.379  4226  4226 I AndroidRuntime: Using default boot image
+12-26 18:38:49.379  4226  4226 I AndroidRuntime: Leaving lock profiling enabled
+12-26 18:38:49.424  4226  4226 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 18:38:49.447  4226  4226 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-26 18:38:49.448  4226  4226 W Monkey  : args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+12-26 18:38:49.448  4226  4226 W Monkey  :  arg: "com.tawhidahmed.tashadda"
+12-26 18:38:49.448  4226  4226 W Monkey  : data="com.tawhidahmed.tashadda"
+12-26 18:38:49.485   587  1738 V SplashScreenExceptionList: SplashScreen checking exception for package com.tawhidahmed.tashadda (target sdk:35) -> false
+12-26 18:38:49.486   978  1040 V WindowManagerShell: Transition requested (#17): android.os.BinderProxy@5ace87d TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.tawhidahmed.tashadda/.MainActivity } baseActivity=ComponentInfo{com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} topActivity=ComponentInfo{com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} origActivity=null realActivity=ComponentInfo{com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} numActivities=1 lastActiveTime=77068 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@7234372} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{4bca3c3 com.tawhidahmed.tashadda.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=1080 topActivityLetterboxHeight=2340 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 17 }
+12-26 18:38:49.486   587  1738 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.tawhidahmed.tashadda/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-26 18:38:49.510  1263  1263 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=8, baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.tawhidahmed.tashadda/.MainActivity }
+12-26 18:38:49.532   587   924 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package com.tawhidahmed.tashadda isStopped false
+12-26 18:38:49.541  4226  4226 I AndroidRuntime: VM exiting with result code 0.
+12-26 18:38:49.567   587  1873 D CoreBackPreview: Window{8078760 u0 Splash Screen com.tawhidahmed.tashadda}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f1729b6, mPriority=0, mIsAnimationCallback=false}
+12-26 18:38:49.570   587   622 I ActivityManager: Start proc 4239:com.tawhidahmed.tashadda/u0a209 for next-top-activity {com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity}
+12-26 18:38:49.635  4239  4239 I dahmed.tashadda: Late-enabling -Xcheck:jni
+12-26 18:38:49.699  4239  4239 I dahmed.tashadda: Using CollectorTypeCMC GC.
+12-26 18:38:49.699  4239  4239 W dahmed.tashadda: Unexpected CPU variant for x86: x86_64.
+12-26 18:38:49.699  4239  4239 W dahmed.tashadda: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-26 18:38:49.768   587   607 V WindowManager: Sent Transition (#17) createdAt=12-26 18:38:49.482 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.tawhidahmed.tashadda/.MainActivity } baseActivity=ComponentInfo{com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} topActivity=ComponentInfo{com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} origActivity=null realActivity=ComponentInfo{com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} numActivities=1 lastActiveTime=77068 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{760b753 Task{e030c65 #8 type=standard A=10209:com.tawhidahmed.tashadda}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{93b8890 com.tawhidahmed.tashadda.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=1080 topActivityLetterboxHeight=2340 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 17 }
+12-26 18:38:49.769   587   607 V WindowManager:         {WCT{RemoteToken{760b753 Task{e030c65 #8 type=standard A=10209:com.tawhidahmed.tashadda}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0x2e44d8d sb=Rect(0, 0 - 1080, 2340) eb=Rect(0, 0 - 1080, 2340) d=0 taskParent=-1},
+12-26 18:38:49.974  4239  4239 W ziparchive: Unable to open '/data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.dm': No such file or directory
+12-26 18:38:49.974  4239  4239 W ziparchive: Unable to open '/data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.dm': No such file or directory
+12-26 18:38:49.991  4239  4239 D nativeloader: Configuring clns-7 for other apk /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.tawhidahmed.tashadda
+12-26 18:38:50.245  4239  4239 W dahmed.tashadda: Entry not found
+12-26 18:38:50.775  4239  4239 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~g_ymL0889iPtFu3bwEZsVw==/com.google.android.webview-_L5mcgoqpJwW5fyC5f-nLA==/WebViewGoogle.apk): ok
+12-26 18:38:50.841  4239  4304 I chromium: [1226/183850.829208:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-26 18:38:50.846  4239  4304 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.tawhidahmed.tashadda/app_webview/variations_seed_new"
+12-26 18:38:50.846  4239  4304 I chromium: [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-26 18:38:50.846  4239  4304 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.tawhidahmed.tashadda/app_webview/variations_seed"
+12-26 18:38:50.898  1263  1269 W s.nexuslauncher: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:38:50.922   587  1062 I ActivityManager: Start proc 4315:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.tawhidahmed.tashadda/org.chromium.content.app.SandboxedProcessService0:0}
+12-26 18:38:50.929  1451  1461 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:38:50.937  4315  4315 I cr_WebViewApkApp: Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-26 18:38:51.095   587  2047 D ConnectivityService: requestNetwork for uid/pid:10209/4239 activeRequest: null callbackRequest: 142 [NetworkRequest [ REQUEST id=143, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false
+12-26 18:38:51.095   587   891 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=143, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:38:51.096   587   891 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=143, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:38:51.096   587   891 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=143, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:38:51.096   587   891 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=143, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:38:51.200  4315  4325 W chromium: [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+12-26 18:38:51.200  4315  4325 W chromium: [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+12-26 18:38:51.394   587   816 D CoreBackPreview: Window{25f0d9d u0 com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@51b92a4, mPriority=0, mIsAnimationCallback=false}
+12-26 18:38:51.674   587   607 W ziparchive: Unable to open '/data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.dm': No such file or directory
+12-26 18:38:51.674   587   607 I ActivityTaskManager: Displayed com.tawhidahmed.tashadda/.MainActivity for user 0: +2s194ms
+12-26 18:38:51.719  4315  4325 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-26 18:38:51.879   587   709 I ImeTracker: com.tawhidahmed.tashadda:4775c74e: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-26 18:38:51.879   587   709 I ImeTracker: com.tawhidahmed.tashadda:4775c74e: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 18:38:51.953  4239  4251 I dahmed.tashadda: Compiler allocated 5174KB to compile void android.view.ViewRootImpl.performTraversals()
+12-26 18:38:52.163   587  1869 D CoreBackPreview: Window{8078760 u0 Splash Screen com.tawhidahmed.tashadda}: Setting back callback null
+12-26 18:38:52.179   587   816 W InputManager-JNI: Input channel object '8078760 Splash Screen com.tawhidahmed.tashadda (client)' was disposed without first being removed with the input manager!
+12-26 18:38:52.191  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-26 18:38:52.439  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:38:52.439  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.439  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceName(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.441   587  1062 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:38:52.453  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:38:52.453  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.453  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceId(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.458  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:38:52.458  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.458  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getCaptureApiType(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.497  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:38:52.497  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.497  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getFacingMode(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.531  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:38:52.531  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.531  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isZoomSupported(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.560  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:38:52.560  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:52.560  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceSupportedFormats(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:38:53.320  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:38:55.864  4239  4503 D ProfileInstaller: Installing profile for com.tawhidahmed.tashadda
+12-26 18:38:59.022  1253  1259 W .gms.persistent: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:39:02.942  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:04.119  4315  4325 I chromium: [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+12-26 18:39:04.123  4239  4335 D dahmed.tashadda: PlayerBase::PlayerBase()
+12-26 18:39:04.132  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:04.132  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:04.142  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-26 18:39:04.143   587  1873 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:39:05.142   587  2047 D ContentCapturePerUserService: Notified activity assist data for activity: Token{313d3a ActivityRecord{b09415c u0 com.tawhidahmed.tashadda/.MainActivity t8}} without a session Id
+12-26 18:39:05.167  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=80a1, inputTypeString=WebEditText, enableLearning=true, autoCorrection=true, autoComplete=true, imeOptions=12000005, privateImeOptions=null, actionName=NEXT, actionLabel=null, initialSelStart=0, initialSelEnd=0, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, true)
+12-26 18:39:05.174   587  2044 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:39:05.584  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=12, inputTypeString=NumberPassword, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000002, privateImeOptions=null, actionName=GO, actionLabel=null, initialSelStart=6, initialSelEnd=6, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, true)
+12-26 18:39:05.585   587   964 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:39:05.604  4239  4239 I ImeTracker: com.tawhidahmed.tashadda:b2c2bb63: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+12-26 18:39:05.607  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInputView():2098 onStartInputView(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=12, inputTypeString=NumberPassword, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000002, privateImeOptions=null, actionName=GO, actionLabel=null, initialSelStart=6, initialSelEnd=6, initialCapsMode=0, label=null, fieldId=-1, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-26 18:39:05.615   587   964 D ContentCapturePerUserService: Notified activity assist data for activity: Token{313d3a ActivityRecord{b09415c u0 com.tawhidahmed.tashadda/.MainActivity t8}} without a session Id
+12-26 18:39:05.631  4239  4254 W dahmed.tashadda: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~g_ymL0889iPtFu3bwEZsVw==/com.google.android.webview-_L5mcgoqpJwW5fyC5f-nLA==/WebViewGoogle.apk' with 2 weak references
+12-26 18:39:05.989  4239  4239 I ImeTracker: com.tawhidahmed.tashadda:7afa7f08: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+12-26 18:39:06.221   587  1687 I ActivityManager: Background started FGS: Allowed [callingPackage: com.tawhidahmed.tashadda; callingUid: 10209; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.tawhidahmed.tashadda/.NotifyService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:35; callerTargetSdkVersion:35; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-26 18:39:06.277  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:06.309   587  2044 D ConnectivityService: requestNetwork for uid/pid:10209/4239 activeRequest: null callbackRequest: 149 [NetworkRequest [ REQUEST id=150, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false
+12-26 18:39:06.310   587   891 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=150, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:39:06.310   587   891 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=150, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:39:06.311   587   891 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=150, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:39:06.312   587   891 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=150, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: com.tawhidahmed.tashadda UnderlyingNetworks: Null] ]
+12-26 18:39:06.388  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, true)
+12-26 18:39:06.390   587  2047 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:39:06.597  4239  4662 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=com.tawhidahmed.tashadda
+12-26 18:39:06.633  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:06.824  4239  4239 I ImeTracker: com.tawhidahmed.tashadda:b2c2bb63: onCancelled at PHASE_CLIENT_ANIMATION_CANCEL
+12-26 18:39:06.830  4239  4239 I TashNotify: ready
+12-26 18:39:06.874  4239  4239 I TashNotify: shown update
+12-26 18:39:06.964  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:06.982  4239  4678 I TashNotify: checked, 0 notices
+12-26 18:39:07.138  1575  1591 W ogle.android.as: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:39:09.589  4239  4239 I ImeTracker: com.tawhidahmed.tashadda:8130a3f3: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_ON_ANIMATION_STATE_CHANGED fromUser false
+12-26 18:39:09.589  4239  4239 I ImeTracker: com.tawhidahmed.tashadda:7afa7f08: onHidden
+12-26 18:39:09.602   587   709 I ImeTracker: com.tawhidahmed.tashadda:8130a3f3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 18:39:10.365  1416  1422 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:39:11.795  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:11.795  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:20.490  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:20.491  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:20.946  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, true)
+12-26 18:39:20.953   587  1311 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:39:21.480   587  2281 I WindowManager: finishDrawing of orientation change: Window{25f0d9d u0 com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} 710ms
+12-26 18:39:21.484   587   607 V WindowManager:         {WCT{RemoteToken{760b753 Task{e030c65 #8 type=standard A=10209:com.tawhidahmed.tashadda}}} m=CHANGE f=NONE p=WCT{RemoteToken{fbef87f DefaultTaskDisplayArea@48281206}} leash=Surface(name=Task=8)/@0x2e44d8d sb=Rect(0, 0 - 1080, 2340) eb=Rect(0, 0 - 2340, 1080) d=0 r=0->1:0 taskParent=-1},
+12-26 18:39:21.590  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:21.590  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:21.760  4239  4239 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@0@com.tawhidahmed.tashadda>
+12-26 18:39:23.074   587  2281 I MediaFocusControl: requestAudioFocus() from uid/pid 10209/4239 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc callingPack=com.tawhidahmed.tashadda req=1 flags=0x0 sdk=35
+12-26 18:39:25.679  4239  4239 E FrameTracker: force finish cuj, time out: J<IME_INSETS_HIDE_ANIMATION::1@0@com.tawhidahmed.tashadda>
+12-26 18:39:36.081   587   601 W system_server: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:39:37.523  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:38.875  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:39.800   587   603 I MediaFocusControl: abandonAudioFocus() from uid/pid 10209/4239 clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc
+12-26 18:39:44.574  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:39:44.984   587   603 I MediaFocusControl: requestAudioFocus() from uid/pid 10209/4239 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc callingPack=com.tawhidahmed.tashadda req=1 flags=0x0 sdk=35
+12-26 18:39:46.035  4239  4239 I chromium: [INFO:CONSOLE(1)] "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.", source: https://localhost/assets/pack-hZsZ1coT.js (1)
+12-26 18:40:36.365   587   687 D ActivityManager: freezing 2860 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-26 18:40:53.181   587   603 I MediaFocusControl: abandonAudioFocus() from uid/pid 10209/4239 clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc
+12-26 18:40:56.923   587  1075 I MediaFocusControl: requestAudioFocus() from uid/pid 10209/4239 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc callingPack=com.tawhidahmed.tashadda req=1 flags=0x0 sdk=35
+12-26 18:42:00.642   587   621 D ActivityManager: sync unfroze 2860 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 3
+12-26 18:42:01.590  1451  1461 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~24_X6-iDhXCYVRXQSGk7Kg==/com.tawhidahmed.tashadda-3RCNYP59QF2ySCkI5eO7Aw==/base.apk' with 1 weak references
+12-26 18:42:04.395   587   604 I MediaFocusControl: abandonAudioFocus() from uid/pid 10209/4239 clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc
+12-26 18:42:07.988   587   604 I MediaFocusControl: requestAudioFocus() from uid/pid 10209/4239 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc callingPack=com.tawhidahmed.tashadda req=1 flags=0x0 sdk=35
+12-26 18:42:43.132  4239  4252 I dahmed.tashadda: Background concurrent mark compact GC freed 2579KB AllocSpace bytes, 3(124KB) LOS objects, 49% free, 3176KB/6352KB, paused 142us,3.692ms total 181.082ms
+12-26 18:43:08.035   587   687 D ActivityManager: freezing 2860 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-26 18:43:12.648   587  2045 D ActivityManager: sync unfroze 2860 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 for 19
+12-26 18:43:12.837  4239  4679 I dahmed.tashadda: Explicit concurrent mark compact GC freed 320KB AllocSpace bytes, 0(0B) LOS objects, 49% free, 3068KB/6136KB, paused 111us,5.221ms total 84.386ms
+12-26 18:43:15.841   587   604 I MediaFocusControl: abandonAudioFocus() from uid/pid 10209/4239 clientId=android.media.AudioManager@8cd5beforg.chromium.content.browser.AudioFocusDelegate@b4d26fc
+12-26 18:43:16.008  4315  4325 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-26 18:43:16.066  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:43:16.066  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.066  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceName(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.068  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:43:16.068  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.068  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceId(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.069  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:43:16.069  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.069  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getCaptureApiType(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.069  4239  4359 E cr_VideoCapture: 	at WV.DX.m(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:15)
+12-26 18:43:16.069  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:16.069  4239  4359 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getFacingMode(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:1)
+12-26 18:43:17.984  1403  1403 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.tawhidahmed.tashadda, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, true)
+12-26 18:43:17.990   587   604 W PackageConfigPersister: App-specific configuration not found for packageName: com.tawhidahmed.tashadda and userId: 0
+12-26 18:43:18.951  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:43:19.158   587  1639 I WindowManager: finishDrawing of orientation change: Window{25f0d9d u0 com.tawhidahmed.tashadda/com.tawhidahmed.tashadda.MainActivity} 1320ms
+12-26 18:43:19.168   587   607 V WindowManager:         {WCT{RemoteToken{760b753 Task{e030c65 #8 type=standard A=10209:com.tawhidahmed.tashadda}}} m=CHANGE f=NONE p=WCT{RemoteToken{fbef87f DefaultTaskDisplayArea@48281206}} leash=Surface(name=Task=8)/@0x2e44d8d sb=Rect(0, 0 - 2340, 1080) eb=Rect(0, 0 - 1080, 2340) d=0 r=1->0:0 taskParent=-1},
+12-26 18:43:19.205  4315  4325 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-26 18:43:22.956   587   687 D ActivityManager: freezing 2860 com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0

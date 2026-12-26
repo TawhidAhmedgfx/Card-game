@@ -1,0 +1,73 @@
++ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
++ sudo tee /etc/udev/rules.d/99-kvm4all.rules
++ sudo udevadm control --reload-rules
++ sudo udevadm trigger --name-match=kvm
++ export ANDROID_AVD_HOME=/home/runner/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.android/avd
++ mkdir -p /home/runner/.android/avd
++ export PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/opt/hostedtoolcache/node/22.24.0/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/opt/hostedtoolcache/node/22.24.0/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ yes
++ sdkmanager emulator platform-tools 'system-images;android-35;google_apis;x86_64'
+yes: standard output: Broken pipe
++ echo no
++ avdmanager create avd -n t -k 'system-images;android-35;google_apis;x86_64' -d pixel_5 --force
++ tail -3
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++ timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
++ nohup emulator -avd t -no-window -gpu swangle_indirect -no-snapshot -no-boot-anim -memory 2048 -cores 4 -camera-front emulated -camera-back none
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
++ sleep 40
++ adb shell settings put global window_animation_scale 0
++ adb shell settings put global transition_animation_scale 0
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ adb shell locksettings set-disabled true
+Lock screen disabled set to true
++ adb shell input keyevent 82
++ adb reverse tcp:8787 tcp:8787
+8787
++ adb reverse tcp:8788 tcp:8788
+8788
++ adb shell mkdir -p /sdcard/Pictures
++ adb push test/photo.jpg /sdcard/Pictures/photo.jpg
+test/photo.jpg: 1 file pushed, 0 skipped. 306.9 MB/s (33075 bytes in 0.000s)
++ adb shell content call --uri content://media --method scan_volume --arg external_primary
+Result: Bundle[{}]
++ adb install -r -g app-now.apk
+Performing Streamed Install
+Success
++ tail -2
++ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
++ npm i --no-save playwright@1
+
+found 0 vulnerabilities
++ sleep 8
++ ONLY=Three
++ timeout 2700 node test/android.mjs out
++ tee out/result.txt
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+/sdcard/o.mp4: 1 file pulled, 0 skipped. 137.0 MB/s (269389 bytes in 0.002s)
+ok   app opens Chrome/124.0.6367.219
+ok   sign up with touch 
+ok   Three matches one after the other with 2 GB 254 MB, 4 a second | 254 MB, 5 a second | 254 MB, 5 a second; whole app 95427 KB; free 685840 KB of 2531956
+iptables v1.8.10 (legacy): Couldn't find target `HOT'
+
+Try `iptables -h' or 'iptables --help' for more information.
+      iptables -D OUTPUT -j HOT iptables v1.8.10 (legacy): Couldn't find target `HOT'
+
+Try `iptables -h' or 'iptables --help' for more information.
+
+ip6tables: No chain/target/match by that name.
+      ip6tables -D OUTPUT ! -o lo -j REJECT ip6tables: No chain/target/match by that name.
+
+
+ONLY A PART WAS RUN
++ exit 1

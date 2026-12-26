@@ -1,0 +1,24 @@
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+/sdcard/o.mp4: 1 file pulled, 0 skipped. 137.0 MB/s (269389 bytes in 0.002s)
+ok   app opens Chrome/124.0.6367.219
+ok   sign up with touch 
+ok   Three matches one after the other with 2 GB 254 MB, 4 a second | 254 MB, 5 a second | 254 MB, 5 a second; whole app 95427 KB; free 685840 KB of 2531956
+iptables v1.8.10 (legacy): Couldn't find target `HOT'
+
+Try `iptables -h' or 'iptables --help' for more information.
+      iptables -D OUTPUT -j HOT iptables v1.8.10 (legacy): Couldn't find target `HOT'
+
+Try `iptables -h' or 'iptables --help' for more information.
+
+ip6tables: No chain/target/match by that name.
+      ip6tables -D OUTPUT ! -o lo -j REJECT ip6tables: No chain/target/match by that name.
+
+
+ONLY A PART WAS RUN
