@@ -12,7 +12,7 @@ KHELA
 - Prothom bar game-er file (prai 43 MB) nije nije namabe. Tarpor net charao "Eka khelo" chole.
 - F11 = full screen. Shob key dekhte: Settings > Key.
 - PC ar phone ek match-e khelte pare.
-- Game slow lagle: Settings > Graphics > Kom.
+- Game slow lagle: Settings > Graphics > Smooth.
 
 UPDATE
 - Game khullei nije dekhe notun version ache kina, thakle nijei namiye chalu kore. Login ar settings thake.

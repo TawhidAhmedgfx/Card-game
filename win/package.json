@@ -1,7 +1,7 @@
 {
   "name": "dead-zone",
   "productName": "Dead Zone",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Dead Zone for Windows",
   "author": "Tawhid Ahmed",
   "private": true,

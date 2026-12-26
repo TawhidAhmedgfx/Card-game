@@ -224,7 +224,7 @@ with sync_playwright() as pw:
 
     # ---- Dead Zone: the files, the square with every panel on three screens, then two people in a room and a real match ----
     SIZES = ((640, 320), (740, 360), (915, 412)); wide = {'width': 740, 'height': 360}; dz = lambda p: p.locator('[data-dz]').first; phase = lambda p, *l: p.wait_for_function('l=>l.includes(window.__dz?.hud.phase)', arg=list(l), timeout=120000, polling=400)
-    for p in (B, C): p.evaluate("localStorage.setItem('dz-settings',JSON.stringify({picked:true,preset:'low',own:{res:.35,view:150}}))"); p.set_default_timeout(120000)
+    for p in (B, C): p.evaluate("localStorage.setItem('dz-settings',JSON.stringify({picked:true,preset:'low',own:{dots:.5,view:150}}))"); p.set_default_timeout(120000)
     C.set_viewport_size({'width': 390, 'height': 844}); tab(C, 'হোম'); b(C, 'ডেড জোন').first.click(); b(C, 'নামানো শুরু').wait_for(); C.locator('[data-spark]').first.wait_for(state='detached'); look('dz files'); shot(C, 'dz_files'); b(C, 'নামানো শুরু').click(); b(C, 'ঘুরিয়ে দাও').wait_for(timeout=120000); ok('the files of Dead Zone arrive'); more = []; C.route('**/dz/**', lambda r: r.fallback() if r.request.url.endswith('/files.json') or '/songs/' in r.request.url else (more.append(r.request.url), r.abort())); shot(C, 'dz_turn')
     def arrange(p, wide, where=''):
         """The button editor: what is moved is a draft until Save is pressed; ends in the editor with everything saved."""

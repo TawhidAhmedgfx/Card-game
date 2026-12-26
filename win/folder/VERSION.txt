@@ -1,8 +1,8 @@
-Dead Zone 3.7.0
-26 December 2026
+Dead Zone 3.8.0
+27 December 2026
 
-1. Dour, bosha, shoya, ghushi ar camera Free Fire-er moto smooth. Sob dike sprint hoy, nijer mukh dekha jay
-2. Tomar 3 ta gaan: lobby, jahaj theke jump, ar jeta. Protitar alada switch ar slider
-3. Tomar Dead Zone logo ar opening animation
-4. Notun boro jahaj ar jump scene, borof dewal beshi ar "smart dewal"
-5. Dead Zone ekhon PC-teo: nijei update hoy, phone er bondhuder sathe ek match-e
+1. Puro engine halka: ager theke onek kom kaj kore, 2 GB RAM er phone-er jonno banano
+2. Graphics ekhon 3 ta: Smooth, Standard, Ultra. Prothom bar game nijei 2 second test kore bechhe ney
+3. Dewaler pechone ja dekha jay na ta ar aka hoy na, shohor tukro tukro kore memory-te ashe
+4. Prothom guli, dhoa ba gari ashle ar atke jabe na
+5. FPS shoman thake: phone na parle dhire dhire kome, jhatka dey na

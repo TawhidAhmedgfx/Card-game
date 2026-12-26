@@ -58,7 +58,7 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           yes | sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > out/sdk.txt 2>&1 || true
           echo no | avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_5 --force 2>&1 | tail -3
-          nohup emulator -avd t -no-window -gpu ${{ contains(github.event.head_commit.message, '[old driver]') && 'swiftshader_indirect' || 'swangle_indirect' }} -no-snapshot -no-boot-anim -memory 4096 -cores 4 -camera-front emulated -camera-back none > out/emulator.txt 2>&1 &
+          nohup emulator -avd t -no-window -gpu ${{ contains(github.event.head_commit.message, '[old driver]') && 'swiftshader_indirect' || 'swangle_indirect' }} -no-snapshot -no-boot-anim -memory ${{ contains(github.event.head_commit.message, '[2gb]') && 2048 || 4096 }} -cores 4 -camera-front emulated -camera-back none > out/emulator.txt 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           sleep 40
           adb shell settings put global window_animation_scale 0 || true; adb shell settings put global transition_animation_scale 0 || true
@@ -69,7 +69,7 @@ jobs:
           adb shell content call --uri content://media --method scan_volume --arg external_primary || true
           adb install -r -g app-now.apk
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -2
-          sleep 8; ONLY="${{ contains(github.event.head_commit.message, '[dead zone only]') && 'Dead Zone' || (contains(github.event.head_commit.message, '[hotspot only]') && 'hotspot' || contains(github.event.head_commit.message, '[hotspot zone]') && 'hotspot: a whole match of Dead' || '') }}" timeout 2700 node test/android.mjs out 2>&1 | tee out/result.txt
+          sleep 8; ONLY="${{ contains(github.event.head_commit.message, '[2gb]') && 'Three' || contains(github.event.head_commit.message, '[dead zone only]') && 'Dead Zone' || (contains(github.event.head_commit.message, '[hotspot only]') && 'hotspot' || contains(github.event.head_commit.message, '[hotspot zone]') && 'hotspot: a whole match of Dead' || '') }}" timeout 2700 node test/android.mjs out 2>&1 | tee out/result.txt
           exit ${PIPESTATUS[0]}
       - name: Hand over the result
         if: always()

@@ -40,7 +40,7 @@ with sync_playwright() as pw:
             p.asked.append(u); r.abort()
         c.route('**/*', net)
         p.on('console', lambda m: errors.append(f'{name}: {m.text}') if m.type == 'error' and 'ERR_FAILED' not in m.text and '404' not in m.text and 'k=0000' not in m.text else None); p.on('pageerror', lambda e: errors.append(f'crash {name}: {e}'))
-        p.add_init_script('Element.prototype.requestFullscreen=async()=>{}'); p.add_init_script(f"{{const r=new XMLHttpRequest();r.open('GET','{URL}/js/{name}',false);r.send();(0,eval)(r.responseText)}}"); p.add_init_script("if(!localStorage.getItem('prefs'))localStorage.setItem('prefs',JSON.stringify({music:false}));localStorage.setItem('dz-settings',JSON.stringify({preset:'low',picked:true,own:{res:.3,view:120,fps:15}}))")
+        p.add_init_script('Element.prototype.requestFullscreen=async()=>{}'); p.add_init_script(f"{{const r=new XMLHttpRequest();r.open('GET','{URL}/js/{name}',false);r.send();(0,eval)(r.responseText)}}"); p.add_init_script("if(!localStorage.getItem('prefs'))localStorage.setItem('prefs',JSON.stringify({music:false}));localStorage.setItem('dz-settings',JSON.stringify({preset:'low',picked:true,own:{dots:.3,view:120,fps:15}}))")
         if name == 'Tawhid': p.add_init_script(f"if(!localStorage.getItem('me-card'))({PIC})()")
         p.goto(URL); P.append(p); return p
     try:
