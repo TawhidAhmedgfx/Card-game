@@ -135,6 +135,11 @@ What stands above about four levels, relief and shadow pictures ("Pictures (3.1.
 - A phone tells the referee what it can carry (`ready`), a weak one leads fewer guards.
 - Not done: near shadows of people on Ultra; it has round ones too.
 
+## Moving in every picture, posters (3.9.1)
+- **How finely and how often are two things.** `detail()` in `figure.ts` chooses the mesh, `rhythm()` how often somebody takes a new pose: up to 20 m in every picture, to 45 m in every second one, to 90 m 15 a second, farther 8. Always in every picture: I, whom I watch, whom I aim at, everybody through a scope, teammates up to 45 m, lobby and ship. Place and turning (`place()`) are new in every picture for everybody. `poses` counts for the tests. Before, a body with the simpler mesh moved only 15 to 20 times a second, also my own.
+- **Running on:** the next touch of the stick (or W A S D) ends it, `roll()` in `input.ts` keeps the speed for 0.2 s so that pulling forwards has no pause. Test: `test/run.test.ts`.
+- **Posters:** `Poster.tsx`, pictures by Tawhid. Another one: `dz-name.webp` (1716 x 736) into `dzpack/` and one line in `PICS`. All numbers there are % of the picture. `dz-cover` is in the app, the others come with the game files; what has not arrived becomes the cover.
+
 ## The painted look (3.9)
 - **Surfaces:** `tools/dz/paint.py` draws all 50 surfaces of the town, `paint.sh` packs them. No photos any more. 512 points a side for everybody (`town9.ktx2`), 1024 for Ultra (`fine/town9.ktx2`, fetched only then). Brightness per surface in `shared/dz/layers.json` comes from `avg.json` of the same script.
 - **People and leaves:** `people9.py` smooths and strengthens the pictures of bodies and clothes (nobody lost anything), `leaves9.py` draws the leaves. Facade colours: `tools/dz/town/houses.ts`. Sky and clouds: `look.ts`.

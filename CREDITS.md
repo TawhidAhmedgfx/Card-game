@@ -20,6 +20,8 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 
 **Made for Dead Zone by us:** the town Nadipur with all houses, shops, vehicles, signs and posters, the map, the weapons and their names, all things to pick up, the notes and coins (invented, not like real money), the return machines, shelves, tills, cupboards and stalls, trees, grass and leaves, lungi, saree, gamcha and sash, the ship and the parachute, the cover, logo and lobby picture, all music, the hum of the zone and the layers under every shot, and every line of the game itself.
 
+**Since 3.9.1** the six film posters (`src/dz/art/dz-cover*.webp`, `dzpack/dz-*.webp`) are pictures by Tawhid Ahmed.
+
 **Since 3.9** all surfaces of the town (`town9.ktx2`, `fine/town9.ktx2`) and all leaves (`leaves9.ktx2`) are drawn by our own scripts (`tools/dz/paint.py`, `leaves9.py`), without photos. The photos in the next table are only in the files of 3.8 and older (`dzold/`).
 
 ### Surfaces (all CC0, read from the [MatSynth](https://huggingface.co/datasets/gvecchio/MatSynth) collection, then recoloured and cut)

@@ -29,7 +29,7 @@ const ART: Record<CardId, { a: string; b: string; w: number; cards: [number, num
   solitaire: { a: '#7d74ff', b: '#241b66', w: 17, cards: [[-1, -36, -6, 0], [11, -36, 8, 0], [-1, -12, -10, 0], [24, -12, 2, 0], [36, -12, 14, 0], [-1, 12, -6, 0], [51, 12, 6, 0], [-1, 36, -10, 0], [10, 36, 0, 0], [48, 36, 11, 0]] },
 };
 /** up = leave room for a name at the bottom */
-export function GameArt({ id, className, up }: { id: PlayId; className?: string; up?: boolean }) { return id === 'jhor' ? <span aria-hidden className={cx('relative block overflow-hidden', className)}><img src={cover} alt="" draggable={false} className="size-full object-cover object-[50%_30%]" /></span> : <CardArt id={id} className={className} up={up} />; }
+export function GameArt({ id, className, up }: { id: PlayId; className?: string; up?: boolean }) { return id === 'jhor' ? <span aria-hidden className={cx('relative block overflow-hidden', className)}><img src={cover} alt="" draggable={false} className="size-full object-cover object-[80%_30%]" /></span> : <CardArt id={id} className={className} up={up} />; }
 function CardArt({ id, className, up }: { id: CardId; className?: string; up?: boolean }) {
   const back = useStore(s => s.prefs.back), { a, b, w, cards } = ART[id], u = `min(100cqw, ${id === 'solitaire' ? 175 : 125}cqh)`;
   return (

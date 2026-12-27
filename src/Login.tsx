@@ -24,7 +24,7 @@ export function Login() {
   const open = (k: typeof kind) => { setKind(k); setErr(''); setForm(true); };
   return (
     <div className="relative h-full overflow-hidden">
-      {isPc && <div aria-hidden className="absolute inset-0 bg-[#14191a]"><img src={cover} alt="" className="size-full object-cover object-[50%_30%]" /><div className="absolute inset-0" style={{ background: 'linear-gradient(rgb(20 25 26 / .35), rgb(20 25 26 / .9) 72%)' }} /></div>}
+      {isPc && <div aria-hidden className="absolute inset-0 bg-[#14191a]"><img src={cover} alt="" className="size-full object-cover object-[80%_30%]" /><div className="absolute inset-0" style={{ background: 'linear-gradient(rgb(20 25 26 / .35), rgb(20 25 26 / .9) 72%)' }} /></div>}
       <div aria-hidden hidden={isPc} className="absolute inset-0" style={{ background: 'radial-gradient(110% 60% at 50% 0, color-mix(in srgb, var(--acc) 58%, transparent), transparent), radial-gradient(70% 40% at 100% 62%, color-mix(in srgb, var(--hot) 32%, transparent), transparent)' }} />
       <div className="top absolute top-0 right-0 z-10 p-3 [--pt:12px]"><div className="w-42"><Pick label={t('language')} value={prefs.lang} options={[['bn', 'বাংলা'], ['en', 'English']]} onChange={lang => setPrefs({ lang })} /></div></div>
       <div className="noscroll sides relative h-full overflow-y-auto"><div className="bottom mx-auto flex min-h-full max-w-md flex-col justify-end px-5 pt-20 [--pb:22px]">

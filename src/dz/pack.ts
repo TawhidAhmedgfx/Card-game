@@ -56,6 +56,11 @@ export async function getExtra() {
   try { await fetchAll(d => { extra.done = d; const t = performance.now(); if (t - last > 250) { last = t; tell(); } }, new AbortController().signal, list.extra); extra.have = true; } catch (e) { console.error(e); extra.bad = true; }
   extra.run = false; tell();
 }
+/** Which of these files are on the phone, also before the list has been read and without the internet. */
+const byName = (l: readonly Request[], n: string) => l.find(k => new URL(k.url).pathname.endsWith(`/dz/${n}`));
+export async function shelved(names: string[]): Promise<string[]> { const l = await (await shelf())?.keys() ?? []; return names.filter(n => ready.has(n) || byName(l, n)); }
+/** such a file; null: it has not arrived yet */
+export async function atHand(n: string): Promise<ArrayBuffer | null> { const c = await shelf(), k = byName(await c?.keys() ?? [], n); return ready.get(n)?.slice(0) ?? (k ? await (await c!.match(k))?.arrayBuffer() ?? null : null); }
 export async function raw(n: string): Promise<ArrayBuffer> {
   const r = ready.get(n); if (r) return r.slice(0);
   const m = await (await shelf())?.match(url(n)) ?? await fetch(url(n)); if (!m.ok) throw new Error(`${n} ${m.status}`); return m.arrayBuffer();
