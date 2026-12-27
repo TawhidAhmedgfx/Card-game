@@ -345,7 +345,7 @@ const joinFight = (code: string) => { if (!handOver(code)) joinHere(code); };
 function handOver(code: string) {
   if (onlyDz || !isApp || S.lan || S.fight || S.arena) return false; const to = `join:${code}`, done = () => set({ person: null, asks: S.asks.filter(a => a.code !== code) });
   if (isPc) { if (!zonePc(to)) return false; done(); return true; }
-  if (!S.zoneApp) return false; zonePhone(to); const end = Date.now() + 1500, i = setInterval(() => { if (S.away) { clearInterval(i); done(); } else if (Date.now() > end) { clearInterval(i); joinHere(code); } }, 100); return true;
+  if (!S.zoneApp) return false; const had = document.hasFocus(); zonePhone(to); const end = Date.now() + 2500, i = setInterval(() => { if (S.away || (had && !document.hasFocus())) { /* the other app comes to the front; a slow phone needs a while to draw it */ clearInterval(i); done(); } else if (Date.now() > end) { clearInterval(i); joinHere(code); } }, 100); return true;
 }
 const joinHere = (code: string) => { endPractice(); const from = S.asks.find(a => a.code === code)?.by ?? Object.values(S.msgs).flat().filter(m => m.kind === 'invite' && m.text === code && m.from !== S.me).at(-1)?.from; set({ person: null, noRoom: null, asks: S.asks.filter(a => a.code !== code) }); if (S.fight?.code === code) return go({ k: 'dz' }); asking = from ? { code, from, at: Date.now() } : null; fight({ do: 'join', code, ...(from && { ask: true }) }); };
 export const askLater = (a: Ask, tell = true) => { set({ asks: S.asks.filter(x => x !== a) }); if (tell && S.link === 'on') fight({ do: 'later', code: a.code }); };
