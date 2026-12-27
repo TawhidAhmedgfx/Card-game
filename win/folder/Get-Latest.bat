@@ -7,9 +7,9 @@ $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.
 $repo = 'TawhidAhmedgfx/Card-game'; $apps = 'Plaxo-Setup.exe', 'Plaxo.apk', 'Dead-Zone-Setup.exe', 'Dead-Zone.apk'; $words = 'VERSION.txt', 'README.txt', 'Get-Latest.bat'; $zip = 'Plaxo-Source.zip'
 $tmp = Join-Path $env:TEMP ('dz-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null; $bad = 0
 # what GitHub answers, without fetching the file: where it leads to, or 404. Its other door (api.github.com) lets a house in only 60 times an hour
-function Get-Answer($url) { $q = [Net.WebRequest]::Create($url); $q.AllowAutoRedirect = $false; $q.UserAgent = 'Plaxo'; $q.Timeout = 30000; try { $a = $q.GetResponse() } catch [Net.WebException] { $a = $_.Exception.Response; if (-not $a) { throw } }; $o = @{ code = [int]$a.StatusCode; to = $a.Headers['Location'] }; $a.Close(); return $o }
+function Get-Answer($url) { for ($k = 1; ; $k++) { $q = [Net.WebRequest]::Create($url); $q.Method = 'HEAD'; $q.KeepAlive = $false; $q.AllowAutoRedirect = $false; $q.UserAgent = 'Plaxo'; $q.Timeout = 30000; $a = $null; try { $a = $q.GetResponse() } catch { $e = $_.Exception; while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }; if ($e) { $a = $e.Response }; if (-not $a) { if ($k -ge 4) { throw }; Start-Sleep -Seconds (2 * $k); continue } }; $o = @{ code = [int]$a.StatusCode; to = $a.Headers['Location'] }; $a.Close(); return $o } }
 function Test-Net($url) { $c = (Get-Answer $url).code; if ($c -eq 404) { return $false }; if ($c -ge 400) { throw "GitHub bollo $c" }; return $true }
-function Get-Net($url, $to) { (New-Object Net.WebClient).DownloadFile($url, $to) }
+function Get-Net($url, $to) { for ($k = 1; ; $k++) { try { (New-Object Net.WebClient).DownloadFile($url, $to); return } catch { if ($k -ge 3) { throw }; Start-Sleep -Seconds (3 * $k) } } }
 # the version inside a source zip, or nothing when the file is missing or broken
 function Get-ZipVersion($p) { if (-not (Test-Path $p)) { return '' }; try { $z = [IO.Compression.ZipFile]::OpenRead($p); try { $e = $z.Entries | Where-Object { $_.FullName -match '^[^/]+/package\.json$' } | Select-Object -First 1; $r = New-Object IO.StreamReader($e.Open()); return ($r.ReadToEnd() | ConvertFrom-Json).version } finally { $z.Dispose() } } catch { return '' } }
 try {
