@@ -69,6 +69,6 @@ jobs:
       - name: Hand over the result
         if: always()
         run: |
-          rm -f out/*.exe out/*.apk; echo "${{ github.sha }} ${{ job.status }}" > out/status.txt
+          mkdir -p out; rm -f out/*.exe out/*.apk; echo "${{ github.sha }} ${{ job.status }}" > out/status.txt
           cd out && git init -q -b win-out && git config user.name ci && git config user.email ci@users.noreply.github.com && git add -A && git commit -qm "Windows result of ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" win-out
