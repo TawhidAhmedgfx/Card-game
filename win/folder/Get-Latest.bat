@@ -6,16 +6,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$here='%~dp0'.TrimEnd('\
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Add-Type -AssemblyName System.IO.Compression.FileSystem
 $repo = 'TawhidAhmedgfx/Card-game'; $apps = 'Plaxo-Setup.exe', 'Plaxo.apk', 'Dead-Zone-Setup.exe', 'Dead-Zone.apk'; $words = 'VERSION.txt', 'README.txt', 'Get-Latest.bat'; $zip = 'Plaxo-Source.zip'
 $tmp = Join-Path $env:TEMP ('dz-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null; $bad = 0
-function Get-Net($url, $to) { (New-Object Net.WebClient).DownloadFile($url, $to) }
+# what GitHub answers, without fetching the file: where it leads to, or 404. Its other door (api.github.com) lets a house in only 60 times an hour
+function Get-Answer($url) { for ($k = 1; ; $k++) { $q = [Net.WebRequest]::Create($url); $q.Method = 'HEAD'; $q.KeepAlive = $false; $q.AllowAutoRedirect = $false; $q.UserAgent = 'Plaxo'; $q.Timeout = 30000; $a = $null; try { $a = $q.GetResponse() } catch { $e = $_.Exception; while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }; if ($e) { $a = $e.Response }; if (-not $a) { if ($k -ge 4) { throw }; Start-Sleep -Seconds (2 * $k); continue } }; $o = @{ code = [int]$a.StatusCode; to = $a.Headers['Location'] }; $a.Close(); return $o } }
+function Test-Net($url) { $c = (Get-Answer $url).code; if ($c -eq 404) { return $false }; if ($c -ge 400) { throw "GitHub bollo $c" }; return $true }
+function Get-Net($url, $to) { for ($k = 1; ; $k++) { try { (New-Object Net.WebClient).DownloadFile($url, $to); return } catch { if ($k -ge 3) { throw }; Start-Sleep -Seconds (3 * $k) } } }
 # the version inside a source zip, or nothing when the file is missing or broken
 function Get-ZipVersion($p) { if (-not (Test-Path $p)) { return '' }; try { $z = [IO.Compression.ZipFile]::OpenRead($p); try { $e = $z.Entries | Where-Object { $_.FullName -match '^[^/]+/package\.json$' } | Select-Object -First 1; $r = New-Object IO.StreamReader($e.Open()); return ($r.ReadToEnd() | ConvertFrom-Json).version } finally { $z.Dispose() } } catch { return '' } }
 try {
   Write-Host 'Notun version ache kina dekhchi...'
-  $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'Plaxo' }; $tag = $rel.tag_name; $v = $tag.TrimStart('v'); $has = @($rel.assets | ForEach-Object { $_.name }); $base = "https://github.com/$repo/releases/download/$tag"
+  $r = Get-Answer "https://github.com/$repo/releases/latest"; $tag = ($r.to -split '/')[-1]; $v = $tag.TrimStart('v'); $base = "https://github.com/$repo/releases/download/$tag"; if ($tag -notmatch '^v\d') { throw 'GitHub theke uttor ashe ni' }
   $new = @()
   foreach ($a in $apps) {
-    if ($has -notcontains $a) { Write-Host "$a : ei version e nai, bad dilam" -ForegroundColor Yellow; continue }   # an older release does not have all four
-    $want = ''; if ($has -contains "$a.sha256") { $want = (New-Object Net.WebClient).DownloadString("$base/$a.sha256").Trim().Substring(0, 64) }
+    if (-not (Test-Net "$base/$a")) { Write-Host "$a : ei version e nai, bad dilam" -ForegroundColor Yellow; continue }   # an older release does not have all four
+    $want = ''; if (Test-Net "$base/$a.sha256") { $want = (New-Object Net.WebClient).DownloadString("$base/$a.sha256").Trim().Substring(0, 64) }
     $mine = Join-Path $here $a; if ($want -and (Test-Path $mine) -and (Get-FileHash $mine -Algorithm SHA256).Hash -eq $want) { continue }
     Write-Host "$a namche..."; $n = Join-Path $tmp $a; Get-Net "$base/$a" $n; if ($want -and (Get-FileHash $n -Algorithm SHA256).Hash -ne $want) { throw "$a thik moto name ni" }; $new += $a
   }
