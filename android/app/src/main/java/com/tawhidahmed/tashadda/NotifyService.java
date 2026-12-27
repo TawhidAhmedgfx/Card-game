@@ -73,7 +73,7 @@ public class NotifyService extends Service {
     }
     /** Every notification carries our logo: the small sign in the status bar and the full one beside the text. */
     static NotificationCompat.Builder look(Context c, String channel) {
-        return new NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_plaxo).setLargeIcon(BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher)).setColor(0xFFF5336B);
+        return new NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_plaxo).setLargeIcon(BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher)).setColor(ContextCompat.getColor(c, R.color.acc));
     }
     static PendingIntent open(Context c, String target, int code) {
         Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("open", target);
@@ -83,8 +83,8 @@ public class NotifyService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         channels(this);
-        Notification n = new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_plaxo).setColor(0xFFF5336B).setContentTitle("Plaxo")
-            .setContentText(Store.of(this).getString("lang", "bn").equals("bn") ? "মেসেজ আর কলের জন্য যুক্ত আছে" : "Connected for messages and calls")
+        Notification n = new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_plaxo).setColor(ContextCompat.getColor(this, R.color.acc)).setContentTitle(getString(R.string.app_name))
+            .setContentText(Store.of(this).getString("lang", "bn").equals("bn") ? Store.zone(this) ? "বন্ধুদের ডাকের জন্য যুক্ত আছে" : "মেসেজ আর কলের জন্য যুক্ত আছে" : Store.zone(this) ? "Connected for invitations" : "Connected for messages and calls")
             .setContentIntent(open(this, "", ID)).setPriority(NotificationCompat.PRIORITY_MIN).setShowWhen(false).setOngoing(true).build();
         try { ServiceCompat.startForeground(this, ID, n, Build.VERSION.SDK_INT >= 34 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING : 0); }
         catch (Exception e) { Log.w(TAG, "foreground refused: " + e); stopSelf(); return; }
@@ -116,7 +116,7 @@ public class NotifyService extends Service {
         final WebSocket[] me = new WebSocket[1];
         me[0] = ws = http.newWebSocket(new Request.Builder().url(server.replaceFirst("^http", "ws") + "/ws").build(), new WebSocketListener() {
             @Override public void onOpen(@NonNull WebSocket w, @NonNull Response r) {
-                try { w.send(new JSONObject().put("t", "auth").put("token", token).put("active", false).put("bg", true).put("v", Web.version(NotifyService.this)).toString()); } catch (Exception e) { Log.w(TAG, e); }
+                try { w.send(new JSONObject().put("t", "auth").put("token", token).put("active", false).put("bg", true).put("v", Web.version(NotifyService.this)).put("app", Store.zone(NotifyService.this) ? "dz" : null).toString()); } catch (Exception e) { Log.w(TAG, e); }
             }
             @Override public void onMessage(@NonNull WebSocket w, @NonNull String text) { main.post(() -> { if (w == ws) { heard = linkedAt = SystemClock.elapsedRealtime(); tries = 0; if (!text.equals("pong")) receive(text); } }); }
             @Override public void onClosing(@NonNull WebSocket w, int code, @NonNull String why) { w.close(1000, null); lost(w); }

@@ -16,7 +16,7 @@ public class Wake extends BroadcastReceiver {
         NotifyService.channels(c);
         boolean bn = Store.of(c).getString("lang", "bn").equals("bn");
         try {
-            c.getSystemService(NotificationManager.class).notify("update", 2, NotifyService.look(c, "updates").setContentTitle(bn ? "Plaxo আপডেট হয়ে গেছে" : "Plaxo is up to date")
+            c.getSystemService(NotificationManager.class).notify("update", 2, NotifyService.look(c, "updates").setContentTitle(c.getString(R.string.app_name) + (bn ? " আপডেট হয়ে গেছে" : " is up to date"))
                 .setContentText(bn ? "খুলতে চাপো" : "Tap to open").setContentIntent(NotifyService.open(c, "", 8)).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build());
         } catch (Exception e) { Log.w("TashUpdate", e); }
     }

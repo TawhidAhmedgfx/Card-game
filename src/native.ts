@@ -3,12 +3,16 @@ interface Shell {
   table(on: boolean): void; minimize(): void; speak(text: string, lang: string): void; buzz(ms: number): void; bars(color: string, light: boolean): void;
   signIn(server: string, token: string): void; signOut(): void; language(lang: string): void; background(on: boolean): void; isBackground(): boolean; battery(): void; batteryOk(): boolean;
   callAudio(on: boolean, speaker: boolean): void; takeOpen(): string; clearNotices(): void; version(): string; update(url: string, version: string): void; rotate(): void;
-  share(text: string): void; refresh(server: string): void; restart(): void; ready(): void; /** only the Windows app has these */ pc?(): boolean; quit?(): void; full?(): void;
+  share(text: string): void; refresh(server: string): void; restart(): void; ready(): void; /** which of our apps this is, since 3.9.2 */ app?(): 'plaxo' | 'dz'; /** only the Windows apps have these */ pc?(): boolean; quit?(): void; full?(): void; /** brings the window to the front */ show?(): void; /** opens Dead Zone when that app is on this PC */ zone?(target: string): boolean;
 }
 const shell = (globalThis as any).Shell as Shell | undefined;
 export const isApp = !!shell;
 export const isAndroid = /Android/.test(navigator.userAgent);
-/** our own window on a PC: only Dead Zone, with mouse and keys (folder win/) */ export const isPc = !!shell?.pc?.();
+/** our own window on a PC, with mouse and keys (folder win/) */ export const isPc = !!shell?.pc?.();
+/** the app that is only Dead Zone, on a PC or a phone. The Windows frames before 3.9.2 do not say it, they were nothing else */ export const onlyDz = !!shell && (shell.app ? shell.app() === 'dz' : isPc);
+/** Plaxo hands an invitation over to the app Dead Zone. False: that app is not on this PC */ export const zonePc = (target: string) => isPc && !onlyDz && !!shell?.zone?.(target);
+/** the same on a phone. Nothing happens when the app is not there, so look whether this one was left */ export const zonePhone = (target: string) => { location.href = `deadzone://open/${target}`; };
+export const showPc = () => shell?.show?.();
 export const quitPc = () => shell?.quit?.(), fullPc = () => shell?.full?.();
 const safe = <T,>(f: () => T, d: T): T => { try { return shell ? f() : d; } catch (e) { console.error('shell', e); return d; } };
 

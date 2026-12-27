@@ -1,7 +1,8 @@
-Dead Zone 3.9.1
+Plaxo + Dead Zone 3.9.2
 27 December 2026
 
-1. Tomar character ekhon prottek chobi-te nore, ar jhaku nai
-2. Run button: stick chhulei nije nije dourano bondho, chhere dile thame
-3. Notun cinematic poster: 6 ta, prottek mission er nijer chobi
-4. Lobby-te bikeler alo
+1. Notun: Plaxo-Setup.exe, puro Plaxo ekhon Windows e (tas, feed, inbox, call, Dead Zone)
+2. Notun: Dead-Zone.apk, shudhu Dead Zone, alada phone app
+3. Charta app eki account, eki level. Pashapashi thakte pare
+4. Dead Zone er invite Dead Zone app thakle shekhanei khule
+5. PC te message, call ar invite er Windows notification (window khola thakle)

@@ -48,9 +48,9 @@ function HomeTab() {
   const s = useStore(x => x), me = s.users[s.me], [scope, setScope] = useState<'all' | 'friends'>('all'), fresh = s.notes.filter(n => !n.seen).length, first = me?.name.split(' ')[0] ?? '';
   const quick = 'tapp flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 text-[15px] font-semibold';
   return (
-    <div className="mx-auto max-w-lg px-4">
+    <div className="home mx-auto max-w-lg px-4">
       <header className="top flex items-center gap-2 pb-3 [--pt:12px]"><Logo h={42} className="min-w-0 flex-1" /><Icon label={t('find')} onClick={() => go({ k: 'find' })} className="bg-s1"><Search size={21} /></Icon><Icon label={t('notes')} onClick={() => go({ k: 'notes' })} className="relative bg-s1"><Bell size={21} /><Dot n={fresh} className="-top-1 -right-1" /></Icon><Icon label={t('settings')} onClick={() => go({ k: 'settings' })} className="bg-s1"><Gear size={21} /></Icon></header>
-      <UpdateCard /><BatteryCard />
+      <div className="side"><UpdateCard /><BatteryCard />
       <section aria-label={t('gamesHere')} className="grid grid-cols-2 gap-3">
         <button aria-label={t('cards')} onClick={() => { sfx('open', 0.7); go({ k: 'cards' }); }} className="tapp r relative overflow-hidden text-left text-white"><GameArt id="callbridge" up className="h-46 w-full" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-10 pb-3" style={{ background: 'linear-gradient(transparent, rgb(3 24 16 / .9) 75%)' }}><span className="title block text-[1.4rem]">{t('cards')}</span><span className="block text-[13px] leading-tight text-white/80">{t('cardsNote', num(PLAYS.length))}</span></span>{s.rooms.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.rooms.length)}</span>}</button>
         <button aria-label={dzName()} onClick={() => { sfx('open', 0.7); go({ k: 'dz' }); }} className="tapp r relative overflow-hidden text-left text-white"><img src={cover} alt="" draggable={false} className="h-46 w-full object-cover object-[80%_30%]" /><span className="absolute inset-x-0 bottom-0 block px-3.5 pt-12 pb-3" style={{ background: 'linear-gradient(transparent, rgb(20 25 26 / .92) 75%)' }}><DzMark size={25} /><span className="mt-1 block text-[13px] leading-tight text-white/85">{t('dzNote')}</span></span>{s.fights.length > 0 && <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[13px] leading-none font-semibold"><span className="live size-2 rounded-full bg-bad" />{t('live')} {num(s.fights.length)}</span>}</button>
@@ -58,9 +58,9 @@ function HomeTab() {
       <section className="box mt-3 px-3.5 pt-3">
         <div className="flex items-center gap-3"><button aria-label={t('profile')} onClick={() => set({ tab: 'me' })}><Avatar u={me} size={44} /></button><button onClick={() => go({ k: 'compose', kind: 'text' })} className="min-h-11 min-w-0 flex-1 truncate rounded-full bg-s2 px-4.5 text-left text-mute">{t('write', first)}</button></div>
         <div className="mt-2 flex border-t border-line"><button className={quick} onClick={() => go({ k: 'compose', kind: 'text' })}><ImagePlus size={19} className="shrink-0 text-good" />{t('photo')}</button><button className={quick} onClick={() => go({ k: 'compose', kind: 'win' })}><CrownIcon size={19} className="shrink-0 text-gold" />{t('winPost')}</button><button className={quick} onClick={() => go({ k: 'compose', kind: 'challenge' })}><Swords size={19} className="shrink-0 text-acc" />{t('challenge')}</button></div>
-      </section>
-      <div className="mt-5 mb-3 flex items-center justify-between gap-3"><h2 className="title text-xl">{t('feed')}</h2><div className="w-50"><Pick value={scope} label={t('feed')} options={[['all', t('fAll')], ['friends', t('fFriends')]]} onChange={setScope} /></div></div>
-      <FeedList key={scope} scope={scope} />
+      </section></div>
+      <div><div className="mt-5 mb-3 flex items-center justify-between gap-3"><h2 className="title text-xl">{t('feed')}</h2><div className="w-50"><Pick value={scope} label={t('feed')} options={[['all', t('fAll')], ['friends', t('fFriends')]]} onChange={setScope} /></div></div>
+      <FeedList key={scope} scope={scope} /></div>
     </div>
   );
 }

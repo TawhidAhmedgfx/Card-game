@@ -5,13 +5,14 @@ import { GAMES } from '../shared/table';
 import type { RoomView } from '../shared/protocol';
 import { get, joinRoom, people, say, toast, useStore } from './store';
 import { getLang, num, pick, seatName, t } from './i18n';
-import { shareShell } from './native';
+import { isPc, shareShell } from './native';
 import { sfx } from './sound';
 import { Avatar, Btn, GroupPic, Sheet, cx } from './ui';
 
 export async function copy(text: string) { try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { toast(text, { long: true }); } }
 /** Opens the phone's own share window with every app that can send a text. */
 async function send(text: string) {
+  if (isPc) return copy(text);
   if (shareShell(text)) return;
   try { if (navigator.share) return void (await navigator.share({ text })); } catch (e) { if ((e as Error).name === 'AbortError') return; }
   await copy(text);

@@ -6,7 +6,7 @@ import { isFightCode, type Ask, type BoardRow, type Card as DzCard, type FightDo
 import type { Setup } from '../shared/dz/match';
 import type { LanGame, LanPerson } from '../shared/lan';
 import { errText, getLang, num, setLang, t, type Lang } from './i18n';
-import { background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
+import { zonePc, zonePhone, showPc, isPc, onlyDz, background, bars, clearNotices, isApp, onActive, onOpen, setVibrate, shellLang, signInShell, signOutShell, takeOpen } from './native';
 import { voice } from './rtc';
 import { ring, sfx, soundHidden, tuneSound, type Track } from './sound';
 
@@ -34,7 +34,7 @@ export interface State {
   room: RoomView | null; skew: number; practice: Table | null; reacts: { k: number; seat: number; uid: string; e: string }[]; bubbles: Record<string, Said>; unsaid: number;
   win: { result: Result; game: GameId } | null;
   /** playing by hotspot, see lan.ts */ lan: LanState | null; /** the host has a newer app */ lanOld: { v: string; base: string } | null;
-  fight: FightView | null; fights: FightInfo[]; arena: { practice: Setup } | { url: string | (() => WebSocket); id: string } | null; arenaDone: boolean; leaving: boolean; dz: Mine | null; /** who calls me into his room, newest first */ asks: Ask[]; /** I followed somebody, but his room is full, playing or gone */ noRoom: { why: 'full' | 'busy' | 'gone'; from: string; code: string } | null; dzNow: NowRow[] | null; dzWho: Record<string, DzCard>; dzBoard: { all: boolean; list: BoardRow[] } | null; lobbySay: Record<string, { k: number; text?: string; emo?: number }>;
+  fight: FightView | null; fights: FightInfo[]; arena: { practice: Setup } | { url: string | (() => WebSocket); id: string } | null; arenaDone: boolean; leaving: boolean; /** the app Dead Zone is on a phone of this account as well */ zoneApp: boolean; dz: Mine | null; /** who calls me into his room, newest first */ asks: Ask[]; /** I followed somebody, but his room is full, playing or gone */ noRoom: { why: 'full' | 'busy' | 'gone'; from: string; code: string } | null; dzNow: NowRow[] | null; dzWho: Record<string, DzCard>; dzBoard: { all: boolean; list: BoardRow[] } | null; lobbySay: Record<string, { k: number; text?: string; emo?: number }>;
   call: Call | null; members: VoiceMember[]; voiceCh: string | null; off: Off; mic: boolean; cam: boolean; speaker: boolean; speaking: Record<string, boolean>; streams: number;
   toast: { k: number; text: string; from?: string; open?: string; bad?: boolean } | null; prefs: Prefs;
   tab: 'home' | 'friends' | 'inbox' | 'me'; stack: Page[]; person: string | null; tableOpen: boolean; ice: any[];
@@ -48,7 +48,7 @@ const read = (k: string) => { try { return localStorage.getItem(k); } catch { re
 const CONFIG = 'https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json';
 const fixed = import.meta.env.VITE_SERVER || (import.meta.env.DEV ? 'http://localhost:8787' : isApp ? '' : location.origin);
 /** Both our repo and the server know the newest version. The higher one counts. */
-const newest = (v: string) => { const n = (x: string | null) => (x ?? '0').split('.').reduce((a, b) => a * 1000 + (+b || 0), 0); if (n(v) <= n(S.latest)) return; set({ latest: v }); if (n(v) > n(__VERSION__) && S.token && !(S.tab === 'home' && !S.stack.length && !S.tableOpen)) toast(`${t('upTitle', num(v))}. ${t('upTap')}`, { open: 'update', long: true }); };
+const newest = (v: string) => { const n = (x: string | null) => (x ?? '0').split('.').reduce((a, b) => a * 1000 + (+b || 0), 0); if (n(v) <= n(S.latest)) return; set({ latest: v }); if (n(v) > n(__VERSION__) && S.token && !onlyDz && !(S.tab === 'home' && !S.stack.length && !S.tableOpen)) toast(`${t('upTitle', num(v))}. ${t('upTap')}`, { open: 'update', long: true }); };
 export async function findServer() {
   if (!isApp && fixed) return;
   try {
@@ -58,7 +58,7 @@ export async function findServer() {
   } catch { /* offline: use the address from last time */ }
 }
 
-const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, lan: null, lanOld: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, dz: null, asks: [], noRoom: null, dzNow: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
+const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, lan: null, lanOld: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, zoneApp: false, dz: null, asks: [], noRoom: null, dzNow: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
 let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, away: false, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
@@ -84,7 +84,12 @@ export function applyPrefs(p = S.prefs) {
 }
 export const setAccount = (p: Partial<Account>) => { const account = { ...S.account, ...p }; if (say({ t: 'account', account })) set({ account }); };
 let tk = 0, toastTimer: ReturnType<typeof setTimeout>;
-export const toast = (text: string, x: { from?: string; open?: string; bad?: boolean; long?: boolean } = {}) => { clearTimeout(toastTimer); set({ toast: { k: ++tk, text, ...x } }); toastTimer = setTimeout(() => set({ toast: null }), x.long ? 7000 : x.from ? 4500 : 2600); };
+/** On a PC: a notification of Windows while the window lies behind others or is minimised. Phones have their own, also when the app is closed. */
+function ding(from: string | undefined, text: string, open: string) {
+  const a = S.account, call = open === 'call', may = call ? a.calls : open.startsWith('join:') ? a.games : open.startsWith('chat:') ? a.msgs : a.social; if (!isPc || !may || (document.hasFocus() && !document.hidden) || (onlyDz && !/^join:\d{5}$/.test(open))) return;
+  try { const n = new Notification((from && S.users[from]?.name) || (onlyDz ? 'Dead Zone' : 'Plaxo'), { body: text, silent: true, tag: call ? 'call' : open }); n.onclick = () => { showPc(); n.close(); if (!call) openTarget(open); }; } catch (e) { console.warn(e); }
+}
+export const toast = (text: string, x: { from?: string; open?: string; bad?: boolean; long?: boolean } = {}) => { if (x.open) ding(x.from, text, x.open); clearTimeout(toastTimer); set({ toast: { k: ++tk, text, ...x } }); toastTimer = setTimeout(() => set({ toast: null }), x.long ? 7000 : x.from ? 4500 : 2600); };
 
 // ---------- Connection ----------
 let ws: WebSocket | null = null, retry = 0, timer: ReturnType<typeof setTimeout> | undefined, visible = !document.hidden, heard = 0;
@@ -146,7 +151,7 @@ export function receive(m: ToClient) {
       for (const x of m.msgs) (msgs[x.conv] ??= []).push(x);
       for (const r of m.reads) (reads[r.conv] ??= {})[r.uid] = r.id;
       newest(m.latest); const wasIn = S.voiceCh, first = !S.ready;
-      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, off: m.off ?? ALL_ON, link: 'on', ready: true, ...(!S.practice && !S.lan && { room: null }) }); near.hello?.();
+      set({ me: m.me, sid: m.sid, skew: m.now - Date.now(), users: { ...S.users, ...Object.fromEntries(m.users.map(u => [u.id, u])) }, rels: m.rels, groups: Object.fromEntries(m.groups.map(g => [g.id, g])), nicks: Object.fromEntries(m.nicks.map(n => [`${n.conv}|${n.uid}`, n.name])), notes: m.notes, msgs, reads, ended: {}, stats: m.stats, matches: m.matches, rooms: m.rooms, ice: m.ice, account: m.account, off: m.off ?? ALL_ON, zoneApp: !!m.zoneApp, link: 'on', ready: true, ...(!S.practice && !S.lan && { room: null }) }); near.hello?.(); if (S.arena && 'url' in S.arena && !S.lan && !S.arenaDone) fight({ do: 'enter', win: WIN, force: false }); // still mine?
       if (S.call && !m.calls.includes(S.call.id)) gotCall(null, S.call.id); // ended while we were away
       if (wasIn && S.voiceCh) voice.rejoin();
       { const c = chatNow(); if (c) markRead(c); }
@@ -178,10 +183,12 @@ export function receive(m: ToClient) {
     case 'room': if (m.users) set(mix(m.users)); return gotRoom(m.room, m.now - Date.now());
     case 'fights': return set({ fights: m.list, ...mix(m.users) });
     case 'fight': return gotFight(m.room, m.users);
+    case 'fightGo': return gotGo(m.ok);
+    case 'zoneApp': return set({ zoneApp: true });
     case 'fightSay': return set({ lobbySay: { ...S.lobbySay, [m.uid]: { k: Date.now(), text: m.text, emo: m.emo } } });
     case 'dz': return set({ ...(m.me && { dz: m.me }), ...(m.who && { dzWho: { ...S.dzWho, [m.who.uid]: m.who } }) });
     case 'dzNow': return set({ dzNow: m.list });
-    case 'dzAsk': if (S.lan) return; sfx('msg', 0.8); return set({ ...mix([m.user]), asks: [m.ask, ...S.asks.filter(a => a.by !== m.ask.by)].slice(0, 4) });
+    case 'dzAsk': if (S.lan) return; sfx('msg', 0.8); set({ ...mix([m.user]), asks: [m.ask, ...S.asks.filter(a => a.by !== m.ask.by)].slice(0, 4) }); return ding(m.ask.by, `${t('askYou')}: ${m.ask.what[getLang()]}`, `join:${m.ask.code}`);
     case 'dzAns': return toast(t(m.ok ? 'askYes' : 'askLater', S.users[m.uid]?.name ?? ''));
     case 'dzBoard': return set({ dzBoard: { all: m.all, list: m.list }, ...mix(m.users) });
     case 'react': return showReact(m.seat, m.uid, m.e);
@@ -330,20 +337,35 @@ export const leaveTable = () => (S.practice ? endPractice() : say({ t: 'leave' }
 export const setIdeas = (on: boolean) => { setPrefs({ ideas: on }); if (S.room && !S.practice && S.room.mySeat >= 0) say({ t: 'tutor', on }); };
 
 // ---------- ডেড জোন ----------
-export const fight = (m: { [K in FightDo['do']]: Omit<Extract<FightDo, { do: K }>, 't'> }[FightDo['do']]) => say({ t: 'fight', ...m } as FightDo);
+export const fight = (m: { [K in FightDo['do']]: Omit<Extract<FightDo, { do: K }>, 't'> }[FightDo['do']]) => { if (m.do === 'make' || m.do === 'join') begun = Date.now(); return say({ t: 'fight', ...m } as FightDo); };
 /** the invitation I follow right now */
 let asking: { code: string; from: string; at: number } | null = null, wanted = '';
-const joinFight = (code: string) => { endPractice(); const from = S.asks.find(a => a.code === code)?.by ?? Object.values(S.msgs).flat().filter(m => m.kind === 'invite' && m.text === code && m.from !== S.me).at(-1)?.from; set({ person: null, noRoom: null, asks: S.asks.filter(a => a.code !== code) }); if (S.fight?.code === code) return go({ k: 'dz' }); asking = from ? { code, from, at: Date.now() } : null; fight({ do: 'join', code, ...(from && { ask: true }) }); };
+const joinFight = (code: string) => { if (!handOver(code)) joinHere(code); };
+/** Plaxo and Dead Zone are both there: an invitation into Dead Zone opens in Dead Zone. Whoever already has a room here stays here. */
+function handOver(code: string) {
+  if (onlyDz || !isApp || S.lan || S.fight || S.arena) return false; const to = `join:${code}`, done = () => set({ person: null, asks: S.asks.filter(a => a.code !== code) });
+  if (isPc) { if (!zonePc(to)) return false; done(); return true; }
+  if (!S.zoneApp) return false; zonePhone(to); const end = Date.now() + 1500, i = setInterval(() => { if (S.away) { clearInterval(i); done(); } else if (Date.now() > end) { clearInterval(i); joinHere(code); } }, 100); return true;
+}
+const joinHere = (code: string) => { endPractice(); const from = S.asks.find(a => a.code === code)?.by ?? Object.values(S.msgs).flat().filter(m => m.kind === 'invite' && m.text === code && m.from !== S.me).at(-1)?.from; set({ person: null, noRoom: null, asks: S.asks.filter(a => a.code !== code) }); if (S.fight?.code === code) return go({ k: 'dz' }); asking = from ? { code, from, at: Date.now() } : null; fight({ do: 'join', code, ...(from && { ask: true }) }); };
 export const askLater = (a: Ask, tell = true) => { set({ asks: S.asks.filter(x => x !== a) }); if (tell && S.link === 'on') fight({ do: 'later', code: a.code }); };
 /** the room of the other one is closed: a new one of mine, and he is called into it */
 export const newTeam = (uid: string) => { set({ noRoom: null }); if (S.fight?.status === 'lobby') { go({ k: 'dz' }); fight({ do: 'invite', uid }); toast(t('askSent')); return; } let pick = {}; try { pick = JSON.parse(localStorage.getItem('dz-pick') ?? '{}') as object; } catch { /* private window */ } wanted = uid; fight({ do: 'make', kind: 'squad', rules: pick, open: false }); };
 export const waitThere = (code: string) => { set({ noRoom: null }); fight({ do: 'join', code }); };
 function gotFight(room: FightView | null, users?: User[]) {
   const old = S.fight; if (users) set(mix(users)); if (!room && S.voiceCh?.startsWith('dz:')) voice.leave();
-  const url = room?.arena && room.arena !== old?.arena ? S.lan && near.arena ? near.arena(room.arena) : `${S.server!.replace(/^http/, 'ws')}${room.arena}` : null;
-  set({ fight: room, ...(!room && S.arena && 'url' in S.arena && !S.arenaDone && { arena: null, leaving: false }), ...(url && { arena: { url, id: room!.arena! }, arenaDone: false, leaving: false }) });
-  if (room && (!old || old.id !== room.id)) { asking = null; if (S.arena && 'practice' in S.arena) set({ arena: null, arenaDone: false, leaving: false }); go({ k: 'dz' }); if (wanted && room.host === S.me) { const uid = wanted; wanted = ''; fight({ do: 'invite', uid }); toast(t('askSent')); } }
+  // The same account may be open in another app or on another device. What I did not begin here changes nothing on this screen.
+  const fresh = !!room && (!old || old.id !== room.id), here = !!S.lan || room?.other === false || Date.now() - begun < 20_000, busy = !!S.arena && 'practice' in S.arena;
+  set({ fight: room, asks: room ? S.asks.filter(a => a.code !== room.code) : S.asks, ...(!room && S.arena && 'url' in S.arena && !S.arenaDone && { arena: null, leaving: false }) });
+  if (room?.arena && room.arena !== old?.arena && !room.other && (!busy || (fresh && here))) { if (S.lan) enterNow(); else { clearTimeout(gate); gate = setTimeout(enterFight, (onlyDz || S.stack.at(-1)?.k === 'dz') && document.hasFocus() ? 0 : S.away ? 2500 : 700); } } // the window he looks at asks first
+  if (fresh && here) { asking = null; if (S.arena && 'practice' in S.arena) set({ arena: null, arenaDone: false, leaving: false }); go({ k: 'dz' }); if (wanted && room.host === S.me) { const uid = wanted; wanted = ''; fight({ do: 'invite', uid }); toast(t('askSent')); } }
 }
+/** which window this is, for the server */ const WIN = Math.random().toString(36).slice(2, 12);
+let begun = 0, gate: ReturnType<typeof setTimeout> | undefined;
+const enterNow = () => { const a = S.fight?.arena; clearTimeout(gate); if (!a || (S.arena && 'url' in S.arena && S.arena.id === a)) return; set({ arena: { url: S.lan && near.arena ? near.arena(a) : `${S.server!.replace(/^http/, 'ws')}${a}`, id: a }, arenaDone: false, leaving: false }); };
+/** One window of an account plays a match. The server says whether it may be this one; force: also when another one has it. */
+export const enterFight = (force = false) => { if (!S.fight?.arena) return; if (S.lan) return enterNow(); fight({ do: 'enter', win: WIN, force: force === true }); clearTimeout(gate); gate = setTimeout(enterNow, 4000); };
+function gotGo(ok: boolean) { clearTimeout(gate); if (ok) return enterNow(); if (S.arena && 'url' in S.arena && !S.arenaDone) set({ arena: null, leaving: false }); if (!S.away) toast(t('elsewhere'), { long: true }); }
 export const practiceFight = (p: Setup) => set({ arena: { practice: p }, arenaDone: false, leaving: false });
 /** lost: I did not want to go, so by hotspot I stay in the room */
 export const leaveArena = (lost = false) => { const a = S.arena, done = S.arenaDone || (lost && !!S.lan); set({ arena: null, leaving: false, arenaDone: false }); if (a && 'url' in a && !done) fight({ do: 'leave' }); };
@@ -353,7 +375,7 @@ function gotCall(call: Call | null, ended?: string) {
   if (!call) { if (S.call && S.call.id === ended) { ring(null); if (S.voiceCh === `call:${ended}`) voice.leave(); set({ call: null }); sfx('off'); } return; }
   const wasLive = S.call?.live; set({ call });
   if (call.live) { ring(null); if (!wasLive) { if (call.from === S.me || accepted === call.id) void voice.join(`call:${call.id}`, call.video); else set({ call: null }); } }
-  else ring(call.from === S.me ? 'out' : 'in');
+  else { ring(call.from === S.me ? 'out' : 'in'); if (call.from !== S.me) ding(call.from, t(call.video ? 'vCalling' : 'calling'), 'call'); }
 }
 let accepted = '';
 export const startCall = (to: string, video: boolean) => { if (!S.call && say({ t: 'call', to, video })) set({ person: null }); };

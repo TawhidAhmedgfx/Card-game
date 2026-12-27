@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         root = new FrameLayout(this);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF100C16);
+        web.setBackgroundColor(getColor(R.color.bg));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setHapticFeedbackEnabled(false);
         WebSettings s = web.getSettings();
@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         // The P stands still, exactly where the page will start to move it, until the page has something to show
         still = new ImageView(this);
-        still.setImageResource(R.drawable.splash_p); still.setScaleType(ImageView.ScaleType.CENTER_INSIDE); still.setBackgroundColor(0xFF100C16);
+        still.setImageResource(R.drawable.splash_p); still.setScaleType(ImageView.ScaleType.CENTER_INSIDE); still.setBackgroundColor(getColor(R.color.bg));
         root.addView(still, new FrameLayout.LayoutParams(-1, -1));
         root.postDelayed(this::uncover, 5000);
         setContentView(root);
@@ -116,6 +116,8 @@ public class MainActivity extends Activity {
     /** Remembers where a tapped notification leads, until the page asks for it. */
     private void take(Intent i) {
         String o = i == null ? null : i.getStringExtra("open");
+        Uri u = i == null ? null : i.getData(); // from Plaxo or a shared link, only in the app Dead Zone
+        if (o == null && u != null && "deadzone".equals(u.getScheme()) && u.getPath() != null && u.getPath().matches("/join:\\d{5}")) { o = u.getPath().substring(1); i.setData(null); }
         boolean call = "call".equals(o);
         if (o != null && !o.isEmpty() && !call) target = o;
         if (i != null) i.removeExtra("open");
@@ -201,14 +203,17 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 table = on;
                 if (!on) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER); // the button below may have turned it
+                else if (Store.zone(MainActivity.this)) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); // Dead Zone is always played sideways
                 keepAwake();
                 fullScreen();
             });
         }
         /** Turns the screen even when the phone's own auto-rotate is off. */
         @JavascriptInterface public void rotate() {
-            runOnUiThread(() -> setRequestedOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT));
+            runOnUiThread(() -> setRequestedOrientation(Store.zone(MainActivity.this) || getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT));
         }
+        /** which of our two apps this is */
+        @JavascriptInterface public String app() { return getString(R.string.app_kind); }
         @JavascriptInterface public void refresh(String server) { runOnUiThread(() -> Web.refresh(MainActivity.this, server)); }
         @JavascriptInterface public void restart() { runOnUiThread(MainActivity.this::page); }
         @JavascriptInterface public void ready() { Web.ready(MainActivity.this); }

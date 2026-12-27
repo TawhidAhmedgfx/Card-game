@@ -1,5 +1,5 @@
-# Builds Dead Zone for Windows and tries it on a real Windows machine. When the message says [windows].
-# From next the installer goes into the pre-release "windows-test", from main into the release of that version, beside the app for phones. Pictures and log: branch "win-out".
+# Builds our two apps for Windows, Plaxo and Dead Zone, and tries them on a real Windows machine. When the message says [windows].
+# From next the installers go into the pre-release "windows-test", from main into the release of that version, beside the apps for phones. Pictures and log: branch "win-out".
 name: Windows
 on:
   push: { branches: [main, next, win-try] }
@@ -11,7 +11,7 @@ jobs:
   windows:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[windows]')
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     defaults: { run: { shell: bash } }
     steps:
       - run: git config --global core.autocrlf false # every byte as it is in the repo, or the marks do not fit
@@ -19,13 +19,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: mkdir -p out && npm ci && (cd win && npm ci)
-      - name: The installer
+      - name: The installers
         run: |
           set -o pipefail; exec > >(tee out/build.txt) 2>&1
           npm run build
           # the list must be the very one that carries our mark, or no later update would be believed
           base64 -d public/files.sig > /tmp/s; openssl dgst -sha256 -verify win/key.pem -signature /tmp/s dist/files.json
-          (cd win && npm run dist) 2>&1 | tail -15; mv out-win/Dead-Zone-Setup.exe out/; ls -la out; sha256sum out/Dead-Zone-Setup.exe | cut -d' ' -f1 > out/Dead-Zone-Setup.exe.sha256
+          (cd win && npm run dist && npm run dist:plaxo) 2>&1 | grep -v '^ *$' | tail -25; mv out-win/Dead-Zone-Setup.exe out-win/plaxo/Plaxo-Setup.exe out/; ls -la out; for f in Dead-Zone-Setup.exe Plaxo-Setup.exe; do sha256sum out/$f | cut -d' ' -f1 > out/$f.sha256; done
       - name: The same for the test, with a server on this machine and a key of its own
         run: |
           set -o pipefail; exec > >(tee out/build2.txt) 2>&1
@@ -33,29 +33,39 @@ jobs:
           as() { sed -i "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" package.json && VITE_SERVER=http://localhost:8787 npm run build > /dev/null; }
           mkdir nextv; as 9.1.0; cp -r dist nextv/good; sg nextv/good; cp -r nextv/good nextv/false; sed -i 's/9\.1\.0/9.4.0/' nextv/false/files.json; as 9.2.0; cp -r dist nextv/bad
           node -e 'const fs=require("fs"),s=d=>require("crypto").createHash("sha256").update(d).digest("hex"),b=Buffer.from("<!doctype html><title>x</title>");fs.writeFileSync("nextv/bad/index.html",b);const j=JSON.parse(fs.readFileSync("nextv/bad/files.json"));j.files["/index.html"]=[s(b),b.length];fs.writeFileSync("nextv/bad/files.json",JSON.stringify(j))'; sg nextv/bad; rm -rf nextv/*/dz
-          git checkout package.json; VITE_SERVER=http://localhost:8787 npm run build > /dev/null; (cd win && npm run dist) 2>&1 | tail -5
+          git checkout package.json; VITE_SERVER=http://localhost:8787 npm run build > /dev/null; (cd win && npm run dist && npm run dist:plaxo) 2>&1 | tail -5
           npm run server > out/server.txt 2>&1 &
           for i in $(seq 90); do sleep 1; curl -sf localhost:8787/api/health && break; done
-      - name: Installs without a question, opens, plays, updates
+      - name: Dead Zone installs without a question, over the version before, opens, plays, updates
         run: |
           set -o pipefail; exec > >(tee out/windows.txt) 2>&1
-          powershell -Command "Start-Process -Wait out-win/Dead-Zone-Setup.exe -ArgumentList '/S'"; EXE="$(cygpath -m "$LOCALAPPDATA")/Programs/dead-zone/Dead Zone.exe"; ls "$(dirname "$EXE")" || find "$(cygpath -u "$LOCALAPPDATA")/Programs" -maxdepth 2
+          # first the one that is out there now, then the new one over it: what the app has kept stays
+          setup() { powershell -Command "Start-Process -Wait $1 -ArgumentList '/S'"; }; curl -fsSL -o before.exe https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Dead-Zone-Setup.exe && setup before.exe; KEEP="$(cygpath -u "$APPDATA")/Dead Zone"; mkdir -p "$KEEP"; echo mine > "$KEEP/keep.txt"
+          setup out-win/Dead-Zone-Setup.exe; [ "$(cat "$KEEP/keep.txt")" = mine ] && echo "ok   installs over $(sha256sum before.exe | cut -c1-8), the version before, and keeps its folder" || echo "FAIL the folder is gone"; EXE="$(cygpath -m "$LOCALAPPDATA")/Programs/dead-zone/Dead Zone.exe"; ls "$(dirname "$EXE")" || find "$(cygpath -u "$LOCALAPPDATA")/Programs" -maxdepth 2
           [ -f "$EXE" ] || EXE="$(cygpath -m "$(find "$(cygpath -u "$LOCALAPPDATA")/Programs" -name 'Dead Zone.exe' | head -1)")"; echo "installed: $EXE"; ls "$(cygpath -u "$USERPROFILE")/Desktop" | grep -i "dead zone" && echo "ok   an icon on the desktop"
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -1
           node test/windows.mjs "$EXE" out nextv; R=$?
+          # ---- Plaxo beside it ----
+          setup out-win/plaxo/Plaxo-Setup.exe; PLAXO="$(cygpath -m "$LOCALAPPDATA")/Programs/plaxo/Plaxo.exe"; [ -f "$PLAXO" ] || PLAXO="$(cygpath -m "$(find "$(cygpath -u "$LOCALAPPDATA")/Programs" -name 'Plaxo.exe' | head -1)")"; echo "installed: $PLAXO"; [ -f "$EXE" ] && [ -f "$PLAXO" ] && ls "$(cygpath -u "$USERPROFILE")/Desktop" | grep -i "plaxo" && echo "ok   both are installed, each with its own icon"
+          node test/winplaxo.mjs "$PLAXO" "$EXE" out nextv || R=1
+          UP="$(dirname "$PLAXO")/Uninstall Plaxo.exe"; powershell -Command "Start-Process -Wait '$UP' -ArgumentList '/S'"; sleep 5; [ -f "$PLAXO" ] && echo "FAIL Plaxo still there" || echo "ok   Plaxo uninstalls"; [ -f "$EXE" ] && echo "ok   and leaves Dead Zone alone" || { echo "FAIL Dead Zone went with it"; R=1; }
           UN="$(dirname "$EXE")/Uninstall Dead Zone.exe"; powershell -Command "Start-Process -Wait '$UN' -ArgumentList '/S'"; sleep 5; [ -f "$EXE" ] && echo "FAIL still there after uninstalling" || echo "ok   uninstalls"
           exit $R
-      - name: Hand over the installer
+      - name: Hand over the installers
         if: success()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          V=$(node -p "require('./package.json').version"); if [ "$GITHUB_REF" = refs/heads/main ]; then T=v$V; curl -fsSL -o out/Plaxo.apk https://raw.githubusercontent.com/$GITHUB_REPOSITORY/apk/Plaxo.apk; gh release view $T > /dev/null 2>&1 || gh release create $T --title "Dead Zone + Plaxo $V" --notes "Dead-Zone-Setup.exe: Windows 10/11. Plaxo.apk: Android. Made by Tawhid Ahmed" --target $GITHUB_SHA --latest; gh release upload $T out/Dead-Zone-Setup.exe out/Dead-Zone-Setup.exe.sha256 out/Plaxo.apk --clobber
-          else T=windows-test; gh release view $T > /dev/null 2>&1 || gh release create $T --prerelease --title "Windows test build" --notes "Not for playing: the newest build that passed its test on Windows. The real one is under the newest version." --target $GITHUB_SHA; gh release upload $T out/Dead-Zone-Setup.exe out/Dead-Zone-Setup.exe.sha256 --clobber; fi
-      - name: Get-Latest.bat fetches it, as on the PC of the owner
-        if: success() && github.ref == 'refs/heads/main'
+          V=$(node -p "require('./package.json').version"); if [ "$GITHUB_REF" = refs/heads/main ]; then T=v$V; gh release view $T > /dev/null 2>&1 || gh release create $T --title "Plaxo $V" --notes "Plaxo-Setup.exe, Dead-Zone-Setup.exe: Windows 10/11. Plaxo.apk, Dead-Zone.apk: Android. Made by Tawhid Ahmed" --target $GITHUB_SHA --latest
+          else T=windows-test; gh release view $T > /dev/null 2>&1 || gh release create $T --prerelease --title "Windows test build" --notes "Not for playing: the newest build that passed its test on Windows. The real one is under the newest version." --target $GITHUB_SHA; fi
+          gh release upload $T out/{Plaxo,Dead-Zone}-Setup.exe out/{Plaxo,Dead-Zone}-Setup.exe.sha256 --clobber
+      - name: Get-Latest.bat fetches everything, as on the PC of the owner
+        # from next it meets the release that is out there, which may not have every file yet: it has to go on all the same
+        if: success()
         run: |
-          D=$(mktemp -d); cp win/folder/Get-Latest.bat $D/; cd $D; echo mine > keep.txt; for k in 1 2; do cmd //c Get-Latest.bat; done | tee -a "$GITHUB_WORKSPACE/out/folder.txt"; ls -la . Source | tee -a "$GITHUB_WORKSPACE/out/folder.txt"
-          [ "$(sha256sum Dead-Zone-Setup.exe | cut -d' ' -f1)" = "$(cat "$GITHUB_WORKSPACE/out/Dead-Zone-Setup.exe.sha256")" ] && [ -f Source/server/src/index.ts ] && [ -d Source/dzpack ] && [ -f VERSION.txt ] && [ "$(cat keep.txt)" = mine ] && echo "ok   the folder is complete" | tee -a "$GITHUB_WORKSPACE/out/folder.txt"
+          D=$(mktemp -d); cp win/folder/Get-Latest.bat $D/; cd $D; echo mine > keep.txt; L="$GITHUB_WORKSPACE/out/folder.txt"; cmd //c Get-Latest.bat | tee -a "$L"; cp "$GITHUB_WORKSPACE/win/folder/Get-Latest.bat" .; echo old > Plaxo.apk; cmd //c Get-Latest.bat | tee -a "$L"; ls -la . Old | tee -a "$L"
+          V=$(curl -fsSL -H "authorization: Bearer ${{ github.token }}" https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest | node -p "const r=JSON.parse(require('fs').readFileSync(0));r.tag_name+' '+r.assets.map(a=>a.name).join(' ')"); echo "release: $V" | tee -a "$L"
+          OK=1; for f in Plaxo-Setup.exe Plaxo.apk Dead-Zone-Setup.exe Dead-Zone.apk; do case " $V " in *" $f "*) [ -s $f ] && [ "$(stat -c%s $f)" -gt 1000000 ] || { OK=0; echo "FAIL $f is missing" | tee -a "$L"; };; *) [ "$GITHUB_REF" = refs/heads/main ] && { OK=0; echo "FAIL the release has no $f" | tee -a "$L"; };; esac; done
+          [ $OK = 1 ] && unzip -l Plaxo-Source.zip | grep -q server/src/index.ts && [ -s VERSION.txt ] && [ -s README.txt ] && [ "$(cat Old/Plaxo.apk)" = old ] && [ "$(cat keep.txt)" = mine ] && echo "ok   the folder is complete" | tee -a "$L" || { echo "FAIL the folder" | tee -a "$L"; exit 1; }
       - name: Hand over the result
         if: always()
         run: |

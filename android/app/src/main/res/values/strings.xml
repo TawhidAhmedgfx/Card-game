@@ -1,1 +1,1 @@
-<resources><string name="app_name">Plaxo</string></resources>
+<resources><string name="app_name">Plaxo</string><string name="app_kind" translatable="false">plaxo</string></resources>

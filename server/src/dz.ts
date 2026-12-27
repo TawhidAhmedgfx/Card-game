@@ -16,13 +16,15 @@ export class Fights {
   rooms = new Map<string, Fight>(); private look: ReturnType<typeof setTimeout> | null = null;
   constructor(private h: Hub) {}
   private keep(r: Fight, gone = false) { this.h.keep(`f:${r.code}`, gone ? null : r); }
+  arenaOf(uid: string) { const r = this.of(uid); return r?.status === 'playing' && r.tickets[uid] ? r.arena : ''; }
+  sitsIn(uid: string, code: string) { return !!this.rooms.get(code)?.players.some(p => p.uid === uid); }
   of(uid: string) { return [...this.rooms.values()].find(r => r.players.some(p => p.uid === uid)) ?? null; }
   playing(uid: string) { const r = this.of(uid); return !!r && r.status === 'playing' && r.in.includes(uid); }
   private info(r: Fight, uid: string): FightInfo { const inside = r.players.some(p => p.uid === uid); return { id: r.id, code: inside || this.h.isAdmin(uid) ? r.code : '', host: r.host, kind: r.kind, rules: r.rules, open: r.open, status: r.status, uids: r.players.map(p => p.uid) }; }
   view(r: Fight, uid: string): FightView { const g = r.status === 'finding' ? this.group(r) : [], first = g.length ? Math.min(...g.map(x => x.since)) : 0; return { ...this.info(r, uid), players: r.players, arena: r.status === 'playing' && r.tickets[uid] ? `/arena/${r.arena}?k=${r.tickets[uid]}` : null, voice: r.status === 'playing' && uid in r.side ? `dz:${r.arena}:${r.side[uid]}` : `dz:${r.id}:all`, since: r.since, found: g.reduce((n, x) => n + x.players.length, 0), left: first ? Math.max(0, first + this.wait(g) - Date.now()) : 0 }; }
   list(uid: string) { const pals = new Set(this.h.social.friends(uid)), boss = this.h.isAdmin(uid); return [...this.rooms.values()].filter(r => boss || r.open || r.players.some(p => p.uid === uid || pals.has(p.uid))).map(r => this.info(r, uid)); }
   private users(l: { uids: string[] }[]) { return this.h.social.users([...new Set(l.flatMap(r => r.uids))]); }
-  greet(uid: string, send: (m: ToClient) => void) { const list = this.list(uid), r = this.of(uid); send({ t: 'fights', list, users: this.users(list) }); if (r) { r.empty = 0; send({ t: 'fight', room: this.view(r, uid), users: this.users([{ uids: r.players.map(p => p.uid) }]) }); } }
+  greet(uid: string, send: (m: ToClient) => void, other: boolean) { const list = this.list(uid), r = this.of(uid); send({ t: 'fights', list, users: this.users(list) }); if (r) { r.empty = 0; send({ t: 'fight', room: { ...this.view(r, uid), other }, users: this.users([{ uids: r.players.map(p => p.uid) }]) }); } }
   private show(r: Fight, list = true) { this.keep(r); const users = this.users([{ uids: r.players.map(p => p.uid) }]); for (const p of r.players) this.h.to(p.uid, { t: 'fight', room: this.view(r, p.uid), users }); if (list) this.showAll(); }
   showAll() { for (const u of this.h.awake()) { const list = this.list(u); this.h.to(u, { t: 'fights', list, users: this.users(list) }); } }
   /** What travels in an inbox. */

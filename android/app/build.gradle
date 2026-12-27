@@ -13,6 +13,12 @@ android {
         versionCode web.version.tokenize('.').inject(0) { a, b -> a * 100 + (b as int) }
         versionName web.version
     }
+    // Two apps from the same code: the whole of Plaxo, and Dead Zone alone. They live side by side on one phone. What differs: name, icon, colours and links (src/deadzone), and what Store.zone asks for
+    flavorDimensions = ['app']
+    productFlavors {
+        plaxo { dimension 'app' }
+        deadzone { dimension 'app'; applicationId 'com.tawhidahmed.deadzone' }
+    }
     buildTypes {
         // Signed afterwards, away from GitHub, so the key is never uploaded
         release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard.pro' }

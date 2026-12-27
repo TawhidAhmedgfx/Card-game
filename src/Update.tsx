@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { BellRing, Download, X } from 'lucide-react';
 import { findServer, get, set, toast, useStore } from './store';
 import { num, t } from './i18n';
-import { askBattery, batteryOk, isApp, onUpdate, restart, startUpdate } from './native';
+import { onlyDz, askBattery, batteryOk, isApp, onUpdate, restart, startUpdate } from './native';
 import { sfx } from './sound';
-import { Btn, Icon, WinkP } from './ui';
+import { Btn, Icon, WinkP } from './ui'; import { DzMark } from './dz/Mark';
 
+const own = (s: string) => onlyDz ? s.replace('Plaxo', 'Dead Zone') : s;
 export const newer = (a: string | null) => { if (!a) return false; const x = a.split('.').map(Number), y = __VERSION__.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 /** The new version is on the phone: a short finish, then it opens by itself. */
 function open() { set({ update: 'open' }); sfx('good', 0.7); setTimeout(restart, 750); }
@@ -36,19 +37,19 @@ export function UpdateScreen() {
   const { update, latest } = useStore(s => s); if (update === null || update === 'allow') return null;
   const done = typeof update !== 'number', p = done ? 100 : Math.max(3, update), r = 104, all = 2 * Math.PI * r;
   return (
-    <div role="alertdialog" aria-label={t('upBusy')} className="fade fixed inset-0 z-[70] grid place-items-center text-white" style={{ background: 'radial-gradient(70% 50% at 50% 42%, #4a1238, #100c16 78%) #100c16' }}>
+    <div role="alertdialog" aria-label={t('upBusy')} className="fade fixed inset-0 z-[70] grid place-items-center text-white" style={{ background: onlyDz ? '#0c0f10' : 'radial-gradient(70% 50% at 50% 42%, #4a1238, #100c16 78%) #100c16' }}>
       <div className="px-8 text-center">
         <div className="relative mx-auto size-60"><svg viewBox="0 0 240 240" className="absolute inset-0 -rotate-90" aria-hidden><defs><linearGradient id="ug" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ff7db4" /><stop offset="1" stopColor="#8f5bff" /></linearGradient></defs><circle cx="120" cy="120" r={r} fill="none" stroke="#ffffff1c" strokeWidth="11" /><circle cx="120" cy="120" r={r} fill="none" stroke="url(#ug)" strokeWidth="11" strokeLinecap="round" strokeDasharray={all} strokeDashoffset={all * (1 - p / 100)} style={{ transition: 'stroke-dashoffset .3s ease-out' }} /></svg>
-          <span className="absolute inset-0 grid place-items-center"><span className="bob"><WinkP h={124} /></span></span></div>
-        <h2 className="title mt-7 text-2xl">{t(update === 'open' ? 'upOpening' : update === 'install' ? 'upInstall' : 'upBusy')}</h2>
-        <p role="progressbar" aria-valuenow={Math.round(p)} className="mt-1.5 text-white/75">{done ? `Plaxo ${num(latest ?? '')}` : `${t('upNew')}, ${num(Math.round(p))}%`}</p>
+          <span className="absolute inset-0 grid place-items-center">{onlyDz ? <DzMark size={42} /> : <span className="bob"><WinkP h={124} /></span>}</span></div>
+        <h2 className="title mt-7 text-2xl">{own(t(update === 'open' ? 'upOpening' : update === 'install' ? 'upInstall' : 'upBusy'))}</h2>
+        <p role="progressbar" aria-valuenow={Math.round(p)} className="mt-1.5 text-white/75">{done ? own(`Plaxo ${num(latest ?? '')}`) : `${t('upNew')}, ${num(Math.round(p))}%`}</p>
       </div>
     </div>
   );
 }
 /** After an update: say so once. */
 export function greetNew() {
-  try { const was = localStorage.getItem('ver'); localStorage.setItem('ver', __VERSION__); if (was && was !== __VERSION__) setTimeout(() => toast(t('upDoneT', num(__VERSION__))), 2300); } catch { /* private mode */ }
+  try { const was = localStorage.getItem('ver'); localStorage.setItem('ver', __VERSION__); if (was && was !== __VERSION__) setTimeout(() => toast(own(t('upDoneT', num(__VERSION__)))), 2300); } catch { /* private mode */ }
 }
 /** Phones that save battery close our connection, and then every notice comes late. Asks once for the permission that prevents it. */
 export function BatteryCard() {

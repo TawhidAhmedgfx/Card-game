@@ -11,7 +11,7 @@ import { Avatar, Btn, Icon, Sheet, Switch, cx, tableSrc } from './ui';
 import { Rules } from './rules';
 import { OptsForm } from './Games';
 import { CodeSheet, ShareSheet, SwapSheet, WantSheet } from './Share';
-import { rotate } from './native';
+import { isPc, rotate } from './native';
 import { place, type Box } from './place';
 import { Playing, Seat } from './Play';
 import { Win } from './Win';
@@ -79,7 +79,7 @@ export function TableScreen({ room }: { room: RoomView }) {
       {panel === 'menu' && <Sheet title={t('menu')} onClose={close}>
         <div className="r divide-y divide-line bg-s2 px-4">
           {practice ? <Switch on={s.prefs.teach} onChange={teach => setPrefs({ teach })} label={t('tutorTrain')} note={t('tutorTrainNote')} icon={<GraduationCap size={21} className="text-acc" />} /> : !watching && <Switch on={s.prefs.ideas} onChange={setIdeas} label={t('tutorReal')} note={t('tutorRealNote')} icon={<GraduationCap size={21} className="text-acc" />} />}
-          <button onClick={() => { close(); void rotate(); }} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><RotateCw size={21} className="text-acc" />{t('turnPhone')}</button>
+          {!isPc && <button onClick={() => { close(); void rotate(); }} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium"><RotateCw size={21} className="text-acc" />{t('turnPhone')}</button>}
           {!practice && !watching && <button onClick={() => setPanel('ask')} className="flex min-h-14 w-full items-center gap-3.5 text-left font-medium">{s.lan ? <QrCode size={21} className="text-acc" /> : <Share2 size={21} className="text-acc" />}<span className="flex-1">{t(s.lan ? 'lan_share' : 'shareCode')}</span><b className="title text-lg tracking-wider">{num(room.code)}</b></button>}
           {inVoice && !box?.wide && <Switch on={s.cam} onChange={cam} label={t('camOn')} icon={<Video size={21} className="text-acc" />} />}
           <Switch on={s.prefs.sfx} onChange={x => setPrefs({ sfx: x })} label={t('sfx')} icon={<Volume2 size={21} className="text-acc" />} /><Switch on={s.prefs.music} onChange={x => setPrefs({ music: x })} label={t('music')} icon={<Music2 size={21} className="text-acc" />} />

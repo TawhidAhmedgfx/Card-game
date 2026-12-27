@@ -134,7 +134,7 @@ final class Web {
         try (Response r = http.newCall(new Request.Builder().url(server + "/files.sig?t=" + System.currentTimeMillis()).build()).execute()) { if (r.isSuccessful() && r.body() != null) sig = r.body().string().trim(); } catch (IOException e) { if (near) throw e; }
         if (near && !ours(c, raw, sig)) throw new IOException("this list was not made by us");
         if (!newer(m.getString("version"), version(c))) throw new IOException("the server still has " + m.getString("version"));
-        if (newer(m.getString("shell"), MainActivity.version(c))) { if (near) { Updater.tell("apk"); return; } a.runOnUiThread(() -> Updater.run(a, server + "/app")); return; }
+        if (newer(m.getString("shell"), MainActivity.version(c))) { if (near) { Updater.tell("apk"); return; } a.runOnUiThread(() -> Updater.run(a, server + (Store.zone(a) ? "/app?k=dz" : "/app"))); return; }
         JSONObject files = m.getJSONObject("files"); Map<String, String> need = new LinkedHashMap<>(); long total = 0, done = 0; int shown = 0;
         for (Iterator<String> i = files.keys(); i.hasNext(); ) {
             String path = i.next(), sha = files.getJSONArray(path).getString(0); long size = files.getJSONArray(path).getLong(1);

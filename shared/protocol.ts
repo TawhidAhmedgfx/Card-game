@@ -46,7 +46,7 @@ export const dmId = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`
 
 export type FriendDo = 'add' | 'accept' | 'decline' | 'cancel' | 'remove' | 'block' | 'unblock';
 export type ToServer =
-  | { t: 'auth'; token: string; active: boolean; bg?: boolean; v?: string }
+  | { t: 'auth'; token: string; active: boolean; bg?: boolean; v?: string; /** the app that is only Dead Zone */ app?: 'dz' }
   | { t: 'active'; on: boolean }
   | { t: 'msg'; conv: string; text: string; cid: string; kind?: 'image' | 'voice' } | { t: 'unsend'; id: number }
   | { t: 'history'; conv: string; before: number } | { t: 'read'; conv: string; id: number } | { t: 'typing'; conv: string }
@@ -75,7 +75,7 @@ export type ToServer =
   | { t: 'admin' } | { t: 'ban'; uid: string; on: boolean } | { t: 'removeUser'; uid: string } | { t: 'signup'; open: boolean; code: string } | { t: 'news'; text: string } | { t: 'clearReport'; id: number } | { t: 'switch'; what: keyof Off; off: boolean };
 
 export type ToClient =
-  | { t: 'hello'; me: string; sid: string; now: number; users: User[]; rels: Record<string, Rel>; groups: Group[]; nicks: Nick[]; notes: Note[]; msgs: Msg[]; reads: { conv: string; uid: string; id: number }[]; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; calls: string[]; ice: unknown[]; account: Account; latest: string; off: Off }
+  | { t: 'hello'; me: string; sid: string; now: number; users: User[]; rels: Record<string, Rel>; groups: Group[]; nicks: Nick[]; notes: Note[]; msgs: Msg[]; reads: { conv: string; uid: string; id: number }[]; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; calls: string[]; ice: unknown[]; account: Account; latest: string; off: Off; /** the app Dead Zone runs on a phone of this account */ zoneApp?: boolean }
   | { t: 'off'; off: Off }
   | { t: 'user'; user: User } | { t: 'gone'; uid: string } | { t: 'rel'; user: User; rel: Rel | null }
   | { t: 'found'; q: string; from: number; users: User[]; end: boolean } | { t: 'who'; uid: string; stats: Stat[]; friends: number; matches: Match[] } | { t: 'board'; week: boolean; rows: Row[]; users: User[] }
@@ -86,7 +86,7 @@ export type ToClient =
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }
   | { t: 'read'; conv: string; uid: string; id: number } | { t: 'typing'; conv: string; uid: string }
   | { t: 'rooms'; rooms: RoomInfo[]; users: User[] } | { t: 'room'; room: RoomView | null; now: number; users?: User[] }
-  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] } | { t: 'fightSay'; uid: string; text?: string; emo?: number } | { t: 'dz'; me?: Mine; who?: DzCard } | { t: 'dzBoard'; all: boolean; list: BoardRow[]; users: User[] } | { t: 'dzAsk'; ask: Ask; user: User } | { t: 'dzAns'; uid: string; ok: boolean } | { t: 'dzNow'; list: NowRow[] }
+  | { t: 'fights'; list: FightInfo[]; users: User[] } | { t: 'fight'; room: FightView | null; users?: User[] } | { t: 'fightGo'; ok: boolean } | { t: 'zoneApp' } | { t: 'fightSay'; uid: string; text?: string; emo?: number } | { t: 'dz'; me?: Mine; who?: DzCard } | { t: 'dzBoard'; all: boolean; list: BoardRow[]; users: User[] } | { t: 'dzAsk'; ask: Ask; user: User } | { t: 'dzAns'; uid: string; ok: boolean } | { t: 'dzNow'; list: NowRow[] }
   | { t: 'react'; seat: number; uid: string; e: string } | { t: 'said'; said: Said }
   | { t: 'match'; match: Match; stats: Stat[] }
   | { t: 'call'; call: Call | null; ended?: string; user?: User }

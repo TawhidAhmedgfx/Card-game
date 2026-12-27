@@ -1,9 +1,9 @@
 // The real app on an Android emulator, against a server on this machine. Run by .github/workflows/build.yml
 import { _android as android } from 'playwright';
 import { execFile, execFileSync, execSync, spawn } from 'node:child_process';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-const PKG = 'com.tawhidahmed.tashadda', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
+const PKG = 'com.tawhidahmed.tashadda', ZONE = 'com.tawhidahmed.deadzone', OUT = process.argv[2] ?? '.', SERVER = 'http://localhost:8787';
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7, timeout: 120_000 }), sh = c => adb('shell', c), sleep = ms => new Promise(r => setTimeout(r, ms));
 // the same without holding up everything else: the made-up phones of the hotspot live in this process, and a phone that is silent for 7 seconds counts as gone
 const later = (a, o = {}) => new Promise((ok, no) => execFile('adb', a, { maxBuffer: 5e7, timeout: 120_000, ...o }, (e, out) => e ? no(Object.assign(e, { stdout: out })) : ok(out))), ash = c => later(['shell', c]), ashot = async n => writeFileSync(`${OUT}/${n}.png`, await later(['exec-out', 'screencap', '-p'], { encoding: 'buffer' }));
@@ -37,9 +37,9 @@ let device; const connect = async () => { [device] = await android.devices(); de
 let page, swapping = false; const errors = []; // swapping: this test itself has stopped the server
 // A page that was closed stays in the tool's memory while the app's process lives on, so a dead one means: connect afresh.
 const ready = async w => { const p = await w.page(); return (await p.evaluate(() => document.readyState === 'complete')) && p; };
-const attach = async () => {
+const attach = async (pkg = PKG) => {
   page = await until(async () => {
-    const w = device.webViews().find(x => x.pkg() === PKG); if (!w) return;
+    const w = device.webViews().find(x => x.pkg() === pkg); if (!w) return;
     try { return await Promise.race([ready(w), sleep(8000).then(() => { throw new Error('no answer'); })]); }
     catch (e) { console.log('     (connecting to the app page again)', String(e.message).split('\n')[0]); await device.close().catch(() => {}); await connect(); }
   }, 'the app page', 60000);
@@ -69,6 +69,10 @@ const pal = await friend('Ayon');
 let me; pal.say({ t: 'find', q: 'Tawhid', from: 0 }); await until(() => (me = pal.got.find(m => m.t === 'found')?.users[0]?.id), 'my id');
 const tab = name => page.locator('nav').getByRole('button', { name }).click(), top = () => page.locator('.page').last();
 await step('friend request is accepted by touch', async () => { pal.say({ t: 'friend', uid: me, do: 'add' }); await page.locator('nav').getByRole('button', { name: 'বন্ধুরা' }).click({ timeout: 60000 }); await btn('গ্রহণ করো').waitFor(); /* the emulator may stand still for a while after its start */ await touch(btn('গ্রহণ করো')); await until(() => pal.got.some(m => m.t === 'rel' && m.rel === 'friend'), 'friends'); });
+await step('the new app over the version before: account, friends and settings stay', async () => {
+  if (!existsSync('app-old.apk')) return 'no older app here'; const was = await shown(), keep = () => page.evaluate(() => [localStorage.getItem('token'), localStorage.getItem('prefs')].join(' ')); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('prefs') ?? '{}'); localStorage.setItem('prefs', JSON.stringify({ ...p, back: 'green' })); }); const k = await keep(), one = sh(`dumpsys package ${PKG}`).match(/userId=\d+|appId=\d+/)?.[0];
+  adb('install', '-r', '-g', 'app-now.apk'); await sleep(1500); sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000); await attach(); await page.locator('nav').waitFor({ timeout: 40000 }); must((await shown()) !== was, `still ${was}`); must((await keep()) === k, 'something was lost'); must(sh(`dumpsys package ${PKG}`).match(/userId=\d+|appId=\d+/)?.[0] === one, 'Android took it for another app'); await page.locator('nav').getByRole('button', { name: 'বন্ধুরা' }).click(); await page.getByText('Ayon').first().waitFor(); return `${was} -> ${await shown()}`;
+});
 await step('page keeps clear of the status bar', async () => { const v = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))); must(v > 10, `--sat ${v}`); return `${v}px`; });
 
 await step('picture chooser opens', async () => { await tab('প্রোফাইল'); await sleep(400); await touch(btn('ছবি বদলাও')); await sleep(4500); });
@@ -177,6 +181,28 @@ await step('news still arrives when Android has closed the connection', async ()
   await until(() => sh('dumpsys notification --noredact').includes('ghum theke otho'), 'notification', 25000); await sleep(500); const how = /checked, \d+ notices/.exec(adb('logcat', '-d', '-s', 'TashNotify'))?.[0]; must(how, 'it came another way'); return how;
   } finally { sh(`su 0 pm enable ${PKG}/.NotifyService`); }
 });
+// ---- the app Dead Zone beside Plaxo, with the same account ----
+const inFront = () => /(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*/.exec(sh('dumpsys activity activities'))?.[0] ?? '', open = pkg => sh(`monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`), of = pkg => sh('dumpsys notification --noredact').split('NotificationRecord(').filter(x => x.includes(`pkg=${pkg} `)).join('\n'), version = pkg => /versionName=(\S+)/.exec(sh(`dumpsys package ${pkg}`))?.[1];
+let room; const callMe = async () => { pal.got.length = 0; pal.say({ t: 'fight', do: 'leave' }); await sleep(400); pal.say({ t: 'fight', do: 'make', kind: 'squad', rules: {}, open: false }); room = (await until(() => pal.got.find(m => m.t === 'fight' && m.room), 'the friend has a room')).room.code; pal.say({ t: 'fight', do: 'invite', uid: me }); };
+const inTeam = () => until(() => pal.got.some(m => m.t === 'fight' && m.room?.players?.some(p => p.uid === me)), 'he came into the room', 60000), WAS = 'app-dz.apk';
+if (existsSync(WAS) && !ONLY) {
+  await step('Dead Zone is installed beside Plaxo and signs in with the same account', async () => {
+    adb('install', '-r', '-g', WAS); sh(`appops set ${ZONE} REQUEST_INSTALL_PACKAGES allow`); must(version(ZONE) && version(PKG), 'both are there'); open(ZONE); await sleep(4000); await attach(ZONE); await btn('লগইন').waitFor({ timeout: 40000 }); must(!(await btn('বটের সাথে').count()), 'cards are offered'); must(await page.evaluate(() => Shell.app() === 'dz' && innerWidth < innerHeight), 'upright until signed in'); await sleep(800); shot('zone-sign-in');
+    await touch(btn('লগইন')); await page.getByLabel('নাম').fill('Tawhid'); await page.getByLabel('গোপন পিন').fill('1234'); await page.locator('form button').last().click(); await until(async () => { try { return await page.evaluate(() => !!localStorage.getItem('token')); } catch { return true; } }, 'signed in', 30000); return version(ZONE); });
+  // the server here says that a newer app exists, so Dead Zone brings itself up to date: it must fetch its own file, never that of Plaxo
+  await step('Dead Zone fetches its own update, Plaxo is not touched', async () => {
+    const was = version(PKG); for (let k = 0; k < 40 && version(ZONE) !== '9.0.0'; k++) { await sleep(2000); const ask = nodes().find(x => /^(Update|Install)$/i.test(x.text)); if (ask) { shot('zone-update'); sh(`input tap ${(ask.b[0] + ask.b[2]) >> 1} ${(ask.b[1] + ask.b[3]) >> 1}`); } } must(version(ZONE) === '9.0.0', `Dead Zone is ${version(ZONE)}`); must(version(PKG) === was, `Plaxo is ${version(PKG)}`);
+    await sleep(2500); open(ZONE); await sleep(4000); await attach(ZONE); await btn('নামানো শুরু').waitFor({ timeout: 60000 }); must(await page.evaluate(() => innerWidth > innerHeight), 'sideways after signing in'); await sleep(1500); shot('zone-first'); return `Dead Zone ${version(ZONE)}, Plaxo ${version(PKG)}`; });
+  await step('Dead Zone alone: a practice match', async () => {
+    await page.evaluate(() => localStorage.setItem('dz-settings', JSON.stringify({ picked: true, preset: 'low', own: { dots: .5, view: 120 } }))); await touch(btn('নামানো শুরু')); await btn('একা খেলো').waitFor({ timeout: 180000 }); await sleep(9000); shot('zone-lobby'); await btn('একা খেলো').click(); await btn('শুরু করো').last().click(); await page.waitForFunction(() => ['ship', 'sky', 'play'].includes(globalThis.__dz?.hud.phase), null, { timeout: 240000, polling: 500 }); await sleep(3000); const seen = await page.evaluate(PAINTED); shot('zone-match'); must(seen[1] > 200, `not painted: ${seen}`); await page.evaluate(() => location.reload()); await sleep(9000); await attach(ZONE); await btn('একা খেলো').waitFor({ timeout: 90000 }); return `${seen[1]} colours`; });
+  await step('an invitation comes from Dead Zone and opens it', async () => {
+    await until(() => sh(`dumpsys activity services ${ZONE}`).includes('NotifyService'), 'its background connection'); sh('input keyevent 3'); await sleep(3500); await callMe(); await until(() => /ডেড জোনে ডাকছে/.test(of(ZONE)), 'notification of Dead Zone', 25000); await sleep(6000); must(!/ডেড জোনে ডাকছে/.test(of(PKG)), 'Plaxo says it too'); sh('cmd statusbar expand-notifications'); await sleep(1800); shot('zone-notice'); await tapNode(k => /ডেড জোনে ডাকছে/.test(k.text), 'on the screen'); await until(() => inFront().includes(ZONE), 'Dead Zone in front', 20000); await inTeam(); await sleep(6000); shot('zone-team'); });
+  await step('Plaxo is still signed in, and hands an invitation over to Dead Zone', async () => {
+    pal.say({ t: 'fight', do: 'leave' }); await attach(ZONE); await page.evaluate(() => new Promise(async ok => { const w = new WebSocket('ws://localhost:8787/ws'); await new Promise(r => (w.onopen = r)); w.send(JSON.stringify({ t: 'auth', token: localStorage.getItem('token'), active: false, v: '9.9.9' })); w.onmessage = e => { if (JSON.parse(e.data).t === 'hello') { w.send('{"t":"fight","do":"leave"}'); setTimeout(() => { w.close(); ok(); }, 800); } }; })); sh('input keyevent 3'); await sleep(2500);
+    open(PKG); await sleep(3500); await attach(); if (await page.locator('.page, [data-dz]').count()) { await page.evaluate(() => location.reload()); await sleep(7000); await attach(); } await page.locator('nav').waitFor({ timeout: 30000 }); await callMe(); await page.getByRole('alert').waitFor({ timeout: 20000 }); shot('zone-card-in-plaxo'); await touch(page.getByRole('alert').getByRole('button', { name: 'যোগ দাও' })); await until(() => inFront().includes(ZONE), 'Dead Zone in front', 20000); await inTeam(); pal.say({ t: 'fight', do: 'leave' }); });
+  await step('Dead Zone goes, Plaxo stays as it was', async () => { adb('uninstall', ZONE); await sleep(1500); open(PKG); await sleep(3000); await attach(); if (await page.locator('.page, [data-dz]').count()) { await page.evaluate(() => location.reload()); await sleep(7000); await attach(); } await page.locator('nav').waitFor({ timeout: 30000 }); must(await page.evaluate(() => !!localStorage.getItem('token')), 'signed out'); });
+}
+
 // ---- playing by hotspot. The internet is really cut: only 10.0.2.0/24 is left, that is this machine, like the other phones in a hotspot ----
 let kit; const hotspot = async () => { if (!kit) { execSync('npx esbuild test/lan/steps.mjs --bundle --platform=node --format=esm --outfile=lansteps.gen.mjs --log-level=error'); kit = await import('../lansteps.gen.mjs'); } return kit; };
 const su = c => { try { return sh(`su 0 ${c}`); } catch (e) { if (e.stdout) return String(e.stdout); /* ended by its time limit */ console.log('     ', c, String(e.stderr || e.message).slice(0, 120)); return ''; } };
@@ -225,7 +251,7 @@ await step('update installs over the app and nobody is signed out', async () => 
 /** Puts other web files and another newest version online, like a push to GitHub does. */
 const serve = async (dist, version) => { swapping = true;
   execSync('pkill -f "[w]rangler dev" || true; pkill workerd || true'); await sleep(1500); cpSync(dist, 'dist', { recursive: true, force: true });
-  spawn('npm', ['run', 'server', '--', '--var', `LATEST:${version}`, '--var', 'APP_URL:http://localhost:8788/next.apk'], { detached: true, stdio: 'ignore' }).unref();
+  spawn('npm', ['run', 'server', '--', '--var', `LATEST:${version}`, '--var', 'APP_URL:http://localhost:8788/next.apk', '--var', 'DZ_URL:http://localhost:8788/dz-next.apk'], { detached: true, stdio: 'ignore' }).unref();
   await until(async () => (await (await fetch(`${SERVER}/api/health`)).json()).version === version, 'server with the new version', 60000);
 };
 const native = () => /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`))[1];

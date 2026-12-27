@@ -1,0 +1,41 @@
+{
+  "appId": "com.tawhidahmed.plaxo",
+  "productName": "Plaxo",
+  "copyright": "Made by Tawhid Ahmed",
+  "directories": {
+    "output": "../out-win/plaxo"
+  },
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "web.cjs",
+    "key.pem",
+    "plaxo.png",
+    "web/**"
+  ],
+  "electronLanguages": [
+    "en-US"
+  ],
+  "win": {
+    "target": "nsis",
+    "icon": "plaxo.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Plaxo",
+    "artifactName": "Plaxo-Setup.${ext}",
+    "differentialPackage": false
+  },
+  "npmRebuild": false,
+  "extraMetadata": {
+    "name": "plaxo",
+    "productName": "Plaxo",
+    "kind": "plaxo",
+    "description": "Plaxo for Windows"
+  }
+}

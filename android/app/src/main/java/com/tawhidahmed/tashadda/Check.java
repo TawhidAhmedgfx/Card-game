@@ -35,7 +35,7 @@ public class Check extends JobService {
         String server = Store.server(this), token = Store.token(this);
         if (server == null || token == null) return;
         OkHttpClient http = new OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build();
-        RequestBody body = RequestBody.create(new JSONObject().put("v", Web.version(this)).toString(), MediaType.get("application/json"));
+        RequestBody body = RequestBody.create(new JSONObject().put("v", Web.version(this)).put("app", Store.zone(this) ? "dz" : null).toString(), MediaType.get("application/json"));
         try (Response r = http.newCall(new Request.Builder().url(server + "/api/missed").header("authorization", "Bearer " + token).post(body).build()).execute()) {
             if (!r.isSuccessful() || r.body() == null) { Log.w("TashNotify", "check: " + r.code()); return; }
             JSONArray l = new JSONObject(r.body().string()).getJSONArray("notices");

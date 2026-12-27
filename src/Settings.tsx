@@ -3,7 +3,7 @@ import { Ban, BatteryCharging, BellRing, BookOpen, Check, ChevronRight, Gamepad2
 import type { Lang } from './i18n';
 import { num, t } from './i18n';
 import { ApiError, findServer, get, go, setAccount, setIdeas, setPrefs, signOut, toast, useStore, type Back, type TableArt, type Theme } from './store';
-import { askBattery, batteryOk, buzz, isApp } from './native';
+import { askBattery, batteryOk, buzz, isApp, isPc } from './native';
 import { sfx, type Track } from './sound';
 import { Avatar, Btn, PageView, Pick, Sheet, Switch, backSrc, cx, tableSrc } from './ui';
 import { Rules } from './rules';
@@ -40,7 +40,7 @@ export function Settings() {
         </Group>
         {token && <><Group title={t('notif')}>
           <Switch icon={<Dot i={MessageCircle} c="#4c8dff" />} on={a.msgs} onChange={x => setAccount({ msgs: x })} label={t('nMsgs')} /><Switch icon={<Dot i={Phone} c="#1ea97c" />} on={a.calls} onChange={x => setAccount({ calls: x })} label={t('nCalls')} /><Switch icon={<Dot i={Gamepad2} c="#ff7a45" />} on={a.games} onChange={x => setAccount({ games: x })} label={t('nGames')} /><Switch icon={<Dot i={Heart} c="#f0335f" />} on={a.social} onChange={x => setAccount({ social: x })} label={t('nSocial')} />
-          {isApp && <Switch icon={<Dot i={BellRing} c="#e0409a" />} on={p.bg} onChange={x => setPrefs({ bg: x })} label={t('nBg')} note={t('nBgNote')} />}
+          {isApp && !isPc && <Switch icon={<Dot i={BellRing} c="#e0409a" />} on={p.bg} onChange={x => setPrefs({ bg: x })} label={t('nBg')} note={t('nBgNote')} />}
           {isApp && p.bg && !ok && <Line icon={<Dot i={BatteryCharging} c="#e0a21e" />} label={t('battery')} note={t('batteryNote')} onClick={askBattery} />}
         </Group>
         <section><Group title={t('reachMe')}><Switch icon={<Dot i={Video} c="#8f5bff" />} on={a.video} onChange={x => setAccount({ video: x })} label={t('myVideo')} note={off.video || off.voice ? t('closedNow') : undefined} /><Switch icon={<Dot i={Phone} c="#1ea97c" />} on={a.voice} onChange={x => setAccount({ voice: x })} label={t('myVoice')} note={off.voice ? t('closedNow') : undefined} /><Switch icon={<Dot i={MessageCircle} c="#4c8dff" />} on={a.chat} onChange={x => setAccount({ chat: x })} label={t('myChat')} note={off.chat ? t('closedNow') : undefined} /></Group><p className="mt-2 px-1 text-sm text-mute">{t('myOffNote')}</p></section>

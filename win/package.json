@@ -1,15 +1,16 @@
 {
   "name": "dead-zone",
   "productName": "Dead Zone",
-  "version": "3.9.1",
-  "description": "Dead Zone for Windows",
+  "version": "3.9.2",
+  "description": "Dead Zone and Plaxo for Windows",
   "author": "Tawhid Ahmed",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
     "web": "node web-copy.cjs",
-    "dist": "node web-copy.cjs && electron-builder --win nsis --x64 --publish never"
+    "dist": "node web-copy.cjs && electron-builder --win nsis --x64 --publish never",
+    "dist:plaxo": "node web-copy.cjs && electron-builder --win nsis --x64 --publish never --config plaxo.json"
   },
   "build": {
     "appId": "com.tawhidahmed.deadzone",

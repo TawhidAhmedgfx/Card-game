@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from '
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { applyPrefs, back, connect, endPractice, findServer, get, hook, leaveArena, openTarget, set, useStore, watch, type Page } from './store';
-import { isPc, onBack, saidReady, tableMode } from './native';
+import { isPc, onlyDz, onBack, saidReady, tableMode } from './native';
 import { endSplash, hurrySplash } from './splash';
 import { UpdateScreen, greetNew, newer, runUpdate } from './Update';
 import { CodeSheet } from './Share';
@@ -41,16 +41,16 @@ function Screen({ p }: { p: Page }) {
 }
 let tried = false;
 function App() {
-  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz' || (isPc && !!token), table = (!!room && tableOpen) || dz;
+  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz' || (onlyDz && !!token), table = (!!room && tableOpen) || dz;
   const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
   useEffect(() => { loadArt(); saidReady(); endSplash(); greetNew(); }, []);
   useEffect(() => { if (calls) hurrySplash(); }, [calls]);
   useEffect(() => { tableMode(table); }, [table]);
-  // the PC brings itself up to date, once each start, never in a match or a room
-  const fresh = useStore(s => isPc && newer(s.latest) && !s.arena && !s.fight && s.update === null); useEffect(() => { if (fresh && !tried) { tried = true; runUpdate(); } }, [fresh]);
+  // Dead Zone alone has no Home with a button for it: it brings itself up to date, once each start, never in a match or a room
+  const fresh = useStore(s => onlyDz && newer(s.latest) && !s.arena && !s.fight && s.update === null); useEffect(() => { if (fresh && !tried) { tried = true; runUpdate(); } }, [fresh]);
   return (
     <>
-      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : isPc ? null : ready ? <Main /> : <NoLine />}</div>
+      <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : onlyDz ? null : ready ? <Main /> : <NoLine />}</div>
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
       {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
@@ -80,10 +80,10 @@ function NoLine() {
   return <div className="grid h-full place-items-center p-8 text-center"><div className="w-full max-w-md"><img src="/icon-192.png" alt="" className="mx-auto mb-5 size-24 rounded-[26px]" /><Logo h={52} /><p className="mt-1 text-mute">{late ? t('e_net') : t('connecting')}</p>{late && <LanButton className="mt-8 text-ink" />}</div></div>;
 }
 const Root = () => <App key={useStore(s => s.prefs.lang)} />;
-document.documentElement.dataset.v = __VERSION__; applyPrefs(); wakeSound();
+document.documentElement.dataset.v = __VERSION__; if (isPc && !onlyDz) document.documentElement.classList.add('wide'); applyPrefs(); wakeSound();
 if (CSS.supports('color', 'color-mix(in srgb, red, blue)')) { // otherwise index.html explains
   void findServer(); connect();
   // Drawing the first page takes a moment in which nothing else moves. It waits until the opening has nearly ended, unless somebody is calling.
   let shown = false; const show = () => { if (!shown) { shown = true; stop(); createRoot(document.getElementById('root')!).render(<Safe><Root /></Safe>); } };
-  const stop = watch(s => { if (s.call) show(); }); setTimeout(show, isPc ? 0 : Math.max(0, ((window as any).splashAt ?? 0) + 1480 - performance.now()));
+  const stop = watch(s => { if (s.call) show(); }); setTimeout(show, onlyDz ? 0 : Math.max(0, ((window as any).splashAt ?? 0) + 1480 - performance.now()));
 }

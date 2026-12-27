@@ -86,6 +86,14 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px;
   .dock nav { flex-direction: column; padding: 4px 0; border-radius: 24px; } .dock nav > button { flex: none; width: 100%; height: 50px; } .dock nav > .btn { width: 50px; margin: 4px 0; }
   .dock > div > .rk { min-height: 46px; padding: 6px; font-size: 0; gap: 0; justify-content: center; } .dock > div > .rk > span, .dock > div > .rk > svg:last-child { display: none; }
 }
+/* Plaxo in a window on a PC: the five places stand at the left, Home has two columns, the pages are a little wider */
+@media (min-width: 900px) {
+  .wide .max-w-lg { max-width: 42rem; } .wide .shell { padding-left: 108px; } .wide .shell .body { padding-bottom: 28px; }
+  .wide .dock { inset: 0 auto 0 0; width: 108px; padding: 12px; background: none; display: flex; align-items: center; } .wide .dock > div { width: 100%; }
+  .wide .dock nav { flex-direction: column; padding: 8px 0; border-radius: 26px; } .wide .dock nav > button { flex: none; width: 100%; height: 66px; } .wide .dock nav > .btn { width: 56px; height: 56px; margin: 8px 0; }
+  .wide .dock > div > .rk { min-height: 50px; padding: 6px; font-size: 0; gap: 0; justify-content: center; } .wide .dock > div > .rk > span, .wide .dock > div > .rk > svg:last-child { display: none; }
+  .wide .home { max-width: 64rem; display: grid; grid-template-columns: 25rem minmax(0, 1fr); column-gap: 32px; } .wide .home > header { grid-column: 1 / -1; } .wide .home > .side { position: sticky; top: 20px; align-self: start; } .wide .home > .side + div > div:first-child { margin-top: 0; }
+}
 .hand > span > button { position: relative; transition: transform .17s ease-out; transform: translateY(var(--y)) rotate(var(--rot)); touch-action: none; border-radius: 8px; }
 .hand > span > button.up { transform: translateY(calc(var(--y) - 22px)) rotate(var(--rot)); }
 .hand > span > button.drag { transition: none; z-index: 50; }

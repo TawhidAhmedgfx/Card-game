@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- An invitation that Plaxo or a shared link hands over: deadzone://open/join:12345 -->
+        <activity android:name="com.tawhidahmed.tashadda.MainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="deadzone" android:host="open" /></intent-filter>
+        </activity>
+    </application>
+</manifest>

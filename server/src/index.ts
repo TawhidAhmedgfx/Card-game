@@ -10,8 +10,11 @@ import type { Row as FightRow } from '../../shared/dz/match';
 import { Arena, colo, nearTo } from './arena';
 export { Arena };
 
-interface Env { HUB: DurableObjectNamespace<Hub>; ARENA: DurableObjectNamespace<Arena>; ASSETS: Fetcher; GROUP_CODE?: string; TURN_KEY_ID?: string; APP_URL?: string; LATEST?: string; TURN_KEY_TOKEN?: string }
-const APP_URL = 'https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Plaxo.apk';
+interface Env { HUB: DurableObjectNamespace<Hub>; ARENA: DurableObjectNamespace<Arena>; ASSETS: Fetcher; GROUP_CODE?: string; TURN_KEY_ID?: string; APP_URL?: string; DZ_URL?: string; LATEST?: string; TURN_KEY_TOKEN?: string }
+const FILES = 'https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/';
+/** /app: each of the four apps asks for its own file, and never gets that of another one. Without a word it is Plaxo for phones, as always. */
+const APPS: Record<string, string> = { dz: 'Dead-Zone.apk', pc: 'Plaxo-Setup.exe', dzpc: 'Dead-Zone-Setup.exe' };
+const appUrl = (q: URLSearchParams, env: Pick<Env, 'APP_URL' | 'DZ_URL'>) => { const k = q.get('k') ?? ''; return Object.hasOwn(APPS, k) ? k === 'dz' && env.DZ_URL || FILES + APPS[k] : env.APP_URL ?? `${FILES}Plaxo.apk`; };
 /** The account that owns the app. It got its rights when version 2 first started; a later account with this name gets nothing. */
 const OWNER = 'tawhid ahmed';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' };
@@ -20,9 +23,9 @@ const no = (error: string, status = 400) => json({ error }, status);
 
 export default {
   async fetch(req, env) {
-    const { pathname } = new URL(req.url);
+    const { pathname, searchParams } = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (pathname === '/app') return Response.redirect(env.APP_URL ?? APP_URL, 302);
+    if (pathname === '/app') return Response.redirect(appUrl(searchParams, env), 302);
     if (/^\/arena\/[a-z0-9]{16}$/.test(pathname)) return env.ARENA.get(env.ARENA.idFromName(pathname.slice(7))).fetch(req);
     if (pathname === '/api/dz') { const near = nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined); return Response.json({ ...await env.ARENA.get(env.ARENA.idFromName(`check-${near}`), { locationHint: near }).probe(), near, hub: await env.HUB.get(env.HUB.idFromName('main')).where() }); }
     if (pathname === '/ws') { const r = new Request(req); r.headers.set('x-near', nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined)); return env.HUB.get(env.HUB.idFromName('main')).fetch(r); }
@@ -32,7 +35,9 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /** bg = the phone's background connection: it only receives notifications and never counts as being online. */
-interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number; /** the part of the world he is in */ near?: string; /** he has Dead Zone open */ dz?: boolean }
+interface Conn { sid: string; uid: string | null; active: boolean; bg: boolean; v: string; voice: { ch: string; mic: boolean; cam: boolean } | null; since: number; /** the part of the world he is in */ near?: string; /** he has Dead Zone open */ dz?: boolean; /** the app that is only Dead Zone, not Plaxo */ only?: boolean; /** the match this window plays, and which window it is */ in?: { arena: string; win: string } }
+/** leads into a room of Dead Zone: five digits, those of card tables have four */
+const isZone = (open: string) => /^join:\d{5}$/.test(open);
 type Room = Table & { emptySince?: number };
 /** Phones that still run version 1 know two games and plain messages. Anything newer would crash them, so it is left out or put into words. */
 const V1 = ['callbridge', 'teenpatti'], HINT = 'Plaxo 2 দিয়ে দেখা যাবে, অ্যাপ আপডেট করো';
@@ -89,7 +94,7 @@ export class Hub extends DurableObject<Env> {
   /** What the owner has closed for everybody. */
   off: Off = { ...ALL_ON };
   /** Notices for a phone that asks by itself, because Android closed its connection. */
-  private basket: { uid: string; list: ToPhone[] } | null = null;
+  private basket: { uid: string; only: boolean; list: ToPhone[] } | null = null;
   /** The newest app. The two settings in Env exist for the emulator test. */
   get latest() { return this.env.LATEST ?? app.version; }
   social = new Social(this);
@@ -121,6 +126,7 @@ export class Hub extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS fails(k TEXT PRIMARY KEY, n INT, until INT);` + TABLES + DZ_TABLES);
     const cols = this.sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map(c => c.name);
     if (!cols.includes('banned')) this.sql.exec('ALTER TABLE users ADD COLUMN banned INT DEFAULT 0');
+    if (!cols.includes('called')) this.sql.exec('ALTER TABLE users ADD COLUMN called INT DEFAULT 0'); // the last call into Dead Zone that the app of that name has shown
     if (!cols.includes('told')) this.sql.exec("ALTER TABLE users ADD COLUMN told TEXT DEFAULT ''");
     if (!this.sql.exec<{ name: string }>('PRAGMA table_info(comments)').toArray().some(c => c.name === 'parent')) this.sql.exec("ALTER TABLE comments ADD COLUMN parent INT DEFAULT 0; ALTER TABLE comments ADD COLUMN whom TEXT DEFAULT ''");
     this.fights.takeOver();
@@ -193,7 +199,7 @@ export class Hub extends DurableObject<Env> {
       if (!g?.members.some(m => m.uid === uid && m.admin)) return no('failed', 403); if (d.byteLength > 400_000 || this.social.sniff(new Uint8Array(d)) !== 'image/jpeg') return no('bad_picture');
       this.sql.exec('INSERT OR REPLACE INTO avatars VALUES(?,?)', gid, d); this.sql.exec('UPDATE groups SET photo=? WHERE id=?', Date.now(), gid); this.social.showGroup(gid); await this.social.info(gid, uid, { k: 'photo' }); return json({ ok: true });
     }
-    if (p === '/api/missed') { const b = await req.json<any>().catch(() => ({})); return json({ notices: this.ask(uid, String(b.v ?? '').slice(0, 12)) }); }
+    if (p === '/api/missed') { const b = await req.json<any>().catch(() => ({})); return json({ notices: this.ask(uid, String(b.v ?? '').slice(0, 12), b.app === 'dz') }); }
     if (p === '/api/logout') { this.sql.exec('DELETE FROM sessions WHERE hash=?', await sha(token)); return json({ ok: true }); }
     if (p === '/api/delete') { await this.removeUser(uid); return json({ ok: true }); }
     return no('not_found', 404);
@@ -270,6 +276,14 @@ export class Hub extends DurableObject<Env> {
   online(uid: string) { return this.conns().some(([, c]) => c.uid === uid && c.active); }
   /** looks at Dead Zone right now. Phones before 3.6 do not say it */
   inZone(uid: string) { return this.conns().some(([, c]) => c.uid === uid && c.active && !!c.dz); }
+  /** another open window or app of the same account */
+  other(ws: WebSocket, uid: string, f: (c: Conn) => boolean) { return this.conns().find(([w, c]) => w !== ws && c.uid === uid && !c.bg && f(c)); }
+  /** One account may have Plaxo and Dead Zone open, on one device or on two. The first window that asks plays the match, the other one leaves it alone. With force the match moves over here. */
+  private play(ws: WebSocket, uid: string, win: string, force: boolean) {
+    const arena = this.fights.arenaOf(uid); if (!arena) return; const o = this.other(ws, uid, c => c.in?.arena === arena && c.in!.win !== win);
+    if (o && !force) return this.send(ws, { t: 'fightGo', ok: false }); if (o) { this.save(o[0], { ...o[1], in: undefined }); this.send(o[0], { t: 'fightGo', ok: false }); }
+    this.save(ws, { ...(ws.deserializeAttachment() as Conn), in: { arena, win } }); this.send(ws, { t: 'fightGo', ok: true });
+  }
   here(uid: string) { return this.conns().some(([, c]) => c.uid === uid && !c.bg); }
 
   user(r: any): User {
@@ -294,7 +308,8 @@ export class Hub extends DurableObject<Env> {
     if (m.t === 'auth') {
       const uid = await this.session(String(m.token));
       if (!uid) { this.send(ws, { t: 'logout' }); return ws.close(4001, 'signed out'); }
-      this.save(ws, { ...c, uid, active: !!m.active && !m.bg, bg: !!m.bg, v: String(m.v ?? '').slice(0, 12) });
+      this.save(ws, { ...c, uid, active: !!m.active && !m.bg, bg: !!m.bg, v: String(m.v ?? '').slice(0, 12), only: m.app === 'dz' });
+      if (m.bg && m.app === 'dz') this.to(uid, { t: 'zoneApp' });
       return m.bg ? this.catchUp(ws, uid) : this.hello(ws, uid, c.sid);
     }
     if (!c.uid) return ws.close(4001, 'sign in first');
@@ -320,11 +335,11 @@ export class Hub extends DurableObject<Env> {
     this.send(ws, {
       t: 'hello', me: uid, sid, now: Date.now(), users: [...users.values()], rels, groups: so.groups(uid), nicks: so.nicks(convs), notes: so.notes(uid), msgs: convs.flatMap(c => this.history(c, Number.MAX_SAFE_INTEGER)),
       reads: convs.flatMap(c => this.sql.exec<any>('SELECT conv, uid, id FROM reads WHERE conv=?', c).toArray()), stats: this.stats(uid), matches: this.matches(uid, 80), rooms, calls: [...this.calls.values()].filter(x => x.from === uid || x.to === uid).map(x => x.id),
-      ice: await this.iceServers(), account: this.accountOf(uid), latest: this.latest, off: this.off,
+      ice: await this.iceServers(), account: this.accountOf(uid), latest: this.latest, off: this.off, zoneApp: this.conns().some(([, c]) => c.uid === uid && c.bg && c.only),
     });
     this.returned(uid); const room = this.roomOf(uid) ?? this.watching(uid);
     if (room) { delete room.emptySince; this.send(ws, { t: 'room', room: this.roomView(room, uid), now: Date.now(), users: so.users(this.inside(room)) }); }
-    this.fights.greet(uid, x => this.send(ws, x));
+    this.fights.greet(uid, x => this.send(ws, x), !!this.other(ws, uid, c => !!c.dz));
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
     if (call) this.send(ws, { t: 'call', call, user: this.getUser(call.from)! });
     this.touch(uid);
@@ -365,6 +380,11 @@ export class Hub extends DurableObject<Env> {
     const room = this.roomOf(uid), now = Date.now(), err = (code: string, name?: string) => this.send(ws, { t: 'err', code, name });
     const seat = room ? room.seats.findIndex(s => s.uid === uid) : -1, at = room ?? this.watching(uid);
     if (await this.social.handle(uid, m, x => this.send(ws, x))) return;
+    // what is begun in one app must not end the match that runs in another one
+    const starts = m.t === 'create' || m.t === 'join' || (m.t === 'fight' && (m.do === 'make' || (m.do === 'join' && !this.fights.sitsIn(uid, String(m.code)))));
+    if (starts && this.fights.playing(uid) && this.other(ws, uid, c => !!c.dz)) return err('in_match');
+    if (starts && m.t === 'fight' && room?.status === 'playing' && this.other(ws, uid, c => c.active)) return err('in_cards');
+    if (m.t === 'fight' && m.do === 'enter') return this.play(ws, uid, String(m.win).slice(0, 12), !!m.force);
     if (m.t === 'fight') return older((ws.deserializeAttachment() as Conn).v || '1.0.0', '3.0.0') ? err('need_update') : this.fights.handle(uid, m, err); if (m.t === 'dz') return m.do === 'open' ? this.save(ws, { ...c, dz: !!m.on }) : this.fights.say(uid, m);
     switch (m.t) {
       case 'active':
@@ -563,38 +583,46 @@ export class Hub extends DurableObject<Env> {
   // ---------- Notifications: to the phone's background connection ----------
   phone(uid: string, m: ToPhone) { let sent = false; for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, m); sent = true; } return sent; }
   /** True when there is nothing left to do. A connection can be dead without the server knowing, so with an ack the phone itself has to say that the notice arrived. */
-  notify(uid: string, channel: Channel, tag: string, open: string, title: string, body: Lang2, ack?: string) {
+  notify(uid: string, channel: Channel, tag: string, open: string, title: string, body: Lang2, ack?: string, plaxo = false) {
     const a = this.accountOf(uid); let sent = false;
     if ((channel === 'messages' && !a.msgs) || (channel === 'calls' && !a.calls) || (channel === 'games' && !a.games) || (channel === 'social' && !a.social)) return true; // switched off on purpose
-    if (this.basket?.uid === uid) { this.basket.list.push({ t: 'notice', channel, tag, open, title, body: body[a.lang] }); return true; }
+    // Somebody may have Plaxo and Dead Zone on his phone. A call into Dead Zone belongs to the app of that name when it is there, a phone call rings there only without Plaxo, all the rest belongs to Plaxo.
+    const all = this.conns().filter(([, c]) => c.uid === uid && c.bg), zone = isZone(open), mine = (only: boolean) => plaxo ? !only : zone ? only || !all.some(([, c]) => c.only) : !only || (channel === 'calls' && !all.some(([, c]) => !c.only));
+    if (this.basket?.uid === uid) { if (mine(this.basket.only)) this.basket.list.push({ t: 'notice', channel, tag, open, title, body: body[a.lang] }); return true; }
     // Version 1 of the app only knows the first three channels
-    for (const [ws, c] of this.conns()) if (c.uid === uid && c.bg) { this.send(ws, { t: 'notice', channel: c.v || !['social', 'updates'].includes(channel) ? channel : 'games', tag, open, title, body: body[a.lang], ...(ack && { ack }) }); if (!ack || older(c.v || '1.0.0', '2.1.0')) sent = true; }
+    for (const [ws, c] of all) if (mine(!!c.only)) { this.send(ws, { t: 'notice', channel: c.v || !['social', 'updates'].includes(channel) ? channel : 'games', tag, open, title, body: body[a.lang], ...(ack && { ack }) }); if (!ack || older(c.v || '1.0.0', '2.1.0')) sent = true; }
     return sent;
   }
-  /** "m:12" = messages up to number 12 were shown, "u:2.1.0" = heard about that version. */
+  private called(uid: string) { return this.sql.exec<{ called: number }>('SELECT called FROM users WHERE id=?', uid).toArray()[0]?.called ?? 0; }
+  /** "m:12" = messages up to number 12 were shown, "d:12" = the same for calls into Dead Zone in the app of that name, "u:2.1.0" = heard about that version. */
   private got(uid: string, ack: string) {
+    if (/^d:\d+$/.test(ack)) return void this.sql.exec('UPDATE users SET called=MAX(called, ?) WHERE id=?', Math.min(+ack.slice(2), this.sql.exec<{ n: number | null }>('SELECT MAX(id) AS n FROM msgs').one().n ?? 0), uid);
     if (/^m:\d+$/.test(ack)) this.sql.exec('UPDATE users SET noticed=MAX(noticed, ?) WHERE id=?', Math.min(+ack.slice(2), this.sql.exec<{ n: number | null }>('SELECT MAX(id) AS n FROM msgs').one().n ?? 0), uid);
     else if (ack === `u:${this.latest}`) this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid);
   }
-  notifyMsg(uid: string, m: Msg) {
+  /** plaxo: the app Dead Zone did not answer, so Plaxo says it */
+  notifyMsg(uid: string, m: Msg, plaxo = false) {
     if (m.kind === 'call' || m.kind === 'info') return;
     const nick = this.sql.exec<{ name: string }>('SELECT name FROM nicks WHERE conv=? AND uid=?', m.conv, m.from).toArray()[0]?.name, name = nick || this.getUser(m.from)?.name || '', group = isGroup(m.conv) ? this.social.group(m.conv)?.name : null, x = m.text.slice(0, 180);
     const body: Lang2 = m.kind === 'invite' ? m.text.length === 5 ? this.fights.call(m.text) : { bn: `খেলতে ডাকছে, টেবিল ${bn(m.text)}`, en: `Invites you to table ${m.text}` } : m.kind === 'missed' ? { bn: 'তোমাকে কল দিয়েছিল', en: 'Missed call' } : m.kind === 'image' ? { bn: 'একটা ছবি পাঠিয়েছে', en: 'Sent a picture' } : m.kind === 'voice' ? { bn: 'ভয়েস মেসেজ পাঠিয়েছে', en: 'Sent a voice message' } : { bn: x, en: x };
-    const ok = this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, group ? `${name} (${group})` : name, body, `m:${m.id}`);
-    if (ok) this.got(uid, `m:${m.id}`);
+    // what the app Dead Zone has shown is counted by itself, or the messages before it would count as shown too
+    const open = m.kind === 'invite' ? `join:${m.text}` : `chat:${m.conv}`, zone = !plaxo && isZone(open) && (this.basket?.uid === uid ? this.basket.only : this.conns().some(([, c]) => c.uid === uid && c.bg && c.only)), ack = `${zone ? 'd' : 'm'}:${m.id}`;
+    if (this.notify(uid, m.kind === 'invite' ? 'games' : 'messages', `chat:${m.conv}`, open, group ? `${name} (${group})` : name, body, ack, plaxo)) this.got(uid, ack);
+    // a line that has died looks open for a while: without an answer Plaxo says it
+    else if (zone) setTimeout(() => { if (this.called(uid) < m.id && !this.online(uid)) this.notifyMsg(uid, m, true); }, 5000);
   }
-  catchUp(ws: WebSocket, uid: string) { this.send(ws, { t: 'ready' }); this.missed(uid, (ws.deserializeAttachment() as Conn).v); }
+  catchUp(ws: WebSocket, uid: string) { this.send(ws, { t: 'ready' }); const c = ws.deserializeAttachment() as Conn; this.missed(uid, c.v, !!c.only); }
   /** Android may close the background connection for good. The phone then asks for its notices every quarter of an hour. */
-  ask(uid: string, v: string): ToPhone[] { const b = (this.basket = { uid, list: [] as ToPhone[] }); try { this.missed(uid, v); } finally { this.basket = null; } return b.list; }
+  ask(uid: string, v: string, only: boolean): ToPhone[] { const b = (this.basket = { uid, only, list: [] as ToPhone[] }); try { this.missed(uid, v, only); } finally { this.basket = null; } return b.list; }
   /** The phone was unreachable for a while: tell it what it missed. */
-  missed(uid: string, version: string) {
+  missed(uid: string, version: string, only = false) {
     // One notice per new version. Version 1 does not say its number, and is always older.
     const v = version || '1.0.0', told = this.sql.exec<{ told: string }>('SELECT told FROM users WHERE id=?', uid).one().told;
-    if (older(v, this.latest) && told !== this.latest && this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }, `u:${this.latest}`)) this.got(uid, `u:${this.latest}`);
+    if (!only && older(v, this.latest) && told !== this.latest && this.notify(uid, 'updates', 'update', 'update', `Plaxo ${this.latest}`, { bn: `নতুন আপডেট এসেছে। অ্যাপ খুলে "আপডেট" চাপো।`, en: 'A new update is ready. Open the app and tap Update.' }, `u:${this.latest}`)) this.got(uid, `u:${this.latest}`);
     if (this.online(uid)) return;
     const noticed = this.sql.exec<{ noticed: number }>('SELECT noticed FROM users WHERE id=?', uid).one().noticed;
-    const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban' UNION SELECT conv FROM dms WHERE uid=?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? ORDER BY m.id DESC LIMIT 5`,
-      uid, uid, uid, uid, noticed, Date.now() - 3 * 86400_000).toArray().reverse() as Msg[];
+    const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban' UNION SELECT conv FROM dms WHERE uid=?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? AND ${only ? '' : 'NOT '}(m.kind='invite' AND LENGTH(m.text)=5${only ? '' : ' AND m.id<=?'}) ORDER BY m.id DESC LIMIT 5`,
+      uid, uid, uid, uid, only ? Math.max(noticed, this.called(uid)) : noticed, Date.now() - 3 * 86400_000, ...(only ? [] : [this.called(uid)])).toArray().reverse() as Msg[];
     for (const m of missed) this.notifyMsg(uid, m);
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
     if (call) this.notify(uid, 'calls', 'call', 'call', this.getUser(call.from)?.name ?? '', { bn: 'কল দিচ্ছে, ধরতে চাপো', en: 'Calling you. Tap to answer' });

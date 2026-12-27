@@ -2,7 +2,12 @@
 
 Play and hang out in one place: card games, a 3D battle game, a feed, friends, groups, chat and calls. Made by Tawhid Ahmed.
 
-**Android app:** [download the newest version](https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Plaxo.apk). iPhone and PC: open <https://card-game.tawhid9462006.workers.dev>.
+| | The whole of Plaxo | Only Dead Zone |
+|---|---|---|
+| Android | [Plaxo.apk](https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Plaxo.apk) | [Dead-Zone.apk](https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Dead-Zone.apk) |
+| Windows 10 / 11 | [Plaxo-Setup.exe](https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Plaxo-Setup.exe) | [Dead-Zone-Setup.exe](https://github.com/TawhidAhmedgfx/Card-game/releases/latest/download/Dead-Zone-Setup.exe) |
+
+iPhone: open <https://card-game.tawhid9462006.workers.dev>. All of them use the same accounts, and two can be on one device.
 
 **Games in the card room:** Call Bridge, 29, Marriage, Rummy, Teen Patti, Bridge and Solitaire. All of them can be practised with bots and a tutor.
 
@@ -15,7 +20,8 @@ Play and hang out in one place: card games, a 3D battle game, a feed, friends, g
 | `shared/dz/`, `src/dz/`, `dzpack/`, `tools/dz/` | Dead Zone. `match.ts` is the referee (server and practice use the same one), `world.ts` walls and floors, `config.ts` every number of the game, `game.ts` one match on the phone, `ai.ts` guards, zombies and bots. `dzpack/` holds the big files, made by the scripts in `tools/dz/`. More: `docs/dead-zone.md` |
 | `server/` | Cloudflare Worker with two kinds of Durable Objects: the Hub for everything, and one Arena per match of Dead Zone (`arena.ts`, its rooms and profiles are in `dz.ts`). `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
 | `shared/lan.ts`, `src/lanline.ts`, `src/Lan.tsx` | Playing by hotspot without internet: the phone of the host is the server. How it works: `docs/dead-zone.md`, "Playing by hotspot" |
-| `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates, and holds the small server for the hotspot (`Lan*.java`) |
+| `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates, and holds the small server for the hotspot (`Lan*.java`). Two apps from one code: `plaxo` and `deadzone` (what differs is in `src/deadzone`) |
+| `win/` | The same two apps for Windows (Electron). `package.json` builds Dead Zone, `plaxo.json` builds Plaxo. `folder/` is what lies in the folder `D:\Plaxo` of the owner |
 | `app.json` | Server address, newest version, and the oldest Android part it works with (`shell`). Installed apps read it, so the server can move without a new install |
 
 ## Run it on a PC (PowerShell, in this folder)
@@ -24,7 +30,7 @@ npm install
 npm run build
 npm run server      # then open http://localhost:8787
 ```
-Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1 or 2.2>` check that old data survives. How many people a match can carry: `test/load.mjs`.
+Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1 or 2.2>` check that old data survives. Two apps with one account: `node test/twoapps.e2e.mjs` and `python test/twoapps.e2e.py`, each with an empty server. How many people a match can carry: `test/load.mjs`.
 
 ## Release an update
 Raise `version` in `package.json` and `app.json` (the same number), then `npm run build` and `bash tools/sign-files.sh <key file> <alias> <password file>` (it writes `public/files.sig`, the mark phones ask for when an update comes from the phone of a friend). Commit and push to the branch `next`. GitHub tests everything on an emulator (result: branch `ci-out`). Nothing goes online yet. Then:

@@ -11,30 +11,31 @@ env: { WRANGLER_SEND_METRICS: "false", CI: "1" }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # the version before is built from its tag
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17, cache: gradle }
       - run: mkdir -p out && npm ci
       - run: npm run check && npm test
-      - name: App for phones
+      - name: Apps for phones
         run: |
           npm run build
           chmod +x android/gradlew; for k in 1 2 3 4; do (cd android && ./gradlew assembleRelease --no-daemon --console=plain) > out/gradle.txt 2>&1 && break; tail -5 out/gradle.txt; grep -q 'Too Many Requests\|Could not GET' out/gradle.txt || break; sleep $((k * 60)); done # the library server sometimes says: too many requests
           tail -40 out/gradle.txt
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/app-unsigned.apk
-      - name: The same app for the emulator, pointed at a server on this machine
+          cp android/app/build/outputs/apk/plaxo/release/app-plaxo-release-unsigned.apk out/app-unsigned.apk; cp android/app/build/outputs/apk/deadzone/release/app-deadzone-release-unsigned.apk out/dz-unsigned.apk
+      - name: The same apps for the emulator, pointed at a server on this machine
         run: |
           VITE_SERVER=http://localhost:8787 npm run build
           (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -15
-          cp android/app/build/outputs/apk/debug/app-debug.apk app-now.apk
+          D=android/app/build/outputs/apk; cp $D/plaxo/debug/app-plaxo-debug.apk app-now.apk; cp $D/deadzone/debug/app-deadzone-debug.apk app-dz.apk
           # The same again as a much newer version. First one that Android has to install, then two that only bring new web files: a good one and a broken one
           as() { sed -i "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" package.json && VITE_SERVER=http://localhost:8787 npm run build; }
           as 9.0.0; (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -5
-          mkdir -p next && cp android/app/build/outputs/apk/debug/app-debug.apk next/next.apk
+          mkdir -p next && cp $D/plaxo/debug/app-plaxo-debug.apk next/next.apk; cp $D/deadzone/debug/app-deadzone-debug.apk next/dz-next.apk
           as 9.1.0; cp -r dist dist-91; as 9.2.0; cp -r dist dist-92; as 9.3.0; cp -r dist dist-93; git checkout package.json; npm run build
           node -e '
             const fs = require("fs"), sha = d => require("crypto").createHash("sha256").update(d).digest("hex");
@@ -44,9 +45,13 @@ jobs:
           # The mark a version needs when it comes from the phone of a friend, here made with the test key the emulator app is signed with
           keytool -importkeystore -srckeystore "$(find ~ -name debug.keystore 2>/dev/null | head -1)" -srcstorepass android -destkeystore /tmp/d.p12 -deststoretype pkcs12 -deststorepass android 2>/dev/null; openssl pkcs12 -in /tmp/d.p12 -nodes -nocerts -passin pass:android -out /tmp/d.pem
           openssl dgst -sha256 -sign /tmp/d.pem dist-93/files.json | base64 -w0 > dist-93/files.sig
+      - name: The version before, to install the new one over it
+        run: |
+          git worktree add -q ../old v3.9.0; cd ../old; ln -s "$GITHUB_WORKSPACE/node_modules" node_modules; VITE_SERVER=http://localhost:8787 npm run build | tail -1
+          chmod +x android/gradlew; (cd android && ./gradlew assembleDebug --no-daemon --console=plain) 2>&1 | tail -4; cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app-old.apk"
       - name: Start the server and test it
         run: |
-          npm run server -- --var LATEST:9.0.0 --var APP_URL:http://localhost:8788/next.apk > out/server.txt 2>&1 &
+          npm run server -- --var LATEST:9.0.0 --var APP_URL:http://localhost:8788/next.apk --var DZ_URL:http://localhost:8788/dz-next.apk > out/server.txt 2>&1 &
           (cd next && python3 -m http.server 8788 > /dev/null 2>&1 &)
           for i in $(seq 60); do sleep 1; curl -sf localhost:8787/api/health && break; done
       - name: Emulator
@@ -67,9 +72,9 @@ jobs:
           adb reverse tcp:8787 tcp:8787; adb reverse tcp:8788 tcp:8788
           adb shell mkdir -p /sdcard/Pictures; adb push test/photo.jpg /sdcard/Pictures/photo.jpg
           adb shell content call --uri content://media --method scan_volume --arg external_primary || true
-          adb install -r -g app-now.apk
+          adb install -r -g app-old.apk
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright@1 2>&1 | tail -2
-          sleep 8; ONLY="${{ contains(github.event.head_commit.message, '[2gb]') && 'Three' || contains(github.event.head_commit.message, '[dead zone only]') && 'Dead Zone' || (contains(github.event.head_commit.message, '[hotspot only]') && 'hotspot' || contains(github.event.head_commit.message, '[hotspot zone]') && 'hotspot: a whole match of Dead' || '') }}" timeout 2700 node test/android.mjs out 2>&1 | tee out/result.txt
+          sleep 8; ONLY="${{ contains(github.event.head_commit.message, '[2gb]') && 'Three' || contains(github.event.head_commit.message, '[dead zone only]') && 'Dead Zone' || (contains(github.event.head_commit.message, '[hotspot only]') && 'hotspot' || contains(github.event.head_commit.message, '[hotspot zone]') && 'hotspot: a whole match of Dead' || '') }}" timeout 3600 node test/android.mjs out 2>&1 | tee out/result.txt
           exit ${PIPESTATUS[0]}
       - name: Hand over the result
         if: always()

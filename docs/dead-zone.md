@@ -146,6 +146,14 @@ What stands above about four levels, relief and shadow pictures ("Pictures (3.1.
 - **Fewer corners:** `coarse()` in `metal.ts` joins points that lie closer than a few centimetres; `cellOf` in `cars.ts` says how close. Vehicles farther than 16 m are one shape.
 - **Two lists:** `dzpack/` is what 3.9 needs, its list is `list9.json`. `dzold/` holds the files that only 3.8 and older need, and `dzold/files.json`, their frozen list. Both are put online under `/dz/`, so an older app goes on working until it has updated. New pictures get new names (`…9`), never the name of an old file. After the update the phone deletes what is not in its own list.
 
+## Four apps from one code (3.9.2)
+- The frame says which app it is: `Shell.app()` is `plaxo` or `dz` (`onlyDz` in `native.ts`), `Shell.pc()` says Windows (`isPc`). The web files are the same for all four, one push updates all. Frames before 3.9.2 have no `app()`: on Windows they were Dead Zone only, on Android Plaxo only.
+- Ids: `com.tawhidahmed.tashadda` (Plaxo, Android, never changes), `com.tawhidahmed.plaxo` (Plaxo, Windows), `com.tawhidahmed.deadzone` (Dead Zone, both). Android: flavors `plaxo` and `deadzone`; Windows: `win/package.json` and `win/plaxo.json`.
+- Each app fetches its own file: `/app` Plaxo.apk, `/app?k=dz` Dead-Zone.apk, `/app?k=pc` and `/app?k=dzpc` the two exe files (`appUrl` in the server).
+- One account in two apps: before a match a window asks the server (`fight enter`, answer `fightGo`). The first one plays, the other one says so in a sentence and has a button "ম্যাচে ফেরো" that moves the match over. Opening a table or a room elsewhere is refused while a match runs (`in_match`, `in_cards`).
+- Notifications: the background line says `app: 'dz'`. A call into Dead Zone goes to that app when it is there, everything else to Plaxo; without an answer within 5 seconds Plaxo says it. `users.called` counts what Dead Zone has shown.
+- Invitations: Plaxo opens `deadzone://open/join:12345`, a shared link (`get.html`) does the same and falls back to the download. Test: `test/twoapps.e2e.*`, `test/winplaxo.mjs`, steps "Dead Zone ..." in `test/android.mjs`.
+
 ## Dead Zone for Windows (3.7, folder `win/`)
 - The same page as on the phones in a window of its own (Electron, installer NSIS): `Shell.pc()` in `preload.cjs` makes `isPc` in `native.ts` true, then only sign-in and Dead Zone are shown. Same server, account and matches.
 - Updates: `win/web.cjs` does what `Web.java` does on the phones: list `files.json`, mark `files.sig` (public key `win/key.pem`), only changed files, kept by SHA-256; a version that does not say `ready` within 40 seconds goes away and the one before comes back. A new installer is needed only when something in `win/` changes.
