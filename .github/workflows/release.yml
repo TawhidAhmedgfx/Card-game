@@ -1,4 +1,4 @@
-# Publishes the signed app as a GitHub Release. This branch holds only the finished app.
+# Publishes the signed apps as a GitHub Release. This branch holds only the finished app.
 name: Release
 on: { push: { branches: [apk] } }
 permissions: { contents: write }
@@ -11,4 +11,4 @@ jobs:
         run: |
           v=v$(cat VERSION)
           gh release delete "$v" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$v" Plaxo.apk Tash-Adda.apk --target "$(cat COMMIT)" --title "Plaxo ${v#v}" --notes-file NOTES.md --latest
+          gh release create "$v" Plaxo.apk Plaxo.apk.sha256 Tash-Adda.apk Dead-Zone.apk Dead-Zone.apk.sha256 --target "$(cat COMMIT)" --title "Plaxo ${v#v}" --notes-file NOTES.md --latest
