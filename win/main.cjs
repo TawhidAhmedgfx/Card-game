@@ -27,7 +27,7 @@ function open() {
   const own = f => (e, ...a) => { if (mine(e.senderFrame?.url)) f(e, ...a); }, say = x => { if (!win.isDestroyed()) void C.executeJavaScript(`globalThis.onShellUpdate?.(${JSON.stringify(String(x))})`).catch(() => {}); };
   ipcMain.on('app', e => { e.returnValue = PLAXO ? 'plaxo' : 'dz'; }); ipcMain.on('show', own(front)); ipcMain.on('open', e => { e.returnValue = target; target = ''; });
   // is Dead Zone installed here? After uninstalling, Windows may still know the kind of link, so look for the exe itself
-  ipcMain.on('zone', (e, t) => { e.returnValue = false; if (!PLAXO || !mine(e.senderFrame?.url) || !/^join:\d{5}$/.test(t)) return; const exe = zoneExe(); if (exe) { e.returnValue = true; void shell.openExternal(`${LINK}://open/${t}`); } });
+  ipcMain.on('zone', (e, t) => { /* the first value is sent at once, so there is only one */ const exe = PLAXO && mine(e.senderFrame?.url) && /^join:\d{5}$/.test(t) && zoneExe(); e.returnValue = !!exe; if (exe) { void shell.openExternal(`${LINK}://open/${t}`); } });
   ipcMain.on('version', e => { e.returnValue = app.getVersion(); }); ipcMain.on('ready', own(() => { clearTimeout(watch); web.ready(); })); ipcMain.on('restart', own(() => { web.start(); load(); })); ipcMain.on('quit', own(() => app.quit())); ipcMain.on('full', own(() => win.setFullScreen(!win.isFullScreen()))); ipcMain.on('copy', own((_, t) => clipboard.writeText(t)));
   ipcMain.on('update', own((_, s) => { if (/^https:\/\/[\w.-]+$/.test(s) || TEST && /^http:\/\/localhost:\d+$/.test(s)) void web.update(s, say); else say('fail'); }));
   load();

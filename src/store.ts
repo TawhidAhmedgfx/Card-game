@@ -355,7 +355,7 @@ export const waitThere = (code: string) => { set({ noRoom: null }); fight({ do: 
 function gotFight(room: FightView | null, users?: User[]) {
   const old = S.fight; if (users) set(mix(users)); if (!room && S.voiceCh?.startsWith('dz:')) voice.leave();
   // The same account may be open in another app or on another device. What I did not begin here changes nothing on this screen.
-  const fresh = !!room && (!old || old.id !== room.id), here = !!S.lan || room?.other === false || Date.now() - begun < 20_000, busy = !!S.arena && 'practice' in S.arena;
+  const fresh = !!room && (!old || old.id !== room.id), here = !!S.lan || (room?.other === false && (!S.zoneApp || !!room.arena)) /* the room may belong to the app Dead Zone, closed a moment ago: Home has a button into it */ || Date.now() - begun < 20_000, busy = !!S.arena && 'practice' in S.arena;
   set({ fight: room, asks: room ? S.asks.filter(a => a.code !== room.code) : S.asks, ...(!room && S.arena && 'url' in S.arena && !S.arenaDone && { arena: null, leaving: false }) });
   if (room?.arena && room.arena !== old?.arena && !room.other && (!busy || (fresh && here))) { if (S.lan) enterNow(); else { clearTimeout(gate); gate = setTimeout(enterFight, (onlyDz || S.stack.at(-1)?.k === 'dz') && document.hasFocus() ? 0 : S.away ? 2500 : 700); } } // the window he looks at asks first
   if (fresh && here) { asking = null; if (S.arena && 'practice' in S.arena) set({ arena: null, arenaDone: false, leaving: false }); go({ k: 'dz' }); if (wanted && room.host === S.me) { const uid = wanted; wanted = ''; fight({ do: 'invite', uid }); toast(t('askSent')); } }

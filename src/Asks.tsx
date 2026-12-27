@@ -28,5 +28,5 @@ function Closed() {
 export function Asks() {
   const asks = useStore(s => s.asks), none = useStore(s => s.noRoom), busy = useStore(s => !!s.arena && !s.arenaDone), inMatch = useStore(s => !!s.arena && 'url' in s.arena && !s.arenaDone), lan = useStore(s => !!s.lan);
   if (lan || (!asks.length && !none)) return null;
-  return <div data-asks className={cx('pointer-events-none fixed inset-x-0 top-0 z-[59] flex flex-col items-center gap-2 px-3', busy ? 'pt-[calc(max(6px,env(safe-area-inset-top))+46px)]' : 'pt-[max(12px,env(safe-area-inset-top))]')}>{none && <Closed />}{asks.slice(0, busy ? 1 : 2).map(a => <Card key={`${a.by}${a.at}`} a={a} small={busy} inMatch={inMatch} />)}</div>;
+  return <div data-asks className={cx('pointer-events-none fixed inset-x-0 top-0 z-[59] flex flex-col items-center gap-2 px-3', busy ? 'pt-[calc(max(6px,env(safe-area-inset-top))+46px)]' : 'pt-[calc(max(env(safe-area-inset-top,0px),var(--sat,0px))+10px)]')}>{none && <Closed />}{asks.slice(0, busy ? 1 : 2).map(a => <Card key={`${a.by}${a.at}`} a={a} small={busy} inMatch={inMatch} />)}</div>;
 }

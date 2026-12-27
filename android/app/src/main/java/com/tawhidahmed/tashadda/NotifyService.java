@@ -73,7 +73,8 @@ public class NotifyService extends Service {
     }
     /** Every notification carries our logo: the small sign in the status bar and the full one beside the text. */
     static NotificationCompat.Builder look(Context c, String channel) {
-        return new NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_plaxo).setLargeIcon(BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher)).setColor(ContextCompat.getColor(c, R.color.acc));
+        // Android puts several notices of one app into one heap, and a tap on that heap only opens the app. In Dead Zone every kind stands alone, so an invitation leads into the room
+        return new NotificationCompat.Builder(c, channel).setGroup(Store.zone(c) ? channel : null).setSmallIcon(R.drawable.ic_stat_plaxo).setLargeIcon(BitmapFactory.decodeResource(c.getResources(), R.mipmap.ic_launcher)).setColor(ContextCompat.getColor(c, R.color.acc));
     }
     static PendingIntent open(Context c, String target, int code) {
         Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("open", target);
@@ -83,7 +84,7 @@ public class NotifyService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         channels(this);
-        Notification n = new NotificationCompat.Builder(this, "quiet").setSmallIcon(R.drawable.ic_stat_plaxo).setColor(ContextCompat.getColor(this, R.color.acc)).setContentTitle(getString(R.string.app_name))
+        Notification n = new NotificationCompat.Builder(this, "quiet").setGroup(Store.zone(this) ? "quiet" : null).setSmallIcon(R.drawable.ic_stat_plaxo).setColor(ContextCompat.getColor(this, R.color.acc)).setContentTitle(getString(R.string.app_name))
             .setContentText(Store.of(this).getString("lang", "bn").equals("bn") ? Store.zone(this) ? "বন্ধুদের ডাকের জন্য যুক্ত আছে" : "মেসেজ আর কলের জন্য যুক্ত আছে" : Store.zone(this) ? "Connected for invitations" : "Connected for messages and calls")
             .setContentIntent(open(this, "", ID)).setPriority(NotificationCompat.PRIORITY_MIN).setShowWhen(false).setOngoing(true).build();
         try { ServiceCompat.startForeground(this, ID, n, Build.VERSION.SDK_INT >= 34 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING : 0); }
