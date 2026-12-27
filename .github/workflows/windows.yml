@@ -65,7 +65,7 @@ jobs:
           D=$(mktemp -d); cp win/folder/Get-Latest.bat $D/; cd $D; echo mine > keep.txt; L="$GITHUB_WORKSPACE/out/folder.txt"; cmd //c Get-Latest.bat | tee -a "$L"; cp "$GITHUB_WORKSPACE/win/folder/Get-Latest.bat" .; echo old > Plaxo.apk; cmd //c Get-Latest.bat | tee -a "$L"; ls -la . Old | tee -a "$L"
           V=$(curl -fsSL -H "authorization: Bearer ${{ github.token }}" https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest | node -p "const r=JSON.parse(require('fs').readFileSync(0));r.tag_name+' '+r.assets.map(a=>a.name).join(' ')"); echo "release: $V" | tee -a "$L"
           OK=1; for f in Plaxo-Setup.exe Plaxo.apk Dead-Zone-Setup.exe Dead-Zone.apk; do case " $V " in *" $f "*) [ -s $f ] && [ "$(stat -c%s $f)" -gt 1000000 ] || { OK=0; echo "FAIL $f is missing" | tee -a "$L"; };; *) [ "$GITHUB_REF" = refs/heads/main ] && { OK=0; echo "FAIL the release has no $f" | tee -a "$L"; };; esac; done
-          [ $OK = 1 ] && unzip -l Plaxo-Source.zip | grep -q server/src/index.ts && [ -s VERSION.txt ] && [ -s README.txt ] && [ "$(cat Old/Plaxo.apk)" = old ] && [ "$(cat keep.txt)" = mine ] && echo "ok   the folder is complete" | tee -a "$L" || { echo "FAIL the folder" | tee -a "$L"; exit 1; }
+          [ $OK = 1 ] && [ "$(unzip -l Plaxo-Source.zip | grep -c server/src/index.ts)" -gt 0 ] && [ -s VERSION.txt ] && [ -s README.txt ] && [ "$(cat Old/Plaxo.apk)" = old ] && [ "$(cat keep.txt)" = mine ] && echo "ok   the folder is complete" | tee -a "$L" || { echo "FAIL the folder" | tee -a "$L"; exit 1; }
       - name: Hand over the result
         if: always()
         run: |
