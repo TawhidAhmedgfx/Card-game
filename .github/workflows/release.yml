@@ -10,5 +10,8 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           v=v$(cat VERSION)
+          # The Windows apps are those that passed their test on branch next. All files go up together, so no download link is ever empty.
+          R=TawhidAhmedgfx/Card-game; gh release download windows-test -R $R -p '*-Setup.exe*'; sha256sum -c EXE.sha256
           gh release delete "$v" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$v" Plaxo.apk Plaxo.apk.sha256 Tash-Adda.apk Dead-Zone.apk Dead-Zone.apk.sha256 --target "$(cat COMMIT)" --title "Plaxo ${v#v}" --notes-file NOTES.md --latest
+          gh release create "$v" Plaxo.apk Plaxo.apk.sha256 Tash-Adda.apk Dead-Zone.apk Dead-Zone.apk.sha256 Plaxo-Setup.exe Plaxo-Setup.exe.sha256 Dead-Zone-Setup.exe Dead-Zone-Setup.exe.sha256 --target "$(cat COMMIT)" --title "Plaxo ${v#v}" --notes-file NOTES.md --draft
+          gh release edit "$v" --draft=false --latest
