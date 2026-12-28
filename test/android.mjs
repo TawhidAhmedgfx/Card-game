@@ -43,7 +43,7 @@ const attach = async (pkg = PKG) => {
     try { return await Promise.race([ready(w), sleep(8000).then(() => { throw new Error('no answer'); })]); }
     catch (e) { console.log('     (connecting to the app page again)', String(e.message).split('\n')[0]); await device.close().catch(() => {}); await connect(); }
   }, 'the app page', 60000);
-  page.setDefaultTimeout(12000); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !(swapping && /handshake response/.test(m.text())) && errors.push(`${m.text()} ${m.location().url}`));
+  page.setDefaultTimeout(12000); await page.locator('#splash').waitFor({ state: 'detached', timeout: 15000 }); page.on('pageerror', e => errors.push(String(e))); page.on('console', m => m.type() === 'error' && !(swapping && /handshake response/.test(m.text())) && errors.push(`${m.text()} ${m.location().url} (after step ${n})`));
 };
 const btn = (name, exact = false) => page.getByRole('button', { name, exact });
 const shown = () => page.evaluate(() => document.documentElement.dataset.v); // the version on the screen
@@ -276,6 +276,7 @@ await step('no errors', async () => {
   const crash = adb('logcat', '-d', '-b', 'crash'); if (crash.includes(PKG)) { writeFileSync(`${OUT}/crash.txt`, crash); throw new Error('the app crashed, see crash.txt'); }
   // Android takes the graphics away from an app nobody looks at. Then three.js reports a shader with error number 0 and without a word of the compiler; a real one has lines with ERROR
   const gone = e => /Shader Error 0 - VALIDATE_STATUS false/.test(e) && !/ERROR:/.test(e);
+  if (errors.length) writeFileSync(`${OUT}/page-errors.txt`, errors.join('\n\n----\n\n'));
   const bad = errors.filter(e => !gone(e) && !/raw\.githubusercontent|ERR_|Failed to fetch|favicon\.ico/.test(e)); must(!bad.length, bad.join(' | '));
 });
 try { writeFileSync(`${OUT}/logcat.txt`, adb('logcat', '-d').split('\n').filter(l => /Tash|chromium|AndroidRuntime|tashadda/.test(l) && !/AppsFilter|artd/.test(l)).slice(-600).join('\n')); } catch { /* optional */ }
