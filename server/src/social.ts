@@ -2,11 +2,14 @@
 import { bn, type Lang2 } from '../../shared/cards';
 import { GAMES } from '../../shared/table';
 import { LIKES, isGroup, type AdminInfo, type Comment, type Group, type Info, type Match, type Nick, type Note, type Post, type Rel, type Row, type ToServer, type User } from '../../shared/protocol';
+import { findTags, TAGS, type Tag } from '../../shared/tags';
 import { clean, cleanCode, id, type Hub } from './index';
 
 const PAGE = 12, PLAYS = [...Object.keys(GAMES), 'solitaire', 'jhor'];
 const L = (bnText: string, en: string): Lang2 => ({ bn: bnText, en });
 const list = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter(y => typeof y === 'string'))].slice(0, 60) : []);
+const tagsOf = (r: { tags?: string }): Tag[] => (r.tags ? JSON.parse(r.tags) : []);
+const TAGGED = { tag: (x: string) => L(`তোমাকে একটা পোস্টে ট্যাগ করেছে: ${x}`, `Tagged you in a post: ${x}`), ctag: (x: string) => L(`একটা কমেন্টে তোমাকে ট্যাগ করেছে: ${x}`, `Tagged you in a comment: ${x}`) };
 export const TABLES = `
   CREATE TABLE IF NOT EXISTS friends(a TEXT, b TEXT, state TEXT, at INT, PRIMARY KEY(a, b));
   CREATE INDEX IF NOT EXISTS friends_b ON friends(b, state);
@@ -61,6 +64,29 @@ export class Social {
     const like = `%${clean(q, 40).toLowerCase().replace(/[\\%_]/g, '\\$&')}%`, l = this.rows("SELECT * FROM users WHERE banned=0 AND id<>? AND nkey LIKE ? ESCAPE '\\' AND id NOT IN (SELECT a FROM friends WHERE b=? AND state='blocked') ORDER BY nkey LIMIT 31 OFFSET ?", uid, like, uid, Math.max(0, from | 0));
     return { users: l.slice(0, 30).map(r => this.hub.user(r)), end: l.length < 31 };
   }
+  /** Whom one may tag: friends first, then names that begin so, then who was here last. post = only those who can see it. */
+  tagFind(uid: string, raw: string, post: any): User[] {
+    const q = clean(raw, 24).toLowerCase().replace(/[\\%_]/g, '\\$&');
+    return this.rows("SELECT u.* FROM users u LEFT JOIN friends f ON f.a=? AND f.b=u.id AND f.state='friend' WHERE u.banned=0 AND u.id<>? AND u.nkey LIKE ? ESCAPE '\\' ORDER BY f.b IS NULL, u.nkey NOT LIKE ? ESCAPE '\\', u.last DESC LIMIT 60", uid, uid, `%${q}%`, `${q}%`).filter(r => !this.barred(uid, r.id) && (!post || this.sees(r.id, post))).slice(0, 8).map(r => this.hub.user(r));
+  }
+  /** Who is tagged in this text. ok: may this one be tagged here? */
+  private tagsIn(uid: string, text: string, raw: unknown, ok: (u: string) => boolean): Tag[] {
+    if (!text.includes('@')) return []; const may = (u: string) => u === uid || (!this.barred(uid, u) && ok(u)), picks = list(raw).slice(0, TAGS).map(u => this.hub.getUser(u)).filter((u): u is User => !!u && may(u.id));
+    return findTags(text, picks, names => { const r = this.rows(`SELECT id, name FROM users WHERE banned=0 AND nkey IN (${names.map(() => '?').join()}) ORDER BY LENGTH(nkey) DESC LIMIT 1`, ...names)[0]; return r && may(r.id) ? r : null; });
+  }
+  /** Tells those who are tagged, each once. Returns them. */
+  private tell(uid: string, tags: Tag[], kind: 'tag' | 'ctag', post: number, text: string): Set<string> {
+    const who = new Set(tags.map(t => t.uid).filter(u => u !== uid)); for (const u of who) if (!this.tooMuch(uid, 'tag', 150)) this.note(u, kind, uid, String(post), text.slice(0, 120), TAGGED[kind](text.slice(0, 120))); return who;
+  }
+  /** Tags the phone has not shown, because its connection was closed. */
+  missedTags(uid: string) {
+    const from = this.rows<{ tagged: number }>('SELECT tagged FROM users WHERE id=?', uid)[0]?.tagged ?? 0;
+    for (const n of this.rows("SELECT id, kind, sender, ref, text FROM notes WHERE uid=? AND id>? AND kind IN ('tag','ctag') AND seen=0 AND at>? ORDER BY id DESC LIMIT 5", uid, from, Date.now() - 3 * 864e5).reverse()) this.ring(uid, n.id, n.kind, n.sender, n.ref, TAGGED[n.kind as 'tag' | 'ctag'](n.text));
+  }
+  private ring(uid: string, nid: number, kind: Note['kind'], from: string | null, ref: string, body: Lang2) {
+    const ack = kind === 'tag' || kind === 'ctag' ? `t:${nid}` : undefined; // the phone says that it has shown it, or hears it again later
+    if (this.hub.notify(uid, kind === 'invite' || kind === 'take' ? 'games' : 'social', `note:${kind}:${ref}`, kind === 'invite' ? `join:${ref}` : `note:${kind}:${ref}`, (from && this.hub.getUser(from)?.name) || 'Plaxo', body, ack) && ack) this.hub.got(uid, ack);
+  }
   board(week: boolean): Row[] {
     if (!week) return this.rows<Row>('SELECT uid, SUM(won) AS won, SUM(played) AS played FROM stats GROUP BY uid ORDER BY won DESC, played LIMIT 50');
     const m = new Map<string, Row>();
@@ -88,15 +114,16 @@ export class Social {
     const at = Date.now(), nid = this.sql.exec<{ id: number }>('INSERT INTO notes(uid, kind, sender, ref, text, at) VALUES(?,?,?,?,?,?) RETURNING id', uid, kind, from, ref, text, at).one().id, user = from ? this.hub.getUser(from) : null;
     this.sql.exec('DELETE FROM notes WHERE uid=? AND id<=(SELECT id FROM notes WHERE uid=? ORDER BY id DESC LIMIT 1 OFFSET 80)', uid, uid);
     this.hub.to(uid, { t: 'note', note: { id: nid, kind, from, ref, text, at, seen: false }, user });
-    if (body && !this.hub.online(uid)) this.hub.notify(uid, kind === 'invite' || kind === 'take' ? 'games' : 'social', `note:${kind}:${ref}`, kind === 'invite' ? `join:${ref}` : `note:${kind}:${ref}`, user?.name ?? 'Plaxo', body);
+    if (body && !this.hub.online(uid)) this.ring(uid, nid, kind, from, ref, body); else if (kind === 'tag' || kind === 'ctag') this.hub.got(uid, `t:${nid}`); // seen in the app already
   }
 
   // ---------- Feed ----------
-  private sees(uid: string, r: { uid: string; pub: number }) { return r.uid === uid || (!this.barred(uid, r.uid) && (!!r.pub || this.isFriend(uid, r.uid) || this.hub.isAdmin(uid))); }
+  /** Whoever is tagged sees the post too, also when it is for friends only */
+  private sees(uid: string, r: { uid: string; pub: number; tags?: string }) { return r.uid === uid || (!this.barred(uid, r.uid) && (!!r.pub || this.isFriend(uid, r.uid) || this.hub.isAdmin(uid) || tagsOf(r).some(t => t.uid === uid))); }
   toPost(r: any, uid: string): Post {
     const likes: Record<string, number> = {}; for (const l of this.rows<{ e: string; n: number }>('SELECT e, COUNT(*) AS n FROM likes WHERE post=? GROUP BY e', r.id)) likes[l.e] = l.n;
     const [f, w, h] = String(r.image ?? '').split('|');
-    return { id: r.id, uid: r.uid, at: r.at, text: r.text, pub: !!r.pub, image: f ? { id: f, w: +w, h: +h } : null, kind: r.kind, game: r.game, win: r.win ? JSON.parse(r.win) : null, likes, mine: this.rows<{ e: string }>('SELECT e FROM likes WHERE post=? AND uid=?', r.id, uid)[0]?.e ?? null, comments: this.rows<{ n: number }>('SELECT COUNT(*) AS n FROM comments WHERE post=?', r.id)[0].n };
+    return { id: r.id, uid: r.uid, at: r.at, text: r.text, pub: !!r.pub, image: f ? { id: f, w: +w, h: +h } : null, kind: r.kind, game: r.game, win: r.win ? JSON.parse(r.win) : null, likes, mine: this.rows<{ e: string }>('SELECT e FROM likes WHERE post=? AND uid=?', r.id, uid)[0]?.e ?? null, comments: this.rows<{ n: number }>('SELECT COUNT(*) AS n FROM comments WHERE post=?', r.id)[0].n, ...(r.tags && { tags: tagsOf(r) }) };
   }
   feed(uid: string, scope: string, before: number) {
     const b = before > 0 ? before : Number.MAX_SAFE_INTEGER, posts: any[] = []; let at = b, end = false;
@@ -107,7 +134,7 @@ export class Social {
         : this.rows('SELECT * FROM posts WHERE id<? AND uid=? ORDER BY id DESC LIMIT 30', at, scope);
       end = l.length < 30; for (const r of l) { at = r.id; if (this.sees(uid, r)) posts.push(r); if (posts.length === PAGE) { end = false; break; } }
     }
-    return { t: 'feed' as const, scope, before, end, posts: posts.map(r => this.toPost(r, uid)), users: this.users(posts.map(r => r.uid)) };
+    return { t: 'feed' as const, scope, before, end, posts: posts.map(r => this.toPost(r, uid)), users: this.users(posts.flatMap(r => [r.uid, ...tagsOf(r).map(t => t.uid)])) };
   }
   users(ids: string[]) { return [...new Set(ids)].map(u => this.hub.getUser(u)).filter(u => !!u) as User[]; }
   get(pid: unknown, uid: string) { const r = this.rows('SELECT * FROM posts WHERE id=?', Number(pid) || 0)[0]; return r && this.sees(uid, r) ? r : null; }
@@ -123,18 +150,18 @@ export class Social {
       if (!x || i < 0 || i >= x.winners) return 'failed'; game = x.game; win = JSON.stringify({ rows, winners: x.winners });
     }
     if (kind === 'text' && !text && !image) return 'empty_post'; if (this.hub.off.posts) return 'off_posts';
-    if (this.tooMuch(uid, 'post', 30)) return 'slow_down';
-    const r = this.sql.exec<any>('INSERT INTO posts(uid, at, text, image, pub, kind, game, win) VALUES(?,?,?,?,?,?,?,?) RETURNING *', uid, Date.now(), text, image, m.pub === false ? 0 : 1, kind, game, win).one(), user = this.hub.getUser(uid)!;
-    this.everyone(r, u => ({ t: 'post', post: this.toPost(r, u), user })); return null;
+    if (this.tooMuch(uid, 'post', 30)) return 'slow_down'; const tags = this.tagsIn(uid, text, m.tags, () => true);
+    const r = this.sql.exec<any>('INSERT INTO posts(uid, at, text, image, pub, kind, game, win, tags) VALUES(?,?,?,?,?,?,?,?,?) RETURNING *', uid, Date.now(), text, image, m.pub === false ? 0 : 1, kind, game, win, tags.length ? JSON.stringify(tags) : '').one(), user = this.hub.getUser(uid)!, users = this.users(tags.map(t => t.uid));
+    this.everyone(r, u => ({ t: 'post', post: this.toPost(r, u), user, users })); this.tell(uid, tags, 'tag', r.id, text); return null;
   }
   removePost(pid: number) {
     const r = this.rows('SELECT * FROM posts WHERE id=?', pid)[0]; if (!r) return;
     this.sql.exec('DELETE FROM clikes WHERE comment IN (SELECT id FROM comments WHERE post=?)', pid);
     for (const q of ['posts WHERE id', 'likes WHERE post', 'comments WHERE post', 'reports WHERE post']) this.sql.exec(`DELETE FROM ${q}=?`, pid);
-    this.sql.exec("DELETE FROM notes WHERE kind IN ('like','comment','reply','clike') AND ref=?", String(pid)); if (r.image) this.sql.exec('DELETE FROM files WHERE id=?', r.image.split('|')[0]);
+    this.sql.exec("DELETE FROM notes WHERE kind IN ('like','comment','reply','clike','tag','ctag') AND ref=?", String(pid)); if (r.image) this.sql.exec('DELETE FROM files WHERE id=?', r.image.split('|')[0]);
     this.hub.all({ t: 'postGone', id: pid });
   }
-  toComment(c: any, uid: string): Comment { return { id: c.id, post: c.post, uid: c.uid, text: c.text, at: c.at, parent: c.parent ?? 0, whom: c.whom ?? '', likes: this.rows<{ n: number }>('SELECT COUNT(*) AS n FROM clikes WHERE comment=?', c.id)[0].n, mine: this.rows('SELECT 1 FROM clikes WHERE comment=? AND uid=?', c.id, uid).length > 0 }; }
+  toComment(c: any, uid: string): Comment { return { id: c.id, post: c.post, uid: c.uid, text: c.text, at: c.at, parent: c.parent ?? 0, whom: c.whom ?? '', likes: this.rows<{ n: number }>('SELECT COUNT(*) AS n FROM clikes WHERE comment=?', c.id)[0].n, mine: this.rows('SELECT 1 FROM clikes WHERE comment=? AND uid=?', c.id, uid).length > 0, ...(c.tags && { tags: tagsOf(c) }) }; }
   comments(pid: number, uid: string): Comment[] { return this.rows('SELECT * FROM comments WHERE post=? ORDER BY id DESC LIMIT 300', pid).reverse().map(c => this.toComment(c, uid)); }
 
   // ---------- Groups ----------
@@ -197,6 +224,7 @@ export class Social {
     switch (m.t) {
       case 'friend': this.friend(uid, String(m.uid), m.do); return true;
       case 'find': reply({ t: 'found', q: m.q, from: m.from, ...this.find(uid, String(m.q ?? ''), Number(m.from)) }); return true;
+      case 'tagFind': { const r = m.post ? this.get(m.post, uid) : null; if (!m.post || r) reply({ t: 'tagFound', q: String(m.q ?? ''), users: this.tagFind(uid, String(m.q ?? ''), r) }); return true; }
       case 'who': { const u = String(m.uid); if (h.getUser(u)) reply({ t: 'who', uid: u, stats: h.stats(u), friends: this.friends(u).length, matches: h.matches(u, 8) }); return true; }
       case 'board': { const rows = this.board(!!m.week); reply({ t: 'board', week: !!m.week, rows, users: this.users(rows.map(r => r.uid)) }); return true; }
       case 'seen': this.sql.exec('UPDATE notes SET seen=1 WHERE uid=?', uid); return true;
@@ -209,18 +237,20 @@ export class Social {
         else if (LIKES.includes(m.e)) { const had = this.rows('SELECT 1 FROM likes WHERE post=? AND uid=?', r.id, uid).length; this.sql.exec('INSERT OR REPLACE INTO likes VALUES(?,?,?)', r.id, uid, m.e); if (!had && !this.rows("SELECT 1 FROM notes WHERE uid=? AND kind='like' AND sender=? AND ref=?", r.uid, uid, String(r.id)).length) this.note(r.uid, 'like', uid, String(r.id), m.e); }
         this.stat(r, uid); return true;
       }
-      case 'comments': { const r = this.get(m.id, uid), l = r ? this.comments(r.id, uid).filter(c => !this.barred(uid, c.uid)) : []; reply({ t: 'comments', id: Number(m.id) || 0, post: r ? this.toPost(r, uid) : null, list: l, users: this.users([...(r ? [r.uid] : []), ...l.flatMap(c => [c.uid, c.whom])]) }); return true; }
+      case 'comments': { const r = this.get(m.id, uid), l = r ? this.comments(r.id, uid).filter(c => !this.barred(uid, c.uid)) : []; reply({ t: 'comments', id: Number(m.id) || 0, post: r ? this.toPost(r, uid) : null, list: l, users: this.users([...(r ? [r.uid] : []), ...(r ? tagsOf(r).map(x => x.uid) : []), ...l.flatMap(c => [c.uid, c.whom, ...(c.tags ?? []).map(x => x.uid)])]) });
+        if (r) for (const n of this.rows<{ kind: string }>("UPDATE notes SET seen=1 WHERE uid=? AND ref=? AND kind IN ('tag','ctag') AND seen=0 RETURNING kind", uid, String(r.id))) h.phone(uid, { t: 'unnotice', tag: `note:${n.kind}:${r.id}` }); return true; }
       case 'comment': {
         const r = this.get(m.id, uid), text = String(m.text ?? '').trim().slice(0, 500); if (!r || !text) return true; if (this.tooMuch(uid, 'comment', 120)) { err('slow_down'); return true; }
         if (h.off.posts) { err('off_posts'); return true; }
         // An answer to an answer stays under the same first comment
         const to = m.to ? this.rows('SELECT * FROM comments WHERE id=? AND post=?', Number(m.to) || 0, r.id)[0] : null, parent = to ? to.parent || to.id : 0; if (m.to && !to) { err('failed'); return true; }
-        const c = this.toComment(this.sql.exec<any>('INSERT INTO comments(post, uid, text, at, parent, whom) VALUES(?,?,?,?,?,?) RETURNING *', r.id, uid, text, Date.now(), parent, to?.uid ?? '').one(), uid), user = h.getUser(uid)!;
-        this.everyone(r, () => ({ t: 'comment', comment: c, user })); this.stat(r); const t = text.slice(0, 120);
-        if (to && to.uid !== uid && !this.barred(uid, to.uid)) this.note(to.uid, 'reply', uid, String(r.id), t, L(`তোমার কমেন্টের রিপ্লাই দিয়েছে: ${t}`, `Replied to your comment: ${t}`));
+        const tags = this.tagsIn(uid, text, m.tags, u => this.sees(u, r));
+        const c = this.toComment(this.sql.exec<any>('INSERT INTO comments(post, uid, text, at, parent, whom, tags) VALUES(?,?,?,?,?,?,?) RETURNING *', r.id, uid, text, Date.now(), parent, to?.uid ?? '', tags.length ? JSON.stringify(tags) : '').one(), uid), user = h.getUser(uid)!, users = this.users(tags.map(x => x.uid));
+        this.everyone(r, () => ({ t: 'comment', comment: c, user, users })); this.stat(r); const t = text.slice(0, 120), told = this.tell(uid, tags, 'ctag', r.id, text); // whoever is tagged hears that, and not the same comment a second time
+        if (to && to.uid !== uid && !told.has(to.uid) && !this.barred(uid, to.uid)) this.note(to.uid, 'reply', uid, String(r.id), t, L(`তোমার কমেন্টের রিপ্লাই দিয়েছে: ${t}`, `Replied to your comment: ${t}`));
         // The owner of the post, and those in the same thread (or in all of them for a new comment)
         const talk = parent ? this.rows<{ uid: string }>('SELECT DISTINCT uid FROM comments WHERE id=? OR parent=?', parent, parent) : this.rows<{ uid: string }>('SELECT DISTINCT uid FROM comments WHERE post=? AND parent=0', r.id);
-        for (const u of new Set([r.uid, ...talk.map(x => x.uid)])) if (u !== uid && u !== to?.uid && !this.barred(uid, u)) this.note(u, 'comment', uid, String(r.id), t, L(`কমেন্ট করেছে: ${t}`, `Commented: ${t}`)); return true;
+        for (const u of new Set([r.uid, ...talk.map(x => x.uid)])) if (u !== uid && u !== to?.uid && !told.has(u) && !this.barred(uid, u)) this.note(u, 'comment', uid, String(r.id), t, L(`কমেন্ট করেছে: ${t}`, `Commented: ${t}`)); return true;
       }
       case 'likeComment': {
         const c = this.rows('SELECT * FROM comments WHERE id=?', Number(m.id) || 0)[0], r = c && this.get(c.post, uid); if (!r) return true;

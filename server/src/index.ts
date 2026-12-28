@@ -56,6 +56,9 @@ function forV1(m: ToClient): ToClient | null {
 }
 /** Version 2.0 does not know answers to comments and likes on them. */
 const noteV2 = (n: Note): Note => (n.kind === 'reply' ? { ...n, kind: 'comment' } : n.kind === 'clike' ? { ...n, kind: 'like', text: '❤️' } : n);
+/** Before 3.9.3 nobody knew tags; the list of notices would not open with one in it. */
+const noteV393 = (n: Note): Note => (n.kind === 'tag' || n.kind === 'ctag' ? { ...n, kind: 'comment' } : n);
+const forV393 = (m: ToClient): ToClient => (m.t === 'note' ? { ...m, note: noteV393(m.note) } : m.t === 'hello' ? { ...m, notes: m.notes.map(noteV393) } : m);
 /** Before 2.2 nobody knew ঝড়. Its results and posts are left out or become plain ones. */
 const J = 'jhor', plainPost = (p: Post): Post => (p.game !== J ? p : { ...p, kind: 'text', game: null, win: null }), plainUser = (u: User): User => (u.playing === J ? { ...u, playing: null } : u);
 function forV21(m: ToClient): ToClient | null {
@@ -127,6 +130,8 @@ export class Hub extends DurableObject<Env> {
     const cols = this.sql.exec<{ name: string }>('PRAGMA table_info(users)').toArray().map(c => c.name);
     if (!cols.includes('banned')) this.sql.exec('ALTER TABLE users ADD COLUMN banned INT DEFAULT 0');
     if (!cols.includes('called')) this.sql.exec('ALTER TABLE users ADD COLUMN called INT DEFAULT 0'); // the last call into Dead Zone that the app of that name has shown
+    if (!cols.includes('tagged')) this.sql.exec('ALTER TABLE users ADD COLUMN tagged INT DEFAULT 0'); // the last tag the phone has shown
+    for (const t of ['posts', 'comments']) if (!this.sql.exec<{ name: string }>(`PRAGMA table_info(${t})`).toArray().some(c => c.name === 'tags')) this.sql.exec(`ALTER TABLE ${t} ADD COLUMN tags TEXT DEFAULT ''`);
     if (!cols.includes('told')) this.sql.exec("ALTER TABLE users ADD COLUMN told TEXT DEFAULT ''");
     if (!this.sql.exec<{ name: string }>('PRAGMA table_info(comments)').toArray().some(c => c.name === 'parent')) this.sql.exec("ALTER TABLE comments ADD COLUMN parent INT DEFAULT 0; ALTER TABLE comments ADD COLUMN whom TEXT DEFAULT ''");
     this.fights.takeOver();
@@ -259,7 +264,7 @@ export class Hub extends DurableObject<Env> {
   save(ws: WebSocket, c: Conn) { ws.serializeAttachment(c); }
   send(ws: WebSocket, m: ToClient | ToPhone) {
     const c = ws.deserializeAttachment() as Conn | null, old = !!c?.uid && !c.bg && older(c.v || '1.0.0', '2.1.0'), w0 = c?.uid && !c.bg && older(c.v || '1.0.0', '3.0.0') ? forV22(m as ToClient) : (m as ToClient), w = w0 && c?.uid && !c.bg && older(c.v || '1.0.0', '2.2.0') ? forV21(w0) : w0, y = old && w ? this.forV2(w as ToClient, c!.uid!) : w, x = old && !c!.v && y ? forV1(y as ToClient) : y;
-    if (x) try { ws.send(JSON.stringify(x)); } catch { /* closing */ }
+    if (x) try { ws.send(JSON.stringify(c?.uid && !c.bg && older(c.v || '1.0.0', '3.9.3') ? forV393(x as ToClient) : x)); } catch { /* closing */ }
   }
   /** Phones with version 2.0 name a table's voice chat after its code. */
   private forV2(m: ToClient, uid: string): ToClient {
@@ -594,9 +599,10 @@ export class Hub extends DurableObject<Env> {
     return sent;
   }
   private called(uid: string) { return this.sql.exec<{ called: number }>('SELECT called FROM users WHERE id=?', uid).toArray()[0]?.called ?? 0; }
-  /** "m:12" = messages up to number 12 were shown, "d:12" = the same for calls into Dead Zone in the app of that name, "u:2.1.0" = heard about that version. */
-  private got(uid: string, ack: string) {
+  /** "m:12" = messages up to number 12 were shown, "d:12" = the same for calls into Dead Zone in the app of that name, "t:12" = for tags, "u:2.1.0" = heard about that version. */
+  got(uid: string, ack: string) {
     if (/^d:\d+$/.test(ack)) return void this.sql.exec('UPDATE users SET called=MAX(called, ?) WHERE id=?', Math.min(+ack.slice(2), this.sql.exec<{ n: number | null }>('SELECT MAX(id) AS n FROM msgs').one().n ?? 0), uid);
+    if (/^t:\d+$/.test(ack)) return void this.sql.exec('UPDATE users SET tagged=MAX(tagged, ?) WHERE id=?', Math.min(+ack.slice(2), this.sql.exec<{ n: number | null }>('SELECT MAX(id) AS n FROM notes').one().n ?? 0), uid);
     if (/^m:\d+$/.test(ack)) this.sql.exec('UPDATE users SET noticed=MAX(noticed, ?) WHERE id=?', Math.min(+ack.slice(2), this.sql.exec<{ n: number | null }>('SELECT MAX(id) AS n FROM msgs').one().n ?? 0), uid);
     else if (ack === `u:${this.latest}`) this.sql.exec('UPDATE users SET told=? WHERE id=?', this.latest, uid);
   }
@@ -624,6 +630,7 @@ export class Hub extends DurableObject<Env> {
     const missed = this.sql.exec<any>(`SELECT m.id, m.conv, m.sender AS "from", m.text, m.kind, m.at FROM msgs m LEFT JOIN reads r ON r.conv=m.conv AND r.uid=? WHERE m.conv IN (SELECT gid FROM members WHERE uid=? AND state<>'ban' UNION SELECT conv FROM dms WHERE uid=?) AND m.kind<>'info' AND m.sender<>? AND m.id>? AND m.id>COALESCE(r.id,0) AND m.at>? AND ${only ? '' : 'NOT '}(m.kind='invite' AND LENGTH(m.text)=5${only ? '' : ' AND m.id<=?'}) ORDER BY m.id DESC LIMIT 5`,
       uid, uid, uid, uid, only ? Math.max(noticed, this.called(uid)) : noticed, Date.now() - 3 * 86400_000, ...(only ? [] : [this.called(uid)])).toArray().reverse() as Msg[];
     for (const m of missed) this.notifyMsg(uid, m);
+    if (!only) this.social.missedTags(uid);
     const call = [...this.calls.values()].find(x => x.to === uid && !x.live);
     if (call) this.notify(uid, 'calls', 'call', 'call', this.getUser(call.from)?.name ?? '', { bn: 'কল দিচ্ছে, ধরতে চাপো', en: 'Calling you. Tap to answer' });
   }

@@ -30,7 +30,7 @@ npm install
 npm run build
 npm run server      # then open http://localhost:8787
 ```
-Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1 or 2.2>` check that old data survives. Two apps with one account: `node test/twoapps.e2e.mjs` and `python test/twoapps.e2e.py`, each with an empty server. How many people a match can carry: `test/load.mjs`.
+Tests: `npm test`. With an empty server running: `npm run test:server` and `python test/ui.e2e.py`. `node test/upgrade.mjs <folder with version 1>`, `upgrade2.mjs <folder with version 2.0>` and `upgrade3.mjs <folder with version 2.1 or 2.2>` check that old data survives. Two apps with one account: `node test/twoapps.e2e.mjs` and `python test/twoapps.e2e.py`, each with an empty server. Tagging with @: `node test/tags.e2e.mjs` and `python test/tags.e2e.py`, the same way. How many people a match can carry: `test/load.mjs`.
 
 ## Release an update
 Raise `version` in `package.json` and `app.json` (the same number), then `npm run build` and `bash tools/sign-files.sh <key file> <alias> <password file>` (it writes `public/files.sig`, the mark phones ask for when an update comes from the phone of a friend). Commit and push to the branch `next`. GitHub tests everything on an emulator (result: branch `ci-out`). Nothing goes online yet. Then:

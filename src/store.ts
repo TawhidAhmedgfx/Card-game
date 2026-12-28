@@ -30,7 +30,7 @@ export interface State {
   users: Record<string, User>; msgs: Record<string, Msg[]>; ended: Record<string, boolean>; reads: Record<string, Record<string, number>>;
   typing: Record<string, { uid: string; at: number }>; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; account: Account;
   rels: Record<string, Rel>; groups: Record<string, Group>; nicks: Record<string, string>; notes: Note[]; posts: Record<number, Post>; feeds: Record<string, Feed>; comments: Record<number, Comment[]>;
-  found: { q: string; ids: string[]; end: boolean } | null; board: { week: boolean; rows: Row[] } | null; who: Record<string, { stats: Stat[]; friends: number; matches: Match[] }>; admin: AdminInfo | null; update: number | 'install' | 'allow' | 'open' | null;
+  /** who may be meant by the @ that is being typed */ tagFound: User[]; found: { q: string; ids: string[]; end: boolean } | null; board: { week: boolean; rows: Row[] } | null; who: Record<string, { stats: Stat[]; friends: number; matches: Match[] }>; admin: AdminInfo | null; update: number | 'install' | 'allow' | 'open' | null;
   room: RoomView | null; skew: number; practice: Table | null; reacts: { k: number; seat: number; uid: string; e: string }[]; bubbles: Record<string, Said>; unsaid: number;
   win: { result: Result; game: GameId } | null;
   /** playing by hotspot, see lan.ts */ lan: LanState | null; /** the host has a newer app */ lanOld: { v: string; base: string } | null;
@@ -58,7 +58,7 @@ export async function findServer() {
   } catch { /* offline: use the address from last time */ }
 }
 
-const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, lan: null, lanOld: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, zoneApp: false, dz: null, asks: [], noRoom: null, dzNow: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
+const fresh = { me: '', sid: '', link: 'off' as const, ready: false, users: {}, msgs: {}, ended: {}, reads: {}, typing: {}, stats: [], matches: [], rooms: [], account: ACCOUNT, rels: {}, groups: {}, nicks: {}, notes: [], posts: {}, feeds: {}, comments: {}, tagFound: [], found: null, board: null, who: {}, admin: null, room: null, reacts: [], bubbles: {}, unsaid: 0, win: null, lan: null, lanOld: null, fight: null, fights: [], arena: null, arenaDone: false, leaving: false, zoneApp: false, dz: null, asks: [], noRoom: null, dzNow: null, dzWho: {}, dzBoard: null, lobbySay: {}, call: null, members: [], voiceCh: null, off: ALL_ON, mic: true, cam: false, speaker: true, speaking: {}, streams: 0, stack: [], person: null, tableOpen: false, ice: [] };
 let S: State = { ...fresh, token: read('token'), server: fixed || read('server') || __SERVER__ || null, away: false, latest: null, skew: 0, practice: null, toast: null, update: null, tab: 'home', prefs: load<Prefs>('prefs', PREFS) };
 const subs = new Set<() => void>();
 export const get = () => S;
@@ -201,17 +201,18 @@ export function receive(m: ToClient) {
     case 'rtc': return void voice.signal(m.from, m.data);
     // ----- people -----
     case 'rel': { const rels = { ...S.rels }; if (m.rel) rels[m.user.id] = m.rel; else delete rels[m.user.id]; return set({ rels, ...mix([m.user]), ...(m.rel !== 'in' && { notes: S.notes.filter(n => !(n.kind === 'request' && n.from === m.user.id)) }) }); }
+    case 'tagFound': return set({ tagFound: m.users });
     case 'found': return set({ ...mix(m.users), found: { q: m.q, ids: [...(m.from && S.found?.q === m.q ? S.found.ids : []), ...m.users.map(u => u.id)], end: m.end } });
     case 'who': return set({ who: { ...S.who, [m.uid]: { stats: m.stats, friends: m.friends, matches: m.matches } } });
     case 'board': return set({ ...mix(m.users), board: { week: m.week, rows: m.rows } });
     case 'note': set({ notes: [m.note, ...S.notes.filter(n => n.id !== m.note.id)].slice(0, 80), ...(m.user && mix([m.user])) }); if (m.note.kind === 'like') return; sfx('msg', 0.6); return toast(noteText(m.note), { ...(m.note.from && { from: m.note.from }), open: noteOpen(m.note) });
     // ----- feed -----
     case 'feed': { const old = m.before ? S.feeds[m.scope]?.ids ?? [] : []; return set({ ...mix(m.users), posts: { ...S.posts, ...Object.fromEntries(m.posts.map(p => [p.id, p])) }, feeds: { ...S.feeds, [m.scope]: { ids: [...old, ...m.posts.map(p => p.id).filter(i => !old.includes(i))], end: m.end, busy: false } } }); }
-    case 'post': { const p = m.post, on = (k: string) => k === 'all' || k === p.uid || (k === 'friends' && (p.uid === S.me || S.rels[p.uid] === 'friend')); return set({ ...mix([m.user]), posts: { ...S.posts, [p.id]: p }, feeds: Object.fromEntries(Object.entries(S.feeds).map(([k, f]) => [k, on(k) && !f.ids.includes(p.id) ? { ...f, ids: [p.id, ...f.ids] } : f])) }); }
+    case 'post': { const p = m.post, on = (k: string) => k === 'all' || k === p.uid || (k === 'friends' && (p.uid === S.me || S.rels[p.uid] === 'friend')); return set({ ...mix([...(m.users ?? []), m.user]), posts: { ...S.posts, [p.id]: p }, feeds: Object.fromEntries(Object.entries(S.feeds).map(([k, f]) => [k, on(k) && !f.ids.includes(p.id) ? { ...f, ids: [p.id, ...f.ids] } : f])) }); }
     case 'postStat': { const p = S.posts[m.id]; return p && set({ posts: { ...S.posts, [m.id]: { ...p, likes: m.likes, comments: m.comments, ...(m.mine !== undefined && { mine: m.mine }) } } }); }
     case 'postGone': { const posts = { ...S.posts }; delete posts[m.id]; return set({ posts, feeds: Object.fromEntries(Object.entries(S.feeds).map(([k, f]) => [k, { ...f, ids: f.ids.filter(i => i !== m.id) }])), stack: S.stack.filter(p => !(p.k === 'post' && p.id === m.id)) }); }
     case 'comments': { if (!m.post) { toast(t('postGone'), { bad: true }); return set({ stack: S.stack.filter(p => !(p.k === 'post' && p.id === m.id)) }); } return set({ ...mix(m.users), posts: { ...S.posts, [m.id]: m.post }, comments: { ...S.comments, [m.id]: m.list } }); }
-    case 'comment': return set({ ...mix([m.user]), ...(S.comments[m.comment.post] && { comments: { ...S.comments, [m.comment.post]: [...S.comments[m.comment.post], m.comment] } }) });
+    case 'comment': return set({ ...mix([...(m.users ?? []), m.user]), ...(S.comments[m.comment.post] && { comments: { ...S.comments, [m.comment.post]: [...S.comments[m.comment.post], m.comment] } }) });
     case 'commentGone': return S.comments[m.post] && set({ comments: { ...S.comments, [m.post]: S.comments[m.post].filter(c => c.id !== m.id && c.parent !== m.id) } });
     case 'commentStat': return S.comments[m.post] && set({ comments: { ...S.comments, [m.post]: S.comments[m.post].map(c => (c.id === m.id ? { ...c, likes: m.likes, mine: m.mine ?? c.mine } : c)) } });
     // ----- groups -----
@@ -235,7 +236,7 @@ export function infoText(m: Msg, s = S): string {
     return say1(i.k === 'made' ? t('i_made', who) : i.k === 'photo' ? t('i_photo', who) : i.k === 'left' ? t('i_left', who) : i.k === 'name' ? t('i_name', who, i.name) : i.k === 'nick' ? (i.name ? t('i_nick', who, whom, i.name) : t('i_nick0', who, whom)) : i.k === 'add' ? t('i_add', who, whom) : i.k === 'kick' ? t('i_kick', who, whom) : i.k === 'ban' ? t('i_ban', who, whom) : t('i_admin', who, whom));
   } catch { return ''; }
 }
-export const noteText = (n: Note) => (n.kind === 'like' ? t('n_like', n.text) : n.kind === 'comment' ? t('n_comment', n.text) : n.kind === 'reply' ? t('n_reply', n.text) : n.kind === 'clike' ? t('n_clike', n.text) : n.kind === 'request' ? t('n_request') : n.kind === 'friend' ? t('n_friend') : n.kind === 'take' ? t('n_take') : n.kind === 'invite' ? t('n_invite', num(n.ref)) : n.kind === 'group' ? t('n_group', n.text) : n.text);
+export const noteText = (n: Note) => (n.kind === 'like' ? t('n_like', n.text) : n.kind === 'comment' ? t('n_comment', n.text) : n.kind === 'reply' ? t('n_reply', n.text) : n.kind === 'clike' ? t('n_clike', n.text) : n.kind === 'tag' ? t('n_tag', n.text) : n.kind === 'ctag' ? t('n_ctag', n.text) : n.kind === 'request' ? t('n_request') : n.kind === 'friend' ? t('n_friend') : n.kind === 'take' ? t('n_take') : n.kind === 'invite' ? t('n_invite', num(n.ref)) : n.kind === 'group' ? t('n_group', n.text) : n.text);
 export const noteOpen = (n: Pick<Note, 'kind' | 'ref'>) => (n.kind === 'invite' ? `join:${n.ref}` : `note:${n.kind}:${n.ref}`);
 
 // ---------- Chat ----------
@@ -272,7 +273,7 @@ export function openTarget(o: string) {
   if (o === 'update') { set({ stack: [], tab: 'home', person: null }); void findServer(); }
   if (o.startsWith('note:')) {
     const [, kind, ...rest] = o.split(':'), ref = rest.join(':');
-    if (['like', 'comment', 'reply', 'clike'].includes(kind)) go({ k: 'post', id: +ref });
+    if (['like', 'comment', 'reply', 'clike', 'tag', 'ctag'].includes(kind)) go({ k: 'post', id: +ref });
     else if (kind === 'request') set({ stack: [], tab: 'friends', person: null, tableOpen: false });
     else if (kind === 'friend') set({ person: ref });
     else if (kind === 'group') openChat(ref);

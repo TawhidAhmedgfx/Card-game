@@ -1,3 +1,4 @@
+import type { Tag } from './tags';
 import type { Card } from './cards';
 import type { Ask, BoardRow, Card as DzCard, DzDo, FightDo, FightInfo, FightView, Mine, NowRow } from './dz/lobby';
 import type { GameAction, GameId, GameView, Opts, Said, Table } from './table';
@@ -23,11 +24,11 @@ export type PlayId = GameId | 'solitaire' | 'jhor';
 export interface Post {
   id: number; uid: string; at: number; text: string; pub: boolean; image: { id: string; w: number; h: number } | null;
   kind: 'text' | 'win' | 'challenge'; game: PlayId | null; win: { rows: Match['rows']; winners: number } | { moves: number; secs: number } | null;
-  likes: Record<string, number>; mine: string | null; comments: number;
+  likes: Record<string, number>; mine: string | null; comments: number; /** who is tagged in the text */ tags?: Tag[];
 }
 /** parent = the comment this one answers (0 = none), whom = the person it answers */
-export interface Comment { id: number; post: number; uid: string; text: string; at: number; parent: number; whom: string; likes: number; mine: boolean }
-export interface Note { id: number; kind: 'like' | 'comment' | 'reply' | 'clike' | 'request' | 'friend' | 'take' | 'invite' | 'group' | 'news'; from: string | null; ref: string; text: string; at: number; seen: boolean }
+export interface Comment { id: number; post: number; uid: string; text: string; at: number; parent: number; whom: string; likes: number; mine: boolean; tags?: Tag[] }
+export interface Note { id: number; kind: 'like' | 'comment' | 'reply' | 'clike' | /* tagged in a post, in a comment */ 'tag' | 'ctag' | 'request' | 'friend' | 'take' | 'invite' | 'group' | 'news'; from: string | null; ref: string; text: string; at: number; seen: boolean }
 export const LIKES = ['❤️', '👏', '😂', '😮', '😢', '🔥'];
 
 /** code = the real one only for those who sit there and for the owner of the app. For others it repeats the id, which only lets you watch. */
@@ -52,11 +53,11 @@ export type ToServer =
   | { t: 'history'; conv: string; before: number } | { t: 'read'; conv: string; id: number } | { t: 'typing'; conv: string }
   | { t: 'profile'; name: string; bio: string; color: number } | { t: 'account'; account: Account }
   // people
-  | { t: 'friend'; uid: string; do: FriendDo } | { t: 'find'; q: string; from: number } | { t: 'who'; uid: string } | { t: 'board'; week: boolean } | { t: 'seen' }
+  | { t: 'friend'; uid: string; do: FriendDo } | { t: 'find'; q: string; from: number } | { t: 'tagFind'; q: string; /** the post that is commented on */ post?: number } | { t: 'who'; uid: string } | { t: 'board'; week: boolean } | { t: 'seen' }
   // feed
   | { t: 'feed'; scope: string; before: number } // scope: "all", "friends" or a user id
-  | { t: 'post'; text: string; image: string | null; pub: boolean; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { t: 'unpost'; id: number }
-  | { t: 'like'; id: number; e: string | null } | { t: 'comments'; id: number } | { t: 'comment'; id: number; text: string; to?: number } | { t: 'likeComment'; id: number; on: boolean } | { t: 'uncomment'; id: number } | { t: 'take'; id: number } | { t: 'report'; id: number }
+  | { t: 'post'; text: string; image: string | null; pub: boolean; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number }; /** chosen from the list */ tags?: string[] } | { t: 'unpost'; id: number }
+  | { t: 'like'; id: number; e: string | null } | { t: 'comments'; id: number } | { t: 'comment'; id: number; text: string; to?: number; tags?: string[] } | { t: 'likeComment'; id: number; on: boolean } | { t: 'uncomment'; id: number } | { t: 'take'; id: number } | { t: 'report'; id: number }
   // groups
   | { t: 'newGroup'; name: string; uids: string[] } | { t: 'groupName'; id: string; name: string } | { t: 'groupAdd'; id: string; uids: string[] } | { t: 'groupKick'; id: string; uid: string; ban: boolean } | { t: 'groupUnban'; id: string; uid: string } | { t: 'groupAdmin'; id: string; uid: string; on: boolean } | { t: 'groupLeave'; id: string }
   | { t: 'nick'; conv: string; uid: string; name: string }
@@ -78,9 +79,9 @@ export type ToClient =
   | { t: 'hello'; me: string; sid: string; now: number; users: User[]; rels: Record<string, Rel>; groups: Group[]; nicks: Nick[]; notes: Note[]; msgs: Msg[]; reads: { conv: string; uid: string; id: number }[]; stats: Stat[]; matches: Match[]; rooms: RoomInfo[]; calls: string[]; ice: unknown[]; account: Account; latest: string; off: Off; /** the app Dead Zone runs on a phone of this account */ zoneApp?: boolean }
   | { t: 'off'; off: Off }
   | { t: 'user'; user: User } | { t: 'gone'; uid: string } | { t: 'rel'; user: User; rel: Rel | null }
-  | { t: 'found'; q: string; from: number; users: User[]; end: boolean } | { t: 'who'; uid: string; stats: Stat[]; friends: number; matches: Match[] } | { t: 'board'; week: boolean; rows: Row[]; users: User[] }
-  | { t: 'feed'; scope: string; before: number; posts: Post[]; users: User[]; end: boolean } | { t: 'post'; post: Post; user: User } | { t: 'postStat'; id: number; likes: Record<string, number>; comments: number; mine?: string | null } | { t: 'postGone'; id: number }
-  | { t: 'comments'; id: number; post: Post | null; list: Comment[]; users: User[] } | { t: 'comment'; comment: Comment; user: User } | { t: 'commentStat'; post: number; id: number; likes: number; mine?: boolean } | { t: 'commentGone'; post: number; id: number }
+  | { t: 'tagFound'; q: string; users: User[] } | { t: 'found'; q: string; from: number; users: User[]; end: boolean } | { t: 'who'; uid: string; stats: Stat[]; friends: number; matches: Match[] } | { t: 'board'; week: boolean; rows: Row[]; users: User[] }
+  | { t: 'feed'; scope: string; before: number; posts: Post[]; users: User[]; end: boolean } | { t: 'post'; post: Post; user: User; /** the tagged */ users?: User[] } | { t: 'postStat'; id: number; likes: Record<string, number>; comments: number; mine?: string | null } | { t: 'postGone'; id: number }
+  | { t: 'comments'; id: number; post: Post | null; list: Comment[]; users: User[] } | { t: 'comment'; comment: Comment; user: User; users?: User[] } | { t: 'commentStat'; post: number; id: number; likes: number; mine?: boolean } | { t: 'commentGone'; post: number; id: number }
   | { t: 'note'; note: Note; user: User | null }
   | { t: 'group'; group: Group; users: User[]; mine?: boolean } | { t: 'groupGone'; id: string } | { t: 'nick'; nick: Nick }
   | { t: 'msg'; msg: Msg } | { t: 'unsent'; conv: string; id: number } | { t: 'history'; conv: string; msgs: Msg[]; end: boolean }
