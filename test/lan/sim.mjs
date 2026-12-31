@@ -1,3 +1,4 @@
+import { groundOfRules, worldFile } from '../../shared/dz/config.ts';
 // The other phones in a hotspot, made of numbers only, for the test on the Android emulator (test/android.mjs bundles this with esbuild).
 import { spawn, execFileSync } from 'node:child_process'; import { existsSync, mkdirSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { randomBytes } from 'node:crypto';
 import { LAN, LanHub } from '../../shared/lan.ts'; import { actor, GAMES } from '../../shared/table.ts'; import { cbBot } from '../../shared/callbridge.ts'; import { tnBot } from '../../shared/twentynine.ts'; import { tpBot } from '../../shared/teenpatti.ts'; import { brBot } from '../../shared/bridge.ts'; import { rmBot } from '../../shared/rummy.ts'; import { secureRng } from '../../shared/cards.ts'; import { readWorld } from '../../shared/dz/world.ts'; import { Phone } from '../phone.mjs';
@@ -15,10 +16,10 @@ export class Guest {
   /** into the match of Dead Zone */
   async enter() { const f = await till(() => this.fight?.arena && this.fight, 'a match'); this.ph = await new Phone(this.url + '&a=' + new URLSearchParams(f.arena.split('?')[1]).get('k')).first; return this.ph; }
 }
-const raw = gunzipSync(readFileSync('dzpack/world.bin.gz')), world = () => readWorld(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+const world = (g = '') => { const raw = gunzipSync(readFileSync(`dzpack/${worldFile(g, 'world.bin.gz')}`)); return readWorld(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)); };
 /** Two against two: `by` goes to the others, who stand still and are weak from falling, round after round until it is over. */
 export async function rounds(all, by, foes, ms = 240_000) {
-  const W = world(), k = setInterval(() => { for (const p of all) { const l = p.tells.filter(t => t[0] === 'in' && t[1] === p.slot); if (l.length !== p.seen) { p.seen = l.length; const m = l.at(-1); if (m) p.pos = { x: m[2], y: m[3], z: m[4] }; } p.flush([p.me()]); } }, 120), state = () => by.tells.findLast(m => m[0] === 'duel')?.[1], over = () => by.tells.some(m => m[0] === 'over');
+  const W = world(groundOfRules(all[0].hello.set.rules)), k = setInterval(() => { for (const p of all) { const l = p.tells.filter(t => t[0] === 'in' && t[1] === p.slot); if (l.length !== p.seen) { p.seen = l.length; const m = l.at(-1); if (m) p.pos = { x: m[2], y: m[3], z: m[4] }; } p.flush([p.me()]); } }, 120), state = () => by.tells.findLast(m => m[0] === 'duel')?.[1], over = () => by.tells.some(m => m[0] === 'over');
   try { for (const p of all) p.say('ready'); for (const t = Date.now(); !over();) { if (Date.now() - t > ms) throw new Error('the rounds do not end: ' + JSON.stringify(state())); if (state()?.ph !== 'fight' || all.some(p => p.held)) { await wait(80); continue; }
     for (const v of foes) { const d = Math.hypot(v.pos.x - by.pos.x, v.pos.z - by.pos.z); if (d > 1.4) { const s = Math.min(d - 1.2, 0.5), x = by.pos.x + (v.pos.x - by.pos.x) / d * s, z = by.pos.z + (v.pos.z - by.pos.z) / d * s; by.pos = { x, y: W.land(x, z), z }; await wait(76); break; } for (let i = 0; i < 4; i++) v.say('fall', 60); by.say('hitm', v.slot, 1); await wait(450); } } return by.tells.findLast(m => m[0] === 'over'); } finally { clearInterval(k); }
 }
