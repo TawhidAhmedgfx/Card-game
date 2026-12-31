@@ -1,7 +1,7 @@
 {
   "name": "dead-zone",
   "productName": "Dead Zone",
-  "version": "3.9.3",
+  "version": "4.0.0",
   "description": "Dead Zone and Plaxo for Windows",
   "author": "Tawhid Ahmed",
   "private": true,

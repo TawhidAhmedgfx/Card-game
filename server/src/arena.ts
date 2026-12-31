@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { beatOf, groundOfRules, worldFile, type GroundId } from '../../shared/dz/config';
 import { Match, type Row, type Setup, type Tell } from '../../shared/dz/match';
-import { pack, pick, unpack } from '../../shared/dz/wire';
+import { pack, pick, sentAt, unpack } from '../../shared/dz/wire';
 import { World, type Head } from '../../shared/dz/world';
 
 interface Env { HUB: DurableObjectNamespace<import('./index').Hub>; ASSETS: Fetcher }
@@ -50,7 +50,7 @@ export class Arena extends DurableObject<Env> {
   private hear(w: WebSocket, d: unknown) {
     const l = this.lines.get(w), now = Date.now(), m = this.m; if (!l || !m || !(d instanceof ArrayBuffer) || d.byteLength > 16_000) return; this.seen.set(l.slot, now); this.heard++;
     if (now - l.since > 5000) { l.since = now; l.n = 0; } if (++l.n > 140) return void w.close(1008, 'too fast'); // sixteen a second is the most a phone sends
-    const x = unpack(d); if (!x) return; if (x.poses.length < 140) for (const p of x.poses) if (Number.isFinite(p.x + p.y + p.z)) m.pose(l.slot, p, now);
+    const x = unpack(d); if (!x) return; if (x.poses.length < 140) for (const p of x.poses) if (Number.isFinite(p.x + p.y + p.z)) m.pose(l.slot, p, now, sentAt(x.time, now));
     for (const t of x.tells.slice(0, 120)) { if (t[0] === 'ping?') { try { w.send(pack(now, [], [['pong']])); } catch { /* gone */ } continue; } if (t[0] === 'eye') { const e = Number(t[1]); if (m.at(l.slot)?.dead && m.at(e)) l.eye = e; continue; } if (t[0] === 'say' && !this.set!.chat) continue; try { m.tell(l.slot, t, now); } catch (e) { console.error('arena', t[0], e); } }
   }
   private async beat() {

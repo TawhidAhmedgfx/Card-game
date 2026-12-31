@@ -1,5 +1,5 @@
 // One match of Dead Zone in the phone of the host, for people in the same hotspot. Does what server/src/arena.ts does on the internet, and can stand still while the host is away.
-import { beatOf, type Rules } from './config'; import { Match, type Row, type Setup, type Tell } from './match'; import { pack, pick, unpack } from './wire'; import type { World } from './world';
+import { beatOf, type Rules } from './config'; import { Match, type Row, type Setup, type Tell } from './match'; import { pack, pick, sentAt, unpack } from './wire'; import type { World } from './world';
 
 export interface Opening extends Setup { tickets: Record<string, number> }
 /** the end of a line to one phone. The own phone has one too, without a wire. */
@@ -31,7 +31,7 @@ export class Referee {
   stop() { const m = this.m; if (!m) { this.close(); return; } if (this.held) { this.lost += Date.now() - this.held; this.held = 0; } const d = m.duel?.s; m.finish(this.now(), !d || d.a === d.b ? -1 : d.a > d.b ? 0 : 1); this.beat(); }
   hear(e: End, d: ArrayBuffer) {
     const l = this.lines.get(e), m = this.m, now = this.now(); if (!l || !m || d.byteLength > 16_000) return; this.seen.set(l.slot, now); const x = unpack(d); if (!x) return;
-    if (!this.held && x.poses.length < 140) for (const p of x.poses) if (Number.isFinite(p.x + p.y + p.z)) m.pose(l.slot, p, now);
+    if (!this.held && x.poses.length < 140) for (const p of x.poses) if (Number.isFinite(p.x + p.y + p.z)) m.pose(l.slot, p, now, sentAt(x.time, now));
     for (const t of x.tells.slice(0, 120)) { if (t[0] === 'ping?') { this.give(e, pack(now, [], [['pong']])); continue; } if (this.held) continue; if (t[0] === 'eye') { const q = Number(t[1]); if (m.at(l.slot)?.dead && m.at(q)) l.eye = q; continue; } try { m.tell(l.slot, t, now); } catch (err) { console.error('referee', t[0], err); } }
   }
   /** A phone that is busy drawing hardly lets its clocks tick: then every picture sees to it that the match goes on. */

@@ -134,7 +134,7 @@ export const groundOfRules = (r: { mode?: Mode; place?: PlaceId }): GroundId | '
 /** Quick match on a small ground: five against five, strangers and bots fill both teams. A party is at most five; everything else is the same for everybody, so all who search find each other. Any other party plays in the town. */
 /** the bots on the small grounds are called first by the names Tawhid chose for them */
 export const CREW = ['সিয়াম', 'আলফাত', 'তাওহীদ', 'হাসিবুর', 'রোহান', 'রাকিব'];
-export const FIVE = 5, squadRules = (r: Rules): Rules => groundOfRules(r) ? { ...RULES, gen: r.gen, mission: 'classic', zombies: false, mode: r.mode, place: r.place, side: FIVE, goal: r.mode === 'fight' ? 40 : 4 } : { ...r, mode: 'all' };
+export const FIVE = 5, squadRules = (r: Rules): Rules => groundOfRules(r) ? { ...RULES, gen: r.gen, mission: 'classic', zombies: false, weather: 'day', mode: r.mode, place: r.place, side: FIVE, goal: r.mode === 'fight' ? 40 : 4 } : { ...r, mode: 'all' };
 /** beats a second of the referee: more often on a small ground, where everybody sees everybody */
 export const beatOf = (r: { mode?: Mode; place?: PlaceId }) => groundOfRules(r) ? 20 : TICK;
 export const duelled = (r: { mode?: Mode }) => r.mode === 'rounds' || r.mode === 'fight';

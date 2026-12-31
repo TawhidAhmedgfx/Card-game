@@ -16,7 +16,7 @@ export class Duel {
   begin(now: number) { this.s.end = now + DUEL.first - this.m.t0; for (const f of this.m.all) if (!f.sit) this.put(f, now); this.tell(); }
   /** stands in his base with full health and the things he chose */
   private put(f: Fighter, now: number) {
-    if (!f.here && !f.bot) return; const [bx, bz] = this.side(f.team), i = this.m.all.filter(q => q.team === f.team && !q.sit).indexOf(f); let x = bx, z = bz; for (let k = i; k < i + 24; k++) { const a = k * 2.399963, d = k ? 1.05 * Math.sqrt(k) : 0, X = bx + Math.cos(a) * d, Z = bz + Math.sin(a) * d; if (this.w.fits(X, this.w.land(X, Z), Z, 0.35, 1.8)) { x = X; z = Z; break; } }
+    if (!f.here && !f.bot) return; const [bx, bz] = this.side(f.team), i = this.m.all.filter(q => q.team === f.team && !q.sit).indexOf(f); let x = bx, z = bz; /* the i-th place that is free: two never stand in the same one */ for (let k = 0, free = i; k < i + 40; k++) { const a = k * 2.399963, d = k ? 1.05 * Math.sqrt(k) : 0, X = bx + Math.cos(a) * d, Z = bz + Math.sin(a) * d; if (this.w.fits(X, this.w.land(X, Z), Z, 0.35, 1.8) && free-- === 0) { x = X; z = Z; break; } }
     const y = this.w.land(x, z) + 0.02, yaw = Math.atan2(this.g.x - x, this.g.z - z); Object.assign(f, { dead: false, knocked: false, khp: 0, hp: HP, over: 0, boost: 0, x, y, z, yaw, vx: 0, vz: 0, f: 0, past: [], at: 0, use: null, job: null, car: -1, abUntil: 0, slack: 0, place: 0, by: -1, wait: 0, reloadSlot: -1 }); f.hurt.fill(0); this.back.delete(f.slot); this.safe.set(f.slot, now + DUEL.safe); this.set.set(f.slot, { x, z, t: now }); this.equip(f); this.m.say(['in', f.slot, +x.toFixed(2), +y.toFixed(2), +z.toFixed(2), +yaw.toFixed(2)]); this.m.show(f); this.m.outfit(f);
   }
   private equip(f: Fighter) {
