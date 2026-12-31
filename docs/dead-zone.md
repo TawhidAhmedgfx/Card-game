@@ -206,6 +206,13 @@ About 900 requests for one person and one hour, so 100,000 a day are about 110 p
 ## Rebuild the big files
 Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, `people.py`, `people9.py`, `anims.py`, `paint.py` and `paint.sh`, `guns.py`, `leaves9.py`, `signs.py`, `town/make.sh` (2 minutes), `sounds.py`. The map picture is a photo of the town from above, taken in the browser.
 
+## Five against five on small grounds (4.0)
+- Three worlds of their own (`bhutto`, `filter`, `palan`), drawn in `tools/dz/town/arenas.ts`, built with `maps.sh` into `dzpack/<name>/`; `map.webp` is a photo from above, 160 m wide. `groundOfRules()` says which world a match has, `pack.ts` `setGround()` which files are read.
+- Photo look: `dzpack/photo/` (`tools/dz/photo.py`), only on these grounds. Seen through his own eyes unless the setting "behind" is on; a reload stays in front of the eye (`Figure.close`).
+- A party (`kind: 'squad'`) with a ground gets fixed fair rules (`squadRules`). All who search are one queue: who waited longest decides ground and mode; parties stay together (`Fights.sides`).
+- Places travel with the time the phone gave them (`Pose.age`, byte 17), 20 beats a second. Measured in a model of the line: on mobile data 325 instead of 380 ms late and a third less shaking.
+- A phone that moves all the time sends about 13 messages a second: about 40 person-hours of this mode a day are free, the big match still 110.
+
 ## Not done
 - Real numbers from phones: heat, memory, frames a second.
 - More maps, shoes and gloves as separate choices.

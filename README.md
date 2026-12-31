@@ -11,7 +11,7 @@ iPhone: open <https://card-game.tawhid9462006.workers.dev>. All of them use the 
 
 **Games in the card room:** Call Bridge, 29, Marriage, Rummy, Teen Patti, Bridge and Solitaire. All of them can be practised with bots and a tutor.
 
-**ডেড জোন (Dead Zone):** a 3D battle royale in Nadipur, an invented Bangladeshi town of one square kilometre. Up to 50 fighters (bots fill up), alone, in twos, fours or tens, six missions, eight people to play, custom rooms, a hundred levels with something new every few of them, a profile everybody arranges himself, 29 emotes, ranks and seasons, and practice without the internet. Its 42 MB of files are fetched when it is opened for the first time.
+**ডেড জোন (Dead Zone):** five against five on three small grounds (ভুট্টর স্কুল মাঠ, ফিলটার, বড় পালান) seen through your own eyes, and a 3D battle royale in Nadipur, an invented Bangladeshi town of one square kilometre. Up to 50 fighters (bots fill up), alone, in twos, fours or tens, six missions, eight people to play, custom rooms, a hundred levels with something new every few of them, a profile everybody arranges himself, 29 emotes, ranks and seasons, and practice without the internet. Its 42 MB of files are fetched when it is opened for the first time.
 
 | Folder | What it is |
 |---|---|

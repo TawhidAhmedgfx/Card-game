@@ -22,7 +22,7 @@ Every file in Plaxo that was not made for it, where it comes from and under whic
 
 **Since 3.9.1** the six film posters (`src/dz/art/dz-cover*.webp`, `dzpack/dz-*.webp`) are pictures by Tawhid Ahmed.
 
-**Since 3.9** all surfaces of the town (`town9.ktx2`, `fine/town9.ktx2`) and all leaves (`leaves9.ktx2`) are drawn by our own scripts (`tools/dz/paint.py`, `leaves9.py`), without photos. The photos in the next table are only in the files of 3.8 and older (`dzold/`).
+**Since 3.9** all surfaces of the town (`town9.ktx2`, `fine/town9.ktx2`) and all leaves (`leaves9.ktx2`) are drawn by our own scripts (`tools/dz/paint.py`, `leaves9.py`), without photos. The photos in the next table are only in the files of 3.8 and older (`dzold/`). **Since 4.0** the three small grounds use photos again (`dzpack/photo/`): the photos of this table for walls and leaves, and the clothes of Microsoft Rocketbox (MIT).
 
 ### Surfaces (all CC0, read from the [MatSynth](https://huggingface.co/datasets/gvecchio/MatSynth) collection, then recoloured and cut)
 
