@@ -1,6 +1,6 @@
 // Dead Zone: parties, the search for opponents, custom rooms, and what accounts have reached. A match itself runs in its own object, see arena.ts.
 import { bn, L } from '../../shared/cards';
-import { checkRules, CREW, dayOf, DUEL, duelled, FIVE, goalsOf, groundOfRules, HEROES, levelOf, MISSIONS, PLACES, rankOf, RULES, season, SIZES, squadRules, type HeroId, type Rules, type Style } from '../../shared/dz/config';
+import { checkRules, CREW, dayOf, DUEL, duelled, FIVE, goalsOf, groundOfRules, isBera, HEROES, levelOf, MISSIONS, PLACES, rankOf, RULES, season, SIZES, squadRules, type HeroId, type Rules, type Style } from '../../shared/dz/config';
 import type { Row, Seat } from '../../shared/dz/match';
 import { checkStyle, NEW_CARD, ROOM_MAX, type BoardRow, type Card, type DzDo, type FightDo, type FightInfo, type FightView, type Mine, type NowRow, type Seated } from '../../shared/dz/lobby';
 import { checkFace, EMOTES, mayUse, takeOver } from '../../shared/dz/road';
@@ -8,8 +8,8 @@ import { dmId, isGroup, type ToClient } from '../../shared/protocol';
 import { clean, id, type Hub } from './index';
 
 interface Fight { id: string; code: string; host: string; kind: 'squad' | 'custom'; rules: Rules; open: boolean; status: 'lobby' | 'finding' | 'playing'; players: Seated[]; out: string[]; arena: string; tickets: Record<string, string>; in: string[] /* who plays the running match */; side: Record<string, number>; since: number; empty: number; /** who called whom, until he comes or says later */ asks?: { by: string; to: string; at: number }[] }
-/** the oldest generation that can play by these rules: two teams came with 3.2, the small grounds with 4.0 */
-const needs = (r: Rules) => groundOfRules(r) ? 7 : r.mode !== 'all' ? 2 : 1;
+/** the oldest generation that can play by these rules: two teams came with 3.2, the small grounds with 4.0, Call Off Bera with 4.1 */
+const needs = (r: Rules) => isBera(r) ? 8 : groundOfRules(r) ? 7 : r.mode !== 'all' ? 2 : 1;
 const IDLE = 10 * 60_000, ALONE = 7000, TOGETHER = 14_000, LONGEST = 30 * 60_000, AGAIN = 25_000 /* the same friend is called again after this at the earliest */;
 export const DZ_TABLES = 'CREATE TABLE IF NOT EXISTS dz(uid TEXT PRIMARY KEY, d TEXT, xp INT DEFAULT 0, rp INT DEFAULT 0, season INT DEFAULT 0, wins INT DEFAULT 0, kills INT DEFAULT 0);';
 const BOTS = ['রাজু', 'সুমন', 'টুটুল', 'মিলন', 'রতন', 'বাবু', 'শিমুল', 'পলাশ', 'জুয়েল', 'সোহাগ', 'নয়ন', 'কাজল', 'লিটন', 'মামুন', 'রিপন', 'শাকিল', 'হাসান', 'রনি', 'ইমন', 'সজীব', 'তারেক', 'আরিফ', 'ফাহিম', 'নাঈম', 'সাগর', 'আকাশ', 'বিপ্লব', 'হিমেল', 'রুবেল', 'মুন্না', 'ঝর্ণা', 'বৃষ্টি', 'শিউলি', 'চাঁদনী', 'লাবণী', 'পাখি', 'রিমা', 'সুমি', 'মিতু', 'নিশি', 'আঁখি', 'পারুল', 'জবা', 'বেলী', 'কলি', 'রূপা', 'তমা', 'দোলা', 'ঊর্মি', 'কেয়া'];
@@ -63,7 +63,7 @@ export class Fights {
         if (r.asks?.some(a => a.by === uid && a.to === m.uid && now - a.at < AGAIN)) return; this.welcome(r, uid, m.uid); if (boss && lobby && r.kind === 'squad' && r.rules.size === 'solo') { r.rules.size = 'squad'; this.show(r); } /* nobody is called into a team of one */
         r.asks = [...(r.asks ?? []).filter(a => now - a.at < LONGEST && !(a.by === uid && a.to === m.uid)), { by: uid, to: m.uid, at: now }]; this.keep(r);
         if (h.accountOf(m.uid).games) h.to(m.uid, { t: 'dzAsk', ask: { by: uid, code: r.code, what: this.what(r), n: r.players.length, most: this.most(r), at: now }, user: h.getUser(uid)! });
-        if (pal) return h.post(dmId(uid, m.uid), uid, r.code, 'invite'); h.social.note(m.uid, 'invite', uid, r.code, 'jhor', L(`ডেড জোন খেলতে ডাকছে, রুম ${bn(r.code)}`, `Invites you to Dead Zone, room ${r.code}`)); return;
+        if (pal) return h.post(dmId(uid, m.uid), uid, r.code, 'invite'); h.social.note(m.uid, 'invite', uid, r.code, 'jhor', L(`${this.game(r).bn} খেলতে ডাকছে, রুম ${bn(r.code)}`, `Invites you to ${this.game(r).en}, room ${r.code}`)); return;
       }
       case 'say': { const text = String(m.text ?? '').trim().slice(0, 120); if (!r || !me || !text || h.off.chat) return; for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, text }); return; }
       case 'emo': if (r && me && Number.isInteger(m.i) && m.i >= 0 && m.i < EMOTES.length && (() => { const c = this.card(uid); return mayUse('emote', m.i, levelOf(c.xp).lv, c.keep); })()) for (const p of r.players) h.to(p.uid, { t: 'fightSay', uid, emo: m.i }); return;
@@ -77,7 +77,7 @@ export class Fights {
   }
   /** parties that look for the same kind of match */
   /** on the small grounds all search together, whichever ground and mode they chose: who has waited longest decides */
-  private group(r: Fight) { return [...this.rooms.values()].filter(x => x.status === 'finding' && !!groundOfRules(x.rules) === !!groundOfRules(r.rules) && x.rules.mission === r.rules.mission && x.rules.size === r.rules.size).sort((a, b) => a.since - b.since); }
+  private group(r: Fight) { return [...this.rooms.values()].filter(x => x.status === 'finding' && !!groundOfRules(x.rules) === !!groundOfRules(r.rules) && isBera(x.rules) === isBera(r.rules) && x.rules.mission === r.rules.mission && x.rules.size === r.rules.size).sort((a, b) => a.since - b.since); }
   private wait(g: Fight[]) { return g.length > 1 ? TOGETHER : ALONE; }
   private watch() { if (this.look) return; const f = () => { this.look = null; void this.match().catch(e => console.error('match', e)).then(() => { if ([...this.rooms.values()].some(r => r.status === 'finding')) this.watch(); }); }; this.look = setTimeout(f, 1000); }
   async match() {
@@ -106,9 +106,10 @@ export class Fights {
   private free(r: Fight) { if (r.rules.mode !== 'all') { const n = [0, 1].map(t => r.players.filter(p => p.team === t && !p.sit).length), t = n[0]! <= n[1]! ? 0 : 1; return n[t]! >= this.places(r) ? -1 : t; } for (let t = 0; ; t++) if (!r.players.some(p => p.team === t && !p.sit)) return t; }
   /** how many belong into the team, or into a room of one's own */
   private most(r: Fight) { const M = MISSIONS[r.rules.mission]; if (r.kind === 'squad' && groundOfRules(r.rules)) return FIVE; return r.kind === 'custom' ? r.rules.mode === 'all' ? ROOM_MAX.custom : 2 * this.places(r) : M.pve ? Math.max(4, Math.min(ROOM_MAX.squad, M.fighters)) : SIZES[r.rules.size].team; }
+  private game(r: Fight) { return isBera(r.rules) ? L('কল অফ বেড়া', 'Call Off Bera') : L('ডেড জোন', 'Dead Zone'); }
   private what(r: Fight): { bn: string; en: string } { const m = r.rules.mode, a = m === 'all' ? MISSIONS[r.rules.mission].n : { rounds: L('দুই দলের রাউন্ড', 'Two teams, rounds'), fight: L('দুই দলের লড়াই', 'Two teams, fight'), last: L('শেষ দল', 'Last team') }[m], b = r.kind === 'squad' && groundOfRules(r.rules) ? PLACES[r.rules.place].n : r.kind === 'squad' && !MISSIONS[r.rules.mission].pve ? SIZES[r.rules.size].n : r.kind === 'custom' ? L('নিজেদের রুম', 'private room') : null; return b ? L(`${a.bn}, ${b.bn}`, `${a.en}, ${b.en}`) : a; }
   /** what a phone shows that was closed when somebody called */
-  call(code: string) { const r = this.rooms.get(code); return r ? L(`তোমাকে ডেড জোনে ডাকছে, দলে ${bn(r.players.length)}/${bn(this.most(r))} জন`, `Calls you into Dead Zone, ${r.players.length} of ${this.most(r)} are there`) : L('তোমাকে ডেড জোনে ডেকেছিল, সেই দল এখন আর নেই', 'Called you into Dead Zone, that team is gone by now'); }
+  call(code: string) { const r = this.rooms.get(code); return r ? L(`তোমাকে ${isBera(r.rules) ? 'কল অফ বেড়ায়' : 'ডেড জোনে'} ডাকছে, দলে ${bn(r.players.length)}/${bn(this.most(r))} জন`, `Calls you into ${this.game(r).en}, ${r.players.length} of ${this.most(r)} are there`) : L('তোমাকে ডেড জোনে ডেকেছিল, সেই দল এখন আর নেই', 'Called you into Dead Zone, that team is gone by now'); }
   /** those who called him hear whether he comes */
   private answer(r: Fight, uid: string, ok: boolean) { const l = (r.asks ?? []).filter(a => a.to === uid); if (!l.length) return; r.asks = r.asks!.filter(a => a.to !== uid); for (const a of l) if (r.players.some(p => p.uid === a.by)) this.h.to(a.by, { t: 'dzAns', uid, ok }); }
   /** friends who have Dead Zone open. Who hides whether he is online is not in it */

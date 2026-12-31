@@ -226,6 +226,25 @@ Form, picture and cracks are calculated in `src/dz/ice.ts`, the button picture i
 ### Songs, logo, ship (3.7)
 The three songs and the logo were supplied by Tawhid. Ship, Earth and clouds are painted by `tools/dz/ship.py`, the new sounds calculated by `tools/dz/sounds37.py`. The jab comes from the same free recordings as the other movements (see above).
 
+## Call Off Bera (4.1)
+
+The game borrows the kind of game (first person, five against five) from others, but no file, name, logo, map, character or sound of any other game. The seven weapons with their arms and movements are the work of DJMaesen and were changed here: made smaller (pictures as WebP, geometry packed), the arms coloured, the glass replaced, the long movement of the AK cut into parts, and side pictures drawn from them (`dzpack/bera/guns.webp`).
+
+| What | Source | Licence |
+|---|---|---|
+| `dzpack/bera/gun/ak.glb` | [fps AK animated](https://sketchfab.com/3d-models/b0b1bae40337449189483f6187cf7af7) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bera/gun/lmg.glb` | [lmg animated](https://sketchfab.com/3d-models/c02dc6663f344008a502148e751c9974) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bera/gun/m4.glb` | [fps animated carbine](https://sketchfab.com/3d-models/62977bb4c53047a185b9f3a0cdf56b87) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bera/gun/mp.glb` | [fps smg9 animated](https://sketchfab.com/3d-models/e77e2cd81dc048b998fd4652da644eb0) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bera/gun/p9.glb` | [fps pistol Animated](https://sketchfab.com/3d-models/a8cdd6c2e936484aaf67e1786c8320d9) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bera/gun/shot.glb` | [shotgun animated](https://sketchfab.com/3d-models/226237e0f49c4f69a9fc5a78df6a236c) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bera/gun/sniper.glb` | [sniper animated](https://sketchfab.com/3d-models/b48999a250b2433da59f705c371a49b2) by [DJMaesen](https://sketchfab.com/bumstrum) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Walls, roads, wood, metal (asphalt_02, brown_planks_03, concrete_pavement, corrugated_iron_03, cracked_concrete, damaged_plaster, dirty_concrete, green_metal_rust, painted_metal_shutter, red_brick_plaster_patch_02, rough_plaster_brick_04) | [Poly Haven](https://polyhaven.com/textures) | CC0 |
+| Things in the street (Barrel_01, barrel_03, cardboard_box_01, cement_bag, concrete_road_barrier, covered_car, exterior_aircon_unit, metal_trash_can, old_tyre, painted_wooden_bench, planter_pot_clay, plastic_crate_01, plastic_crate_02, plastic_monobloc_chair_01, power_box_01, small_lpg_tank, utility_box_01, Planter_Pot_01) | [Poly Haven](https://polyhaven.com/models) | CC0 |
+| Sky (kloofendal_48d_partly_cloudy_puresky) | [Poly Haven](https://polyhaven.com/hdris) | CC0 |
+| Letters of the logo | [Saira Stencil One](https://fonts.google.com/specimen/Saira+Stencil+One) | OFL 1.1 |
+| The town, its signs, the light, the pictures of the menu | made for this game with `tools/bera/`, the people are those of Dead Zone (see above) | ours |
+
 ## The rest of Plaxo
 
 | What | Source | Licence |

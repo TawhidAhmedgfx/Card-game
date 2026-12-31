@@ -39,9 +39,9 @@ function Screen({ p }: { p: Page }) {
     case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />; case 'lan': return <LanPage game={p.game} />;
   }
 }
-let tried = false;
+let tried = false; const isBera = (r?: { mode: string; place: string } | null) => r?.place === 'bera' && (r.mode === 'rounds' || r.mode === 'fight');  // as in shared/dz/config.ts, which is not loaded here
 function App() {
-  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz' || (onlyDz && !!token), table = (!!room && tableOpen) || dz;
+  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz' || (onlyDz && !!token), table = (!!room && tableOpen) || dz, fightNow = useStore(s => s.fight?.rules), top = stack.at(-1), cob = isBera(arena && 'practice' in arena ? arena.practice.rules : fightNow) || (!arena && !fightNow && top?.k === 'dz' && !!top.cob);
   const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
   useEffect(() => { loadArt(); saidReady(); endSplash(); greetNew(); }, []);
   useEffect(() => { if (calls) hurrySplash(); }, [calls]);
@@ -52,7 +52,7 @@ function App() {
     <>
       <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : onlyDz ? null : ready ? <Main /> : <NoLine />}</div>
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
-      {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone /></Suspense> : table && <TableScreen room={room!} />}
+      {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone key={cob ? 'bera' : 'dz'} cob={cob} /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
       {code && ready && !table && <CodeSheet first={code} onClose={() => { linkCode = ''; setCode(''); }} />}
       <Asks /><LanWait /><LanOld /><CallScreen /><UpdateScreen /><Toast />

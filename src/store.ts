@@ -21,7 +21,7 @@ export interface Prefs {
 const PREFS: Prefs = { lang: 'bn', theme: 'plaxo', table: 'emerald', back: 'red', sfx: true, sfxVol: 0.8, music: true, musicVol: 0.35, track: 'lounge', vibrate: true, shuffle: 'full', tapPlay: true, bigCards: false, teach: true, ideas: true, speak: false, bg: true };
 
 /** Screens that open on top of the tabs, one over the other. Back closes the last one. */
-export type Page = { k: 'cards' } | { k: 'dz' } | { k: 'game'; id: Exclude<PlayId, 'jhor'> } | { k: 'solo' } | { k: 'chat'; id: string } | { k: 'group'; id: string } | { k: 'newGroup' } | { k: 'settings' } | { k: 'cardSettings' } | { k: 'notes' } | { k: 'lan'; game?: LanGame | 'cards' } | { k: 'find' } | { k: 'post'; id: number } | { k: 'compose'; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { k: 'admin' };
+export type Page = { k: 'cards' } | { k: 'dz'; /** Call Off Bera, not Dead Zone */ cob?: boolean } | { k: 'game'; id: Exclude<PlayId, 'jhor'> } | { k: 'solo' } | { k: 'chat'; id: string } | { k: 'group'; id: string } | { k: 'newGroup' } | { k: 'settings' } | { k: 'cardSettings' } | { k: 'notes' } | { k: 'lan'; game?: LanGame | 'cards' } | { k: 'find' } | { k: 'post'; id: number } | { k: 'compose'; kind: Post['kind']; game?: PlayId; match?: number; solo?: { moves: number; secs: number } } | { k: 'admin' };
 /** hosting: the room runs in this phone. line: how the phone of the host can be reached */
 export interface LanState { hosting: boolean; game: LanGame; code: string; host: string; hostName: string; ips: string[]; port: number; people: LanPerson[]; line: 'wait' | 'on'; ms: number; hold: { name: string; left: number } | null }
 export interface Feed { ids: number[]; end: boolean; busy: boolean }
@@ -67,7 +67,7 @@ export const watch = (f: (s: State) => void) => { const g = () => f(S); subs.add
 export const useStore = <T,>(sel: (s: State) => T): T => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), () => sel(S));
 
 /** Opens a screen. If it is already open somewhere below, everything above it closes instead. */
-export function go(p: Page) { const id = JSON.stringify(p), i = S.stack.findIndex(x => JSON.stringify(x) === id); set({ stack: i < 0 ? [...S.stack, p] : S.stack.slice(0, i + 1), person: null, tableOpen: false }); }
+export function go(p: Page) { const id = JSON.stringify(p), i = S.stack.findIndex(x => JSON.stringify(x) === id); set({ stack: i < 0 ? [...S.stack.filter(x => p.k !== 'dz' || x.k !== 'dz'), p] : S.stack.slice(0, i + 1), person: null, tableOpen: false }); }
 export const back = () => set({ stack: S.stack.slice(0, -1) });
 /** a screen with panels of its own closes those first */
 export const hook: { back: (() => boolean) | null } = { back: null };
@@ -348,10 +348,12 @@ function handOver(code: string) {
   if (isPc) { if (!zonePc(to)) return false; done(); return true; }
   if (!S.zoneApp) return false; const had = document.hasFocus(); zonePhone(to); toast(t('toZone')); const end = Date.now() + 5000, i = setInterval(() => { if (S.away || (had && !document.hasFocus()) || S.fight?.code === code /* he is in the room already, by the other app */) { /* the other app comes to the front; a slow phone needs a while to draw it */ clearInterval(i); done(); } else if (Date.now() > end) { clearInterval(i); joinHere(code); } }, 100); return true;
 }
-const joinHere = (code: string) => { endPractice(); const from = S.asks.find(a => a.code === code)?.by ?? Object.values(S.msgs).flat().filter(m => m.kind === 'invite' && m.text === code && m.from !== S.me).at(-1)?.from; set({ person: null, noRoom: null, asks: S.asks.filter(a => a.code !== code) }); if (S.fight?.code === code) return go({ k: 'dz' }); asking = from ? { code, from, at: Date.now() } : null; fight({ do: 'join', code, ...(from && { ask: true }) }); };
+/** the page of the game a party plays: Dead Zone, or Call Off Bera */
+const zone = (): Page => { const r = S.fight?.rules; return { k: 'dz', ...(r?.place === 'bera' && (r.mode === 'rounds' || r.mode === 'fight') && { cob: true }) }; };
+const joinHere = (code: string) => { endPractice(); const from = S.asks.find(a => a.code === code)?.by ?? Object.values(S.msgs).flat().filter(m => m.kind === 'invite' && m.text === code && m.from !== S.me).at(-1)?.from; set({ person: null, noRoom: null, asks: S.asks.filter(a => a.code !== code) }); if (S.fight?.code === code) return go(zone()); asking = from ? { code, from, at: Date.now() } : null; fight({ do: 'join', code, ...(from && { ask: true }) }); };
 export const askLater = (a: Ask, tell = true) => { set({ asks: S.asks.filter(x => x !== a) }); if (tell && S.link === 'on') fight({ do: 'later', code: a.code }); };
 /** the room of the other one is closed: a new one of mine, and he is called into it */
-export const newTeam = (uid: string) => { set({ noRoom: null }); if (S.fight?.status === 'lobby') { go({ k: 'dz' }); fight({ do: 'invite', uid }); toast(t('askSent')); return; } let pick = {}; try { pick = JSON.parse(localStorage.getItem('dz-pick') ?? '{}') as object; } catch { /* private window */ } wanted = uid; fight({ do: 'make', kind: 'squad', rules: pick, open: false }); };
+export const newTeam = (uid: string) => { set({ noRoom: null }); if (S.fight?.status === 'lobby') { go(zone()); fight({ do: 'invite', uid }); toast(t('askSent')); return; } let pick = {}; try { pick = JSON.parse(localStorage.getItem('dz-pick') ?? '{}') as object; } catch { /* private window */ } wanted = uid; fight({ do: 'make', kind: 'squad', rules: pick, open: false }); };
 export const waitThere = (code: string) => { set({ noRoom: null }); fight({ do: 'join', code }); };
 function gotFight(room: FightView | null, users?: User[]) {
   const old = S.fight; if (users) set(mix(users)); if (!room && S.voiceCh?.startsWith('dz:')) voice.leave();
@@ -359,7 +361,7 @@ function gotFight(room: FightView | null, users?: User[]) {
   const fresh = !!room && (!old || old.id !== room.id), here = !!S.lan || (room?.other === false && (!S.zoneApp || !!room.arena)) /* the room may belong to the app Dead Zone, closed a moment ago: Home has a button into it */ || Date.now() - begun < 20_000, busy = !!S.arena && 'practice' in S.arena;
   set({ fight: room, asks: room ? S.asks.filter(a => a.code !== room.code) : S.asks, ...(!room && S.arena && 'url' in S.arena && !S.arenaDone && { arena: null, leaving: false }) });
   if (room?.arena && room.arena !== old?.arena && !room.other && (!busy || (fresh && here))) { if (S.lan) enterNow(); else { clearTimeout(gate); gate = setTimeout(enterFight, (onlyDz || S.stack.at(-1)?.k === 'dz') && document.hasFocus() ? 0 : S.away ? 2500 : 700); } } // the window he looks at asks first
-  if (fresh && here) { asking = null; if (S.arena && 'practice' in S.arena) set({ arena: null, arenaDone: false, leaving: false }); go({ k: 'dz' }); if (wanted && room.host === S.me) { const uid = wanted; wanted = ''; fight({ do: 'invite', uid }); toast(t('askSent')); } }
+  if (fresh && here) { asking = null; if (S.arena && 'practice' in S.arena) set({ arena: null, arenaDone: false, leaving: false }); go(zone()); if (wanted && room.host === S.me) { const uid = wanted; wanted = ''; fight({ do: 'invite', uid }); toast(t('askSent')); } }
 }
 /** which window this is, for the server */ const WIN = Math.random().toString(36).slice(2, 12);
 let begun = 0, gate: ReturnType<typeof setTimeout> | undefined;

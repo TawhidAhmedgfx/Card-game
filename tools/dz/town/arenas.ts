@@ -1,6 +1,6 @@
 /** Three small grounds for five against five, each a world of its own around 0,0: ভুট্টর স্কুল মাঠ (bhutto), ফিলটার (filter), বড় পালান (palan). Which one: DZ_MAP. The same kit, light and files as the town. */
 import { at, box, chance, cyl, noise, pick, quad, reseed, rnd, roadsOf, rod, setGround, solid, trees, F, type Road, type Tint } from './arenakit';
-import { barrel, bench, bike, bricks, brickwall, claystove, cng, crate, fence, gate, haystack, pole, rickshaw, sacks, span, teastall, truck, tubewell } from './props';
+import { readFileSync } from 'node:fs'; import { barrel, bench, bike, bricks, brickwall, claystove, cng, crate, fence, gate, haystack, pole, rickshaw, sacks, span, teastall, truck, tubewell } from './props';
 import { clothes, gable, hall, house, shops, STYLES, tinhouse } from './houses';
 const MAP = process.env.DZ_MAP ?? 'bhutto', S = Math.PI, E = Math.PI / 2;
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -12,6 +12,7 @@ const { roadAt } = roadsOf(roads);
 /** beds of vegetables: x, z, half width, half depth */ const BEDS: [number, number, number, number][] = MAP === 'palan' ? [[27, 23, 11, 8], [-27, -25, 11, 8]] : [];
 const EDGE = MAP === 'filter' ? 66 : 54;
 export function height(x: number, z: number) {
+  if (MAP === 'bera') return 0;
   const out = smooth(EDGE, EDGE + 34, Math.hypot(x, z)); let h = (fbm(x * 0.03, z * 0.03) - 0.5) * (0.16 + out * 1.6);
   for (const [bx, bz, a, b] of BEDS) { const e = Math.min(a - Math.abs(x - bx), b - Math.abs(z - bz)); if (e > 0) h += 0.17 * Math.max(0, Math.sin((x - bx) * 3.9)) * smooth(0, 0.7, e); }
   if (POND) { const d = Math.hypot((x - POND[0]) / POND[2], (z - POND[1]) / POND[3]); if (d < 1.4) h = h * smooth(0.98, 1.3, d) + (-2.5 + 2.6 * smooth(0.62, 1.05, d)) * (1 - smooth(0.98, 1.3, d)); }
@@ -95,4 +96,6 @@ function palan() {
   const P: [number, number][] = Array.from({ length: 22 }, (_, i) => [Math.sin(i / 22 * 6.2832) * 51, Math.cos(i / 22 * 6.2832) * 45]); put(0, 0, 0, () => P.forEach((p, i) => { const q = P[(i + 1) % 22]!; fence(p[0], p[1], q[0], q[1], 2.1, i % 3 ? 'mat' : 'rusttin'); })); around(55, 66, 44, [6, 0, 5, 3, 1]); around(70, 92, 50, [0, 1, 3, 4, 6]);
   for (const [x, z, a] of [[-66, 26, E], [66, -26, -E], [-22, 60, S], [26, 61, S], [24, -60, 0], [-26, -61, 0]] as const) put(x, z, a, () => tinhouse(9, 5.4, pick(['mud', 'tin'])));
 }
-export function build() { ({ bhutto: school, filter, palan } as Record<string, () => void>)[MAP]!(); }
+/** বেড়া বাজার of Call Off Bera: only what one walks against. What one sees comes from tools/bera/map.py */
+function bera() { const M = JSON.parse(readFileSync('tools/bera/map.json', 'utf8')) as { solids: number[][] }, K = ['conc', 'conc', 'pmetal', 'plank']; for (const [x, y, z, w, h, d, a, m] of M.solids) solid(2, x!, y!, z!, w!, h!, d!, K[m!]!, 0, a!); box(0, -3, 0, 1, 1, 1, 'conc', { tag: 0 }); }
+export function build() { ({ bhutto: school, filter, palan, bera } as Record<string, () => void>)[MAP]!(); }

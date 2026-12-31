@@ -1,12 +1,13 @@
 // Two teams in a small place: rounds without coming back, or a fight with coming back. The referee (match.ts) asks this file who starts where, who may be hurt and when it is over.
-import { duelled, DUEL, FITS, GUNS, HELM, HP, isGun, KITS, PLACES, VEST, type GunId, type Rules } from './config'; import type { Fighter, Match } from './match'; import type { World } from './world';
+import { duelled, isBera, DUEL, FITS, GUNS, HELM, HP, isGun, KITS, PLACES, VEST, type GunId, type Rules } from './config'; import type { Fighter, Match } from './match'; import type { World } from './world';
 /** what every phone shows at the top; end: ms of the match */
 export interface DuelState { a: number; b: number; round: number; ph: 'ready' | 'fight' | 'pause'; end: number; /** the teams have changed sides */ swap: boolean; /** who won the last round, -1 nobody */ last: number }
 export interface Ground2 { x: number; z: number; r: number; base: [x: number, z: number][] }
 /** the piece of the town for so many people */
 export function groundOf(R: Pick<Rules, 'place'>, people: number): Ground2 { const [r, x, z, ax, az, bx, bz] = PLACES[R.place].at[people <= 6 ? 0 : people <= 12 ? 1 : 2]!; return { x, z, r, base: [[ax, az], [bx, bz]] }; }
 /** guns one may choose from */
-export const kitsOf = (R: Pick<Rules, 'guns' | 'gun'>): GunId[] => R.guns === 'same' ? [R.gun] : KITS[R.guns];
+const COB_KITS: Partial<typeof KITS> = { all: ['m4', 'ak', 'mp', 'shot', 'sniper', 'lmg'], pistols: ['p9'], snipers: ['sniper'], melee: ['p9'] };
+export const kitsOf = (R: Pick<Rules, 'guns' | 'gun'> & Partial<Pick<Rules, 'mode' | 'place'>>): GunId[] => isBera(R) && R.guns !== 'same' ? COB_KITS[R.guns]! : R.guns === 'same' ? [R.gun] : KITS[R.guns];
 export class Duel {
   s: DuelState = { a: 0, b: 0, round: 1, ph: 'ready', end: 0, swap: false, last: -1 }; g: Ground2; private gun = new Map<number, GunId>(); private back = new Map<number, number>(); private safe = new Map<number, number>(); private set = new Map<number, { x: number; z: number; t: number }>(); private R: Rules;
   constructor(private m: Match, private w: World) { this.R = m.set.rules; this.g = groundOf(this.R, m.set.seats.filter(s => !s.sit).length); const l = kitsOf(this.R); for (const f of m.all) this.gun.set(f.slot, l[f.bot ? (f.slot * 7 + 3) % l.length : 0]!); }
@@ -20,7 +21,7 @@ export class Duel {
     const y = this.w.land(x, z) + 0.02, yaw = Math.atan2(this.g.x - x, this.g.z - z); Object.assign(f, { dead: false, knocked: false, khp: 0, hp: HP, over: 0, boost: 0, x, y, z, yaw, vx: 0, vz: 0, f: 0, past: [], at: 0, use: null, job: null, car: -1, abUntil: 0, slack: 0, place: 0, by: -1, wait: 0, reloadSlot: -1 }); f.hurt.fill(0); this.back.delete(f.slot); this.safe.set(f.slot, now + DUEL.safe); this.set.set(f.slot, { x, z, t: now }); this.equip(f); this.m.say(['in', f.slot, +x.toFixed(2), +y.toFixed(2), +z.toFixed(2), +yaw.toFixed(2)]); this.m.show(f); this.m.outfit(f);
   }
   private equip(f: Fighter) {
-    const k = this.gun.get(f.slot)!, d = GUNS[k], bombs = !this.R.heads && (this.R.guns === 'all' || this.R.guns === 'same'), fit = d.fits?.includes('x4') && (d.k === 'sniper' || d.k === 'marksman') ? ['x4'] : d.fits?.includes('reddot') ? ['reddot'] : []; f.guns = [null, null, null, { k: 'knife', ammo: 0, fit: [] }]; f.items = { bandage: 3, medkit: 1, ...(bombs && { frag: 1, smoke: 1 }), ...((this.R.gen ?? 1) >= 5 && this.R.walls && { wall: this.R.walls }) }; const slot = d.k === 'melee' ? 3 : d.k === 'pistol' ? 2 : 0; f.guns[slot] = { k, ammo: d.mag ?? 0, fit: fit.filter(x => FITS[x]) }; f.cur = slot; if (d.ammo) f.items[d.ammo] = d.mag * 5; if (slot === 0 && this.R.guns !== 'snipers') { f.guns[2] = { k: 'p9', ammo: GUNS.p9.mag, fit: [] }; f.items.a9 = (f.items.a9 ?? 0) + 45; } f.vest = [2, VEST[2]!]; f.helm = this.R.heads ? [0, 0] : [2, HELM[2]!]; f.bag = 0; f.metal = 0;
+    const k = this.gun.get(f.slot)!, d = GUNS[k], bombs = !this.R.heads && (this.R.guns === 'all' || this.R.guns === 'same'), fit = d.fits?.includes('x4') && (d.k === 'sniper' || d.k === 'marksman') ? ['x4'] : d.fits?.includes('reddot') ? ['reddot'] : []; f.guns = [null, null, null, { k: 'knife', ammo: 0, fit: [] }]; f.items = { bandage: 3, medkit: 1, ...(bombs && { frag: 1, smoke: 1 }), ...((this.R.gen ?? 1) >= 5 && this.R.walls && { wall: this.R.walls }) }; const slot = d.k === 'melee' ? 3 : d.k === 'pistol' ? 2 : 0; f.guns[slot] = { k, ammo: d.mag ?? 0, fit: fit.filter(x => FITS[x]) }; f.cur = slot; if (d.ammo) f.items[d.ammo] = d.mag * 5; if (slot === 0 && this.R.guns !== 'snipers') { f.guns[2] = { k: 'p9', ammo: GUNS.p9.mag, fit: [] }; f.items.a9 = (f.items.a9 ?? 0) + 45; } f.vest = [2, VEST[2]!]; f.helm = this.R.heads ? [0, 0] : [2, HELM[2]!]; f.bag = 0; f.metal = 0; if (isBera(this.R)) { f.guns[3] = null; f.vest = [1, VEST[1]!]; f.helm = [0, 0]; }
   }
   /** somebody chooses his gun: now while he stands in the base, otherwise for the next time */
   pick(f: Fighter, k: unknown, now: number) { if (!kitsOf(this.R).includes(k as GunId)) return; this.gun.set(f.slot, k as GunId); if (!f.dead && (this.s.ph === 'ready' || ((this.safe.get(f.slot) ?? 0) > now && this.home(f)))) { this.equip(f); this.m.show(f); this.m.outfit(f); } }
@@ -43,7 +44,7 @@ export class Duel {
     if (s.ph === 'fight') { if (this.rounds) { if (t >= s.end) this.look(now, true); return; } for (const [i, at] of this.back) if (now >= at) { const f = this.m.at(i); this.back.delete(i); if (f?.dead) this.put(f, now); } if (t >= s.end) this.m.finish(now, s.a === s.b ? -1 : s.a > s.b ? 0 : 1); return; }
     if (t < s.end) return; if (s.ph === 'ready') { s.ph = 'fight'; s.end = t + (this.rounds ? DUEL.round : this.R.mins * 60_000); return this.tell(); }
     // after a round: is it won, or has it become too long?
-    if (Math.max(s.a, s.b) >= this.R.goal || s.round >= this.R.goal * 2 + 2) return this.m.finish(now, s.a === s.b ? -1 : s.a > s.b ? 0 : 1); s.round++; s.swap = !s.swap; s.ph = 'ready'; s.end = t + DUEL.ready; this.m.sweep(); for (const f of this.m.all) if (!f.sit) this.put(f, now); this.tell();
+    if (Math.max(s.a, s.b) >= this.R.goal || s.round >= this.R.goal * 2 + 2) return this.m.finish(now, s.a === s.b ? -1 : s.a > s.b ? 0 : 1); s.round++; s.swap = isBera(this.R) ? Math.floor((s.round - 1) / 3) % 2 === 1 : !s.swap; s.ph = 'ready'; s.end = t + DUEL.ready; this.m.sweep(); for (const f of this.m.all) if (!f.sit) this.put(f, now); this.tell();
   }
 }
 export { duelled };

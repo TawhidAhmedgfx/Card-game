@@ -1,5 +1,10 @@
 /* Dead Zone has its own look: river-mud dark, turmeric yellow, crystal teal. Corners are cut like tin plate, not rounded like the card tables. */
 [data-dz] { --bg: #14191a; --s1: #1e2526; --s2: #2b3435; --line: #3b4647; --ink: #f6f1e4; --mute: #a9b0a6; --acc: #ffc531; --on: #221700; --hot: #ff6a3c; --r: 8px; --rk: 8px; --teal: #36d6c3; --bad: #ff5a48; color-scheme: dark; background: var(--bg); color: var(--ink); }
+/* Call Off Bera: straight corners, burnt orange, warm black */
+[data-dz][data-cob] { --bg: #1d1712; --s1: #26201a; --s2: #342c24; --line: #4b4036; --ink: #fff; --mute: #b9b0a6; --acc: #ff7a1f; --on: #1d0c00; --r: 3px; --rk: 3px; background: var(--bg); }
+[data-dz][data-cob] .cut { clip-path: none; }
+[data-dz][data-cob] [role=dialog] { background: rgb(26 21 17 / .97); }
+[data-dz][data-cob] .plate { background: rgb(22 18 15 / .66); }
 [data-dz] .cut { clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 [data-dz] .plate { background: rgb(16 20 20 / .58); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); }
 [data-dz] .shade { text-shadow: 0 1px 2px rgb(0 0 0 / .75), 0 0 1px rgb(0 0 0 / .6); }
