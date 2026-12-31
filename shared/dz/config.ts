@@ -131,6 +131,12 @@ export const DUEL = { first: 14_000, ready: 9000, round: 120_000, pause: 5000, b
 export const KITS: Record<'all' | 'pistols' | 'snipers' | 'melee', GunId[]> = { all: ['ak', 'm4', 'mp', 'uz', 'shot', 'dmr', 'sniper', 'lmg'], pistols: ['p9', 'p45'], snipers: ['sniper', 'dmr'], melee: ['da', 'knife', 'lathi'] };
 /** which world a match is played in: '' is the town */
 export const groundOfRules = (r: { mode?: Mode; place?: PlaceId }): GroundId | '' => duelled(r) && GROUNDS.includes(r.place as GroundId) ? r.place as GroundId : ''; export const worldFile = (g: GroundId | '', n: string) => g ? `${g}/${n}` : n;
+/** Quick match on a small ground: five against five, strangers and bots fill both teams. A party is at most five; everything else is the same for everybody, so all who search find each other. Any other party plays in the town. */
+/** the bots on the small grounds are called first by the names Tawhid chose for them */
+export const CREW = ['সিয়াম', 'আলফাত', 'তাওহীদ', 'হাসিবুর', 'রোহান', 'রাকিব'];
+export const FIVE = 5, squadRules = (r: Rules): Rules => groundOfRules(r) ? { ...RULES, gen: r.gen, mission: 'classic', zombies: false, mode: r.mode, place: r.place, side: FIVE, goal: r.mode === 'fight' ? 40 : 4 } : { ...r, mode: 'all' };
+/** beats a second of the referee: more often on a small ground, where everybody sees everybody */
+export const beatOf = (r: { mode?: Mode; place?: PlaceId }) => groundOfRules(r) ? 20 : TICK;
 export const duelled = (r: { mode?: Mode }) => r.mode === 'rounds' || r.mode === 'fight';
 /** A full day: 11 minutes of light, 9 of night. soon: so long after the start the sun sets or rises. rain: how often a match gets some; blend: it comes and goes in so many ms. see: how far guards and bots see at night, as part of the day. */
 export const CLOCK = { day: 660_000, night: 540_000, soon: [70_000, 330_000] as [number, number], rain: 0.4, blend: 22_000, see: 0.5, torch: 0.85, /** brightness slider, for everybody the same */ bright: [80, 135] as [number, number] };

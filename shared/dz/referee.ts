@@ -1,5 +1,5 @@
 // One match of Dead Zone in the phone of the host, for people in the same hotspot. Does what server/src/arena.ts does on the internet, and can stand still while the host is away.
-import { TICK, type Rules } from './config'; import { Match, type Row, type Setup, type Tell } from './match'; import { pack, pick, unpack } from './wire'; import type { World } from './world';
+import { beatOf, type Rules } from './config'; import { Match, type Row, type Setup, type Tell } from './match'; import { pack, pick, unpack } from './wire'; import type { World } from './world';
 
 export interface Opening extends Setup { tickets: Record<string, number> }
 /** the end of a line to one phone. The own phone has one too, without a wire. */
@@ -12,7 +12,7 @@ export class Referee {
   constructor(readonly set: Opening, private done: (rows: Row[], rules: Rules) => void) {}
   now() { return (this.held || Date.now()) - this.lost; }
   /** the phone of the host has loaded the town: now it can begin */
-  begin(w: World) { if (this.m || this.ended) return; const now = this.now(); this.m = new Match({ id: this.set.id, seed: this.set.seed, rules: this.set.rules, seats: this.set.seats }, w, now); for (const s of this.set.seats) if (!s.bot) this.seen.set(s.slot, now + 90_000); this.timer = setInterval(() => this.beat(), 1000 / TICK); const l = this.early; this.early = []; for (const [e, k, own] of l) this.enter(e, k, own); }
+  begin(w: World) { if (this.m || this.ended) return; const now = this.now(); this.m = new Match({ id: this.set.id, seed: this.set.seed, rules: this.set.rules, seats: this.set.seats }, w, now); for (const s of this.set.seats) if (!s.bot) this.seen.set(s.slot, now + 90_000); this.timer = setInterval(() => this.beat(), 1000 / beatOf(this.set.rules)); const l = this.early; this.early = []; for (const [e, k, own] of l) this.enter(e, k, own); }
   enter(e: End, ticket: string, own = false) {
     const slot = this.set.tickets[ticket], f = slot === undefined ? null : this.m?.at(slot); if (this.ended || slot === undefined || (this.m && !f?.here)) { e.send(`{"gone":"${this.ended ? 'over' : 'no'}"}`); e.close(); return; }
     if (!this.m) { this.early.push([e, ticket, own]); return; } for (const [old, l] of this.lines) if (l.slot === slot) { this.lines.delete(old); old.close(); }
@@ -35,9 +35,9 @@ export class Referee {
     for (const t of x.tells.slice(0, 120)) { if (t[0] === 'ping?') { this.give(e, pack(now, [], [['pong']])); continue; } if (this.held) continue; if (t[0] === 'eye') { const q = Number(t[1]); if (m.at(l.slot)?.dead && m.at(q)) l.eye = q; continue; } try { m.tell(l.slot, t, now); } catch (err) { console.error('referee', t[0], err); } }
   }
   /** A phone that is busy drawing hardly lets its clocks tick: then every picture sees to it that the match goes on. */
-  nudge() { if (this.m && Date.now() - this.last > 1150 / TICK) this.beat(); }
+  nudge() { if (this.m && Date.now() - this.last > 1150 / beatOf(this.set.rules)) this.beat(); }
   private last = 0; private beat() {
-    const m = this.m; if (!m) return; this.last = Date.now(); if (this.held) { const left = AWAY_MS - (Date.now() - this.held); if (left <= 0) this.stop(); else if (this.n++ % TICK === 0) for (const e of [...this.lines.keys()]) this.halt(e); return; }
+    const m = this.m; if (!m) return; this.last = Date.now(); if (this.held) { const left = AWAY_MS - (Date.now() - this.held); if (left <= 0) this.stop(); else if (this.n++ % beatOf(this.set.rules) === 0) for (const e of [...this.lines.keys()]) this.halt(e); return; }
     const now = this.now(); this.n++; if (!m.over) { try { m.tick(now); } catch (e) { console.error('referee tick', e); } for (const f of m.all) if (!f.bot && f.here && now - (this.seen.get(f.slot) ?? now) > LOST_MS) m.leave(f.slot, now); }
     const box = m.box; m.box = []; const poses = m.over ? [] : m.poses(now);
     for (const [e, l] of [...this.lines]) {

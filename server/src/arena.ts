@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { groundOfRules, TICK, worldFile, type GroundId } from '../../shared/dz/config';
+import { beatOf, groundOfRules, worldFile, type GroundId } from '../../shared/dz/config';
 import { Match, type Row, type Setup, type Tell } from '../../shared/dz/match';
 import { pack, pick, unpack } from '../../shared/dz/wire';
 import { World, type Head } from '../../shared/dz/world';
@@ -25,7 +25,7 @@ export class Arena extends DurableObject<Env> {
   open(o: Opening) { return this.opening ??= this.start(o); }
   private async start(o: Opening) {
     const w = await town(this.env, groundOfRules(o.rules)), now = Date.now(); this.set = o; this.m = new Match({ id: o.id, seed: o.seed, rules: o.rules, seats: o.seats }, w, now);
-    for (const s of o.seats) if (!s.bot) this.seen.set(s.slot, now + 40_000); this.timer = setInterval(() => void this.beat(), 1000 / TICK);
+    for (const s of o.seats) if (!s.bot) this.seen.set(s.slot, now + 40_000); this.timer = setInterval(() => void this.beat(), 1000 / beatOf(o.rules));
   }
   /** The owner of the app or the host ends it early. */
   stop() { this.m?.finish(Date.now(), -1); }
