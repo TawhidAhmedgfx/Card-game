@@ -1,6 +1,6 @@
 /** Builds the town and writes it raw, for the light baker and the packer. Run: npx esbuild … (see tools/dz/town/make.sh) */
 import { writeFileSync, mkdirSync } from 'node:fs'; import layers from '../../../shared/dz/layers.json';
-import { join, chunks, props, placed, wires, solids, doors, panes, spots, trees, lamps, LAY } from './kit'; import { build, height, paint, roads, TREES } from './layout';
+import { join, chunks, props, placed, wires, solids, doors, panes, spots, trees, lamps, LAY } from './kit'; const { build, height, paint, roads, TREES } = process.env.DZ_MAP ? await import('./arenas') : await import('./layout');
 const OUT = process.argv[2] ?? '/home/claude/dz/town'; mkdirSync(OUT, { recursive: true }); const t0 = Date.now(); build();
 const f32 = (n: string, a: number[] | Float32Array) => writeFileSync(`${OUT}/${n}.f32`, a instanceof Float32Array ? a : new Float32Array(a)), u32 = (n: string, a: number[]) => writeFileSync(`${OUT}/${n}.u32`, new Uint32Array(a));
 const base = join(); let V = 0, I = 0, J = 0, K = 0; const C = [...chunks.entries(), ...[...props.entries()].map(([k, p]) => ['p:' + k, p.chunk] as const)], head: { key: string; v: number; nv: number; i: number; ni: number; j: number; nj: number; k: number; nk: number }[] = []; for (const [key, c] of C) { head.push({ key, v: V, nv: c.p.length / 3, i: I, ni: c.i.length, j: J, nj: c.j.length, k: K, nk: c.k.length }); V += c.p.length / 3; I += c.i.length; J += c.j.length; K += c.k.length; }

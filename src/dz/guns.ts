@@ -1,5 +1,5 @@
 import { LIGHT, lightBy, ONE, ONE_LIGHT } from './lite'; import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, MeshStandardMaterial, Sphere, Vector3, Vector4, type Material } from 'three';
-import { open } from './pack';
+import { open, onGround } from './pack';
 import { Q } from './quality';
 
 /** Weapons and fittings. Gun space: grip at the origin, +Z along the barrel. Parts that move (mag, bolt, pin) are meshes of their own. */
@@ -12,8 +12,13 @@ export const gunMeta = (n: string) => head![n]!.meta;
 /** Bare metal shows at the edges; wood gets a grain, plastic a fine roughness. All without pictures. */
 const uLit = ONE;
 export function gunMaterial() {
-  const old = mats[+Q.pbr]; if (old) return old; const m = Q.pbr ? new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 }) : new MeshLambertMaterial({ vertexColors: true });
-  if (!Q.pbr) { m.onBeforeCompile = s => { s.uniforms.uLit = uLit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uLit; attribute vec4 surf; attribute float wear;').replace(LIGHT, `${ONE_LIGHT} { vec3 c = pow(vColor.rgb, vec3(2.2)); float kind = surf.z * 255. / 60.; vColor.rgb = kind < .5 ? mix(c, vec3(.42, .42, .43), wear * .4 * step(surf.y, .95)) : c * (1. + .15 * wear); /* bright metal mirrors the sky */ dzSky *= 1. + surf.y * .5; }`); }; m.customProgramCacheKey = () => 'gunl'; return mats[0] = m; }
+  const old = mats[Q.pbr ? 1 : onGround() ? 2 : 0]; if (old) return old; const m = Q.pbr ? new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 }) : new MeshLambertMaterial({ vertexColors: true });
+  if (!Q.pbr) { const real = !!onGround(); m.onBeforeCompile = s => { s.uniforms.uLit = uLit; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec4 uLit; attribute vec4 surf; attribute float wear;${real ? ' uniform vec3 dzSunC; varying vec3 vGun, vShine; varying vec2 vKind;' : ''}`)
+      .replace(LIGHT, `${ONE_LIGHT} { vec3 c = pow(vColor.rgb, vec3(2.2)); float kind = surf.z * 255. / 60.; ${real ? `c *= kind < .5 ? .15 : kind < 1.5 ? .5 : .4; ` : ''}vColor.rgb = kind < .5 ? mix(c, vec3(${real ? '.16, .16, .165' : '.42, .42, .43'}), wear * .4 * step(surf.y, .95)) : c * (1. + .15 * wear); /* bright metal mirrors the sky */ dzSky *= 1. + surf.y * .5;
+      ${real ? '/* gunmetal: the sun and the sky glide over it when it moves */ vGun = position * 1.2; vKind = vec2(kind, surf.x); vec3 e = normalize(vViewPosition), sun = normalize((viewMatrix * vec4(dzSunD, 0.)).xyz); float g = 1. - surf.x, f = pow(1. - max(dot(dzV, e), 0.), 4.), r = max(dot(reflect(-e, dzV), sun), 0.); vShine = dzSunC * uLit.y * pow(r, 10. + 50. * g) * (.10 + .5 * g) * (kind < .5 ? 1. : .3) + vec3(.55, .62, .72) * uLit.x * (.02 + .26 * f + .06 * smoothstep(.1, .9, reflect(-e, dzV).y)) * (kind < .5 ? .75 : .22);' : ''} }`);
+      if (real) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGun, vShine; varying vec2 vKind; float h1(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); } float n1(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n{ float near = 1. - smoothstep(1.2, 3., vViewPosition.z); if (near > 0.) { float a = n1(vGun * 60.), k; if (vKind.x > .5 && vKind.x < 1.5) k = .55 + .9 * n1(vec3(vGun.x * 190., vGun.y * 300., vGun.z * 14.)) * (.7 + .6 * a); else k = .80 + .28 * a + .14 * n1(vGun * 520.); diffuseColor.rgb *= mix(1., k, near); } totalEmissiveRadiance += vShine * RECIPROCAL_PI; }`); };
+    m.customProgramCacheKey = () => real ? 'gunr' : 'gunl'; return mats[real ? 2 : 0] = m; }
   m.onBeforeCompile = s => { s.uniforms.uLit = uLit;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 surf; attribute float wear; varying vec4 vS; varying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = vec4(surf.xyz, wear); vG = position * 1.2;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>

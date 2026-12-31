@@ -1,5 +1,5 @@
 import { hyp } from './num'; import { LIGHT, ONE_LIGHT } from './lite'; import { BackSide, BufferAttribute, BufferGeometry, Color, DataTexture, DetachedBindMode, DoubleSide, FloatType, FrontSide, Group, InterleavedBufferAttribute, Matrix4, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, ShaderChunk, Skeleton, SkinnedMesh, Sphere, Vector2, Vector3, Vector4, type IUniform, type Material, type Object3D, type Texture } from 'three';
-import { open, texture } from './pack';
+import { open, texture, onGround } from './pack';
 import { B, Body, N, Pose, REST } from './motion';
 import { AO, AO_PARS } from './ao'; import { fine, FINER, LEATHER, WEAVE } from './town'; import { Q } from './quality';
 import { wear } from './wear';
@@ -49,7 +49,7 @@ function tuck(low: Part, top: string): Tuck {
   }
   const o = { pos: new BufferAttribute(pos, 4, true), ji: new BufferAttribute(ji, 4), wt: new BufferAttribute(wt, 4, true), gone }; tucks.set(key, o); return o;
 }
-const picture = (n: string) => { let t = pics.get(n); if (!t) { t = texture(`people9/${n}.ktx2`).catch(e => { console.error(e); return null; }); pics.set(n, t); } return t; };
+const picture = (q: string) => { const n = `${onGround() ? 'photo' : 'people9'}/${q}`; let t = pics.get(n); if (!t) { t = texture(`${n}.ktx2`).catch(e => { console.error(e); return null; }); pics.set(n, t); } return t; };
 
 /** fetches the pictures of these people before they are shown */
 export const preload = (l: Look[]) => { const t = new Set<string>(); for (const k of l) for (const n of [`body:${k.top}`, `body:${k.bottom}`, `head:${k.face}`, `hair:${k.face}`, ...(k.gear ?? []).map(g => `gear:${g}`)]) { const p = parts!.get(n); if (p) { t.add(`${p.t}.c`); if (Q.normals && p.k !== 'hair') t.add(`${p.t}.n`); } } return Promise.all([...t].map(picture)); };

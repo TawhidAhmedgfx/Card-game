@@ -1,9 +1,11 @@
 import { isPc } from '../native'; import { Camera, CompressedArrayTexture, CompressedTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, LoadingManager, Mesh, PlaneGeometry, RawShaderMaterial, RepeatWrapping, WebGLArrayRenderTarget, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality'; import { worldFile, type GroundId } from '../../shared/dz/config';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
 type Names = { [name: string]: [size: number, hash: string] }; export type Files = { v: string; total: number; files: Names; /** only for High and Ultra */ extra?: { total: number; files: Names }; /** music, fetched after everything else */ songs?: { total: number; files: Names } };
 const SHELF = 'deadzone';
+/** the small ground that is being played, '' in the town: walls, lanes, houses and soil then come from its own folder */
+let ground: GroundId | '' = ''; export const setGround = (g: GroundId | '') => { ground = g; }; export const onGround = () => ground; export const of = (own: string, town: string) => ground ? worldFile(ground, own) : town;
 let base = '', list: Files | null = null, ktx: KTX2Loader | null = null;
 const ready = new Map<string, ArrayBuffer>();
 export const setBase = (server: string) => { base = `${server}/dz`; };

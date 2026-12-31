@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { TICK } from '../../shared/dz/config';
+import { groundOfRules, TICK, worldFile, type GroundId } from '../../shared/dz/config';
 import { Match, type Row, type Setup, type Tell } from '../../shared/dz/match';
 import { pack, pick, unpack } from '../../shared/dz/wire';
 import { World, type Head } from '../../shared/dz/world';
@@ -9,8 +9,8 @@ export interface Opening extends Setup { tickets: Record<string, number>; chat: 
 interface Line { slot: number; n: number; since: number; eye: number; mates: Set<number> }
 const LOST_MS = 45_000;
 /** The town as the referee knows it: walls, floors, doors. The same file the phones use. A match changes doors and glass, so each gets its own copy. */
-async function town(env: Env) {
-  const r = await env.ASSETS.fetch(new Request('https://plaxo/dz/world.bin.gz')); if (!r.ok || !r.body) throw new Error(`world ${r.status}`); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Head; return new World(head, b, 4 + n);
+async function town(env: Env, g: GroundId | '' = '') {
+  const r = await env.ASSETS.fetch(new Request(`https://plaxo/dz/${worldFile(g, 'world.bin.gz')}`)); if (!r.ok || !r.body) throw new Error(`world ${r.status}`); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Head; return new World(head, b, 4 + n);
 }
 /** The part of the world from which a match reaches these people fastest. Bangladesh and its neighbours: Singapore. */
 export function nearTo(continent?: string, country?: string): DurableObjectLocationHint {
@@ -24,7 +24,7 @@ export class Arena extends DurableObject<Env> {
   private m: Match | null = null; private set: Opening | null = null; private lines = new Map<WebSocket, Line>(); private timer: ReturnType<typeof setInterval> | null = null; private seen = new Map<number, number>(); private ended = 0; private n = 0; private heard = 0; private opening: Promise<void> | null = null;
   open(o: Opening) { return this.opening ??= this.start(o); }
   private async start(o: Opening) {
-    const w = await town(this.env), now = Date.now(); this.set = o; this.m = new Match({ id: o.id, seed: o.seed, rules: o.rules, seats: o.seats }, w, now);
+    const w = await town(this.env, groundOfRules(o.rules)), now = Date.now(); this.set = o; this.m = new Match({ id: o.id, seed: o.seed, rules: o.rules, seats: o.seats }, w, now);
     for (const s of o.seats) if (!s.bot) this.seen.set(s.slot, now + 40_000); this.timer = setInterval(() => void this.beat(), 1000 / TICK);
   }
   /** The owner of the app or the host ends it early. */

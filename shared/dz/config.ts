@@ -1,7 +1,7 @@
 /** Every number of Dead Zone in one place: health, weapons, bombs, food, armour, zone, missions, levels, people. */
 export type L2 = { bn: string; en: string }; const L = (bn: string, en: string): L2 => ({ bn, en });
 /** The world a match is made of. The server takes the newest one that every phone in the match knows, so a phone that has not been updated yet sees the same things as all others. 1: up to 3.1, 2: rice, full fridges */
-export const GENS = ['3.2.0', '3.3.0', '3.4.0', '3.6.0', '3.7.0'], GEN = GENS.length + 1;
+export const GENS = ['3.2.0', '3.3.0', '3.4.0', '3.6.0', '3.7.0', '4.0.0'], GEN = GENS.length + 1;
 /** the referee speaks so many times a second */
 export const HP = 200, TICK = 12, MAX = 50, KNOCK_HP = 100, REVIVE_MS = 5000, STEAL_MS = 5000, REACH = 2.6, PICK = 2.4;
 /** On foot, metres a second. fight: while shooting or aiming. quick: how fast the legs reach the wanted speed (13 took a quarter of a second, 30 takes a tenth). */
@@ -112,19 +112,25 @@ export const MISSIONS: Record<MissionId, { n: L2; d: L2; fighters: number; pve?:
 export const PIECES = 10, WAVES = 8, BOMB_SITES = 3, DEFUSE_MS = 7000, BOMB_TIME = 420_000;
 // ---- two teams ----
 /** all: everybody for his team, as in the big match. rounds: nobody comes back, sides change. fight: back after five seconds. last: the big match, but only two teams */
-export type Mode = 'all' | 'rounds' | 'fight' | 'last'; export type PlaceId = 'bazar' | 'thana' | 'bus' | 'para' | 'school' | 'gram';
+export type Mode = 'all' | 'rounds' | 'fight' | 'last'; export type PlaceId = 'bazar' | 'thana' | 'bus' | 'para' | 'school' | 'gram' | GroundId;
+/** Grounds that are a small world of their own, with files of their own in dzpack/<name>/ (tools/dz/town/arenas.ts). Since 4.0. */
+export type GroundId = 'bhutto' | 'filter' | 'palan'; export const GROUNDS: GroundId[] = ['bhutto', 'filter', 'palan'];
 /** Small places cut out of the town, for up to 6, 12 and 20 people: radius, middle, the two bases. The bases are equally far from the middle, have room for ten and do not see each other (test/duel.test.ts). */
+/** a small ground is the same for any number of people */ const same = <X,>(x: X) => [x, x, x];
 export const PLACES: Record<PlaceId, { n: L2; at: [r: number, x: number, z: number, ax: number, az: number, bx: number, bz: number][] }> = {
   bazar: { n: L('বাজার', 'Bazaar'), at: [[32,-10,50,-18.7,74,-1.8,25.9],[44,-10,50,27.5,50,-47.5,50.8],[60,-10,50,3.3,101.8,-24.4,-1.5]] },
   thana: { n: L('থানা', 'Police station'), at: [[32,-42,-88,-16.5,-88,-67.5,-87.4],[44,-42,-88,-13.8,-63.3,-70.7,-112.1],[60,-42,-88,5.5,-63.3,-90,-111.7]] },
   bus: { n: L('বাসস্ট্যান্ড', 'Bus stand'), at: [[32,-92,-78,-69.4,-66.2,-114.9,-89.3],[44,-92,-78,-58.7,-60.7,-125.6,-94.6],[60,-92,-78,-66.8,-30.8,-118.2,-124.6]] },
   para: { n: L('পুরান পাড়া', 'Old quarter'), at: [[32,105,68,124.2,84.8,85.5,51.6],[44,105,68,138.3,85.3,71.4,51.4],[60,105,60,124.4,109.9,84.5,10.6]] },
   school: { n: L('স্কুল', 'School'), at: [[32,-118,-212,-94.1,-203,-142.1,-220.5],[44,-118,-212,-82.9,-198.8,-150.5,-223.5],[60,-118,-212,-67.9,-193.2,-168.5,-229.8]] },
-  gram: { n: L('গ্রাম', 'Village'), at: [[32,-345,280,-363.8,297.2,-324.6,264.7],[44,-345,280,-316.8,304.7,-373.7,255.9],[60,-345,280,-304.8,315.3,-386,245.6]] } };
+  gram: { n: L('গ্রাম', 'Village'), at: [[32,-345,280,-363.8,297.2,-324.6,264.7],[44,-345,280,-316.8,304.7,-373.7,255.9],[60,-345,280,-304.8,315.3,-386,245.6]] },
+  bhutto: { n: L('ভুট্টর স্কুল মাঠ', "Bhuttor's school field"), at: same([62,0,0,37.1,19.7,-37.1,-19.7]) }, filter: { n: L('ফিলটার', 'Filter'), at: same([76,0,0,-36.8,30.9,27.5,-39.3]) }, palan: { n: L('বড় পালান', 'Boro Palan'), at: same([54,0,0,34,24.7,-34,-24.7]) } };
 /** times in ms; base: radius in which one is safe, calm: so long in rounds; back: until one stands again; dps: outside the border */
 export const DUEL = { first: 14_000, ready: 9000, round: 120_000, pause: 5000, back: 5000, safe: 3000, calm: 12_000, base: 6.5, dps: 16, most: 10, sizes: [1, 2, 3, 4, 5, 6, 8, 10], rounds: [2, 3, 4, 6, 8], kills: [20, 30, 40, 60, 80], mins: [5, 10, 15], hp: [100, 200, 300], xp: { minute: 5, kill: 2, win: 15, most: 70 }, colors: ['#e5483b', '#3d8bff'], cloth: [0xb3261e, 0x1f4fa8], names: [L('লাল দল', 'Red team'), L('নীল দল', 'Blue team')] };
 /** what one may choose for rounds and fight */
 export const KITS: Record<'all' | 'pistols' | 'snipers' | 'melee', GunId[]> = { all: ['ak', 'm4', 'mp', 'uz', 'shot', 'dmr', 'sniper', 'lmg'], pistols: ['p9', 'p45'], snipers: ['sniper', 'dmr'], melee: ['da', 'knife', 'lathi'] };
+/** which world a match is played in: '' is the town */
+export const groundOfRules = (r: { mode?: Mode; place?: PlaceId }): GroundId | '' => duelled(r) && GROUNDS.includes(r.place as GroundId) ? r.place as GroundId : ''; export const worldFile = (g: GroundId | '', n: string) => g ? `${g}/${n}` : n;
 export const duelled = (r: { mode?: Mode }) => r.mode === 'rounds' || r.mode === 'fight';
 /** A full day: 11 minutes of light, 9 of night. soon: so long after the start the sun sets or rises. rain: how often a match gets some; blend: it comes and goes in so many ms. see: how far guards and bots see at night, as part of the day. */
 export const CLOCK = { day: 660_000, night: 540_000, soon: [70_000, 330_000] as [number, number], rain: 0.4, blend: 22_000, see: 0.5, torch: 0.85, /** brightness slider, for everybody the same */ bright: [80, 135] as [number, number] };
