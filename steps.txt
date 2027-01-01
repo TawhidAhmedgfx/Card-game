@@ -1,0 +1,216 @@
++ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
++ sudo tee /etc/udev/rules.d/99-kvm4all.rules
++ sudo udevadm control --reload-rules
++ sudo udevadm trigger --name-match=kvm
++ export ANDROID_AVD_HOME=/home/runner/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.android/avd
++ mkdir -p /home/runner/.android/avd
++ export PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/opt/hostedtoolcache/node/22.24.0/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/opt/hostedtoolcache/node/22.24.0/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ yes
++ sdkmanager emulator platform-tools 'system-images;android-35;google_apis;x86_64'
+yes: standard output: Broken pipe
++ echo no
++ avdmanager create avd -n t -k 'system-images;android-35;google_apis;x86_64' -d pixel_5 --force
++ tail -3
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++ timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
++ nohup emulator -avd t -no-window -gpu swangle_indirect -no-snapshot -no-boot-anim -memory 4096 -cores 4 -camera-front emulated -camera-back none
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
++ sleep 40
++ adb shell settings put global window_animation_scale 0
++ adb shell settings put global transition_animation_scale 0
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ adb shell locksettings set-disabled true
+Lock screen disabled set to true
++ adb shell input keyevent 82
++ adb reverse tcp:8787 tcp:8787
+8787
++ adb reverse tcp:8788 tcp:8788
+8788
++ adb shell mkdir -p /sdcard/Pictures
++ adb push test/photo.jpg /sdcard/Pictures/photo.jpg
+test/photo.jpg: 1 file pushed, 0 skipped. 178.3 MB/s (33075 bytes in 0.000s)
++ adb shell content call --uri content://media --method scan_volume --arg external_primary
+Result: Bundle[{}]
++ adb install -r -g app-old.apk
+Performing Streamed Install
+Success
++ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
++ npm i --no-save playwright@1
++ tail -2
+
+Run `npm audit` for details.
++ sleep 8
++ ONLY=
++ tee out/result.txt
++ timeout 3600 node test/android.mjs out
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+/sdcard/o.mp4: 1 file pulled, 0 skipped. 5.3 MB/s (242936 bytes in 0.043s)
+ok   app opens Chrome/124.0.6367.219
+ok   sign up with touch 
+ok   friend request is accepted by touch 
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   the new app over the version before: account, friends and settings stay 3.9.0 -> 4.3.0
+ok   page keeps clear of the status bar 49.5px
+ok   picture chooser opens 
+ok   picture is picked and cropped opened on pick 1
+ok   practice table opens upright and turns with the button 851x393, menu opened on tap 2, turned on tap 1
+ok   shuffle runs smoothly 5 frames a second on an emulator without a graphics card
+ok   a card is dragged to the table with a finger 
+ok   back button leaves the table and turns upright 
+ok   the phone itself may turn the screen too 
+      THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+ok   Dead Zone (low): opens, falls, the town is painted, closes files after 17889 ms, somebody stands in the square after 20838 ms, match after 35102 ms, 3 frames a second, 851x393, 225 MB of memory, Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)), error 0, 0% grey, 4068 colours
+      THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.
+ok   Dead Zone (medium): opens, falls, the town is painted, closes files after 5875 ms, somebody stands in the square after 22861 ms, match after 35334 ms, 3 frames a second, 851x393, 225 MB of memory, Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)), error 0, 0% grey, 5311 colours
+ok   background connection runs 
+ok   message notification while the app is closed 
+ok   tapping it opens that chat 
+ok   keyboard does not cover the message box 548 851 538
+ok   voice note is recorded on the phone and reaches the friend 5s 8674 bytes
+ok   still works after swiping the app away 
+ok   call rings while the app is closed 
+FAIL answering the call timed out: call is live 
+FAIL voice of the phone reaches a friend timed out: phone starts the voice link 
+ok   the app can be shared to other apps 
+ok   news still arrives when Android has closed the connection checked, 1 notices
+args: [-p, com.tawhidahmed.deadzone, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.deadzone"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.deadzone"
+data="android.intent.category.LAUNCHER"
+ok   Dead Zone is installed beside Plaxo and signs in with the same account 4.3.0
+args: [-p, com.tawhidahmed.deadzone, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.deadzone"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.deadzone"
+data="android.intent.category.LAUNCHER"
+ok   Dead Zone fetches its own update, Plaxo is not touched Dead Zone 9.0.0, Plaxo 4.3.0
+ok   Dead Zone alone: a practice match 1004 colours
+ok   an invitation comes from Dead Zone and opens it 
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   Plaxo is still signed in, and hands an invitation over to Dead Zone 
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   Dead Zone goes, Plaxo stays as it was 
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   hotspot: without internet the app opens and offers it 
+      home key 262 ms
+      away after 3275 ms
+      back after 0 ms
+ok   hotspot: this phone opens the room, a whole game of every card game callbridge 67 s, twentynine 174 s, marriage 52 s, rummy 42 s, teenpatti 178 s, bridge 56 s; asked who is there: {"n":"Tawhid","c":5,"mini":"data:image\/webp;base64,UklGRpgD
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+      home key 635 ms
+      away after 5141 ms
+      back after 0 ms
+ok   hotspot: a whole match of Dead Zone, two against two, this phone is the referee rounds won, score of Rakib 4, Tawhid 0, Ayon 0, Sadia 0
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   hotspot: this phone comes into the room of another one, loses the line and is back a whole game, once without line in between
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   hotspot: the results wait and go to the history with the next internet 8 results
+iptables: No chain/target/match by that name.
+      iptables -D OUTPUT -j HOT iptables: No chain/target/match by that name.
+
+ip6tables: No chain/target/match by that name.
+      ip6tables -D OUTPUT ! -o lo -j REJECT ip6tables: No chain/target/match by that name.
+
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+/sdcard/o.mp4: 1 file pulled, 0 skipped. 4.9 MB/s (226370 bytes in 0.044s)
+ok   new version is announced on Home and in a notification 
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   update installs over the app and nobody is signed out no question asked, now 9.0.0
+args: [-p, com.tawhidahmed.tashadda, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.tawhidahmed.tashadda"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.tawhidahmed.tashadda"
+data="android.intent.category.LAUNCHER"
+ok   the next update opens inside the app, without installing 8023 ms, 7 files, 2922143 bytes
+ok   a broken update heals itself still signed in
+iptables: Chain already exists.
+      iptables -N HOT iptables: Chain already exists.
+
+ok   a newer version comes from the phone of a friend, only with our mark refused with a wrong mark, taken with ours, no internet
+ok   no errors 
+
+2 FAILED
++ exit 1

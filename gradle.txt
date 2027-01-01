@@ -1,0 +1,145 @@
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: BuildType 'debug' is both debuggable and has 'isMinifyEnabled' set to true.
+All code optimizations and obfuscation are disabled for debuggable builds.
+WARNING: BuildType 'debug' is both debuggable and has 'isMinifyEnabled' set to true.
+All code optimizations and obfuscation are disabled for debuggable builds.
+
+> Task :app:packWeb
+> Task :app:preBuild
+> Task :app:preDeadzoneReleaseBuild
+> Task :app:mergeDeadzoneReleaseJniLibFolders
+> Task :app:mergeDeadzoneReleaseNativeLibs NO-SOURCE
+> Task :app:stripDeadzoneReleaseDebugSymbols NO-SOURCE
+> Task :app:extractDeadzoneReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeDeadzoneReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDeadzoneRelease
+> Task :app:checkDeadzoneReleaseDuplicateClasses
+> Task :app:checkDeadzoneReleaseAarMetadata
+> Task :app:processDeadzoneReleaseNavigationResources
+> Task :app:generateDeadzoneReleaseResValues
+> Task :app:compileDeadzoneReleaseNavigationResources
+> Task :app:mapDeadzoneReleaseSourceSetPaths
+> Task :app:generateDeadzoneReleaseResources
+> Task :app:packageDeadzoneReleaseResources
+> Task :app:createDeadzoneReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksDeadzoneRelease
+> Task :app:parseDeadzoneReleaseLocalResources
+> Task :app:mergeDeadzoneReleaseResources
+> Task :app:processDeadzoneReleaseMainManifest
+> Task :app:processDeadzoneReleaseManifest
+> Task :app:mergeDeadzoneReleaseArtProfile
+> Task :app:extractProguardFiles
+> Task :app:processDeadzoneReleaseJavaRes NO-SOURCE
+> Task :app:processDeadzoneReleaseManifestForPackage
+> Task :app:mergeDeadzoneReleaseStartupProfile
+> Task :app:mergeDeadzoneReleaseShaders
+> Task :app:compileDeadzoneReleaseShaders NO-SOURCE
+> Task :app:generateDeadzoneReleaseAssets UP-TO-DATE
+> Task :app:mergeDeadzoneReleaseAssets
+> Task :app:extractDeadzoneReleaseVersionControlInfo
+> Task :app:processDeadzoneReleaseResources
+> Task :app:collectDeadzoneReleaseDependencies
+> Task :app:compressDeadzoneReleaseAssets
+> Task :app:mergeDeadzoneReleaseJavaResource
+
+> Task :app:compileDeadzoneReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:mergeDeadzoneReleaseGeneratedProguardFiles
+> Task :app:expandDeadzoneReleaseArtProfileWildcards
+> Task :app:generateDeadzoneReleaseLintVitalReportModel
+> Task :app:sdkDeadzoneReleaseDependencyData
+> Task :app:writeDeadzoneReleaseAppMetadata
+> Task :app:writeDeadzoneReleaseSigningConfigVersions
+> Task :app:prePlaxoReleaseBuild
+> Task :app:mergePlaxoReleaseJniLibFolders
+> Task :app:mergePlaxoReleaseNativeLibs NO-SOURCE
+> Task :app:stripPlaxoReleaseDebugSymbols NO-SOURCE
+> Task :app:extractPlaxoReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergePlaxoReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:checkPlaxoReleaseDuplicateClasses
+> Task :app:javaPreCompilePlaxoRelease
+> Task :app:checkPlaxoReleaseAarMetadata
+> Task :app:processPlaxoReleaseNavigationResources
+> Task :app:compilePlaxoReleaseNavigationResources
+> Task :app:generatePlaxoReleaseResValues
+> Task :app:mapPlaxoReleaseSourceSetPaths
+> Task :app:generatePlaxoReleaseResources
+> Task :app:packagePlaxoReleaseResources
+> Task :app:parsePlaxoReleaseLocalResources
+> Task :app:createPlaxoReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksPlaxoRelease
+> Task :app:processPlaxoReleaseMainManifest
+> Task :app:processPlaxoReleaseManifest
+> Task :app:processPlaxoReleaseManifestForPackage
+> Task :app:mergePlaxoReleaseArtProfile
+> Task :app:processPlaxoReleaseJavaRes NO-SOURCE
+> Task :app:mergePlaxoReleaseResources
+> Task :app:mergePlaxoReleaseJavaResource
+> Task :app:mergePlaxoReleaseStartupProfile
+> Task :app:mergePlaxoReleaseShaders
+> Task :app:compilePlaxoReleaseShaders NO-SOURCE
+> Task :app:generatePlaxoReleaseAssets UP-TO-DATE
+> Task :app:mergePlaxoReleaseAssets
+> Task :app:processPlaxoReleaseResources
+> Task :app:compressPlaxoReleaseAssets
+
+> Task :app:compilePlaxoReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :app:mergePlaxoReleaseGeneratedProguardFiles
+> Task :app:extractPlaxoReleaseVersionControlInfo
+> Task :app:generatePlaxoReleaseLintVitalReportModel
+> Task :app:expandPlaxoReleaseArtProfileWildcards
+> Task :app:collectPlaxoReleaseDependencies
+> Task :app:sdkPlaxoReleaseDependencyData
+> Task :app:writePlaxoReleaseAppMetadata
+> Task :app:writePlaxoReleaseSigningConfigVersions
+> Task :app:lintVitalAnalyzePlaxoRelease
+> Task :app:lintVitalAnalyzeDeadzoneRelease
+> Task :app:lintVitalReportDeadzoneRelease
+> Task :app:lintVitalReportPlaxoRelease
+> Task :app:lintVitalDeadzoneRelease
+> Task :app:lintVitalPlaxoRelease
+> Task :app:minifyDeadzoneReleaseWithR8
+> Task :app:convertShrunkResourcesToBinaryDeadzoneRelease
+> Task :app:optimizeDeadzoneReleaseResources
+> Task :app:compileDeadzoneReleaseArtProfile
+> Task :app:packageDeadzoneRelease
+> Task :app:createDeadzoneReleaseApkListingFileRedirect
+> Task :app:assembleDeadzoneRelease
+> Task :app:minifyPlaxoReleaseWithR8
+> Task :app:compilePlaxoReleaseArtProfile
+> Task :app:convertShrunkResourcesToBinaryPlaxoRelease
+> Task :app:optimizePlaxoReleaseResources
+> Task :app:packagePlaxoRelease
+> Task :app:createPlaxoReleaseApkListingFileRedirect
+> Task :app:assemblePlaxoRelease
+> Task :app:assembleRelease
+
+[Incubating] Problems report is available at: file:///home/runner/work/Card-game/Card-game/android/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 51s
+86 actionable tasks: 86 executed

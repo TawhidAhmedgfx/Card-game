@@ -1,0 +1,345 @@
+Failed to load resource: net::ERR_CONNECTION_REFUSED https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json (after step 31)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED https://example.com/ (after step 31)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED http://localhost:8787/api/health (after step 31)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json?t=29979884 (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 32)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED http://localhost:8787/dz/list9.json (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json?t=29979894 (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json?t=29979894 (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+Failed to load resource: net::ERR_CONNECTION_REFUSED https://raw.githubusercontent.com/TawhidAhmedgfx/Card-game/main/app.json?t=29979896 (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 33)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-Dvz5l6OJ.js (after step 34)
+
+----
+
+Failed to load resource: the server responded with a status of 404 (Not Found) https://localhost/favicon.ico (after step 39)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
+
+----
+
+WebSocket connection to 'ws://localhost:8787/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED https://localhost/assets/index-DOP291ET.js (after step 40)
