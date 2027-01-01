@@ -246,6 +246,31 @@ The game borrows the kind of game (first person, five against five) from others,
 | Letters of the logo | [Saira Stencil One](https://fonts.google.com/specimen/Saira+Stencil+One) | OFL 1.1 |
 | The town, its signs, the light, the pictures of the menu | made for this game with `tools/bera/`, the people are those of Dead Zone (see above) | ours |
 
+## সুন্দর বন জঙ্গল (Sundor Bon Jungle, 4.3)
+
+The animals were changed here: fewer triangles, smaller pictures, only the movements that are needed; the coat of the deer is drawn in `src/bon/zoo.ts`, the black panther and the man-eater are the tiger in another colour.
+
+| What | Source | Licence |
+|---|---|---|
+| `dzpack/bon/beast/tiger.glb` | [Tiger attack eat v01](https://sketchfab.com/3d-models/0233b8f7235643d6ba0c1b911bc0325d) by [shahabahmed](https://sketchfab.com/shahabahmed) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/deer.glb` | [Walk Deer](https://sketchfab.com/3d-models/7d988ce63dae499297bc2c46007240f0) by [Eseyeyo](https://sketchfab.com/Eseyeyo) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/croc.glb` | [Crocodile](https://sketchfab.com/3d-models/978bf8d30a3b467bbf9681a5f5e35a8b) by [sevketkabatas6153](https://sketchfab.com/sevketkabatas6153) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/elephant.glb` | [Elephant CYCLE](https://sketchfab.com/3d-models/50e17ba5c2dc4e3d9ed0effc7d2f9fd5) by [exegetpro](https://sketchfab.com/exegetpro) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/rhino.glb` | [Gray Rhino](https://sketchfab.com/3d-models/7613d14a507b42f7b83a227e1dc772fa) by [Yapoco](https://sketchfab.com/Yapoco) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/bear.glb` | [Bear Walk Animation 🐻](https://sketchfab.com/3d-models/bb4cbf36165e47a2a1331be6a968c4f6) by [Nyilonelycompany](https://sketchfab.com/Nyilonelycompany) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/boar.glb` | [Wild Boar](https://sketchfab.com/3d-models/92abe05c0496475c8a9c325fbd8e9c37) by [jbnotjeebe](https://sketchfab.com/jbnotjeebe) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/cobra.glb` | [Snake](https://sketchfab.com/3d-models/c8ce54d20c8e4169b0a8f0975e90f254) by [Magnus_Furberg](https://sketchfab.com/Magnus_Furberg) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/lizard.glb` | [Lizard](https://sketchfab.com/3d-models/2405fa5c4338474ebb646a21aaf81f2d) by [Froggreen](https://sketchfab.com/Froggreen) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/bird.glb` | [Dove Bird Rigged](https://sketchfab.com/3d-models/6b91be2a28fb4404a2d57d5ca98bd4dc) by [FourthGreen](https://sketchfab.com/FourthGreen) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `dzpack/bon/beast/hunter.glb (friends)` | [Space Marine](https://sketchfab.com/3d-models/dfa2a517ab98403c8f5a2ef5f5c94160) by [alienkatgames](https://sketchfab.com/alienkatgames) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Weapons and arms | those of Call Off Bera, by DJMaesen, see above | CC BY 4.0 |
+| Soil, bark (forest_leaves_03, brown_mud_leaves_01, brown_mud_03, mud_forest, tree_bark_03, bark_willow_02, palm_tree_bark) | [Poly Haven](https://polyhaven.com/textures) | CC0 |
+| Small plants, stones, wood, crate (fern_02, shrub_sorrel_01, weed_plant_02, anthurium_botany_01, rock_moss_set_02, dead_tree_trunk, dead_tree_trunk_02, dry_branches_medium_01, wooden_military_crate) | [Poly Haven](https://polyhaven.com/models) | CC0 |
+| Single leaves (LeafSet005, LeafSet023, LeafSet024) | [ambientCG](https://ambientcg.com) | CC0 |
+| Sounds of the AK (single shots, burst, reload) | recorded file supplied by Tawhid | his |
+| Animals, jungle, river, hits, sniper: [263115](https://freesound.org/s/263115/), [571288](https://freesound.org/s/571288/), [811790](https://freesound.org/s/811790/), [439280](https://freesound.org/s/439280/), [527845](https://freesound.org/s/527845/), [507467](https://freesound.org/s/507467/), [819668](https://freesound.org/s/819668/), [763026](https://freesound.org/s/763026/), [439441](https://freesound.org/s/439441/), [825609](https://freesound.org/s/825609/), [675513](https://freesound.org/s/675513/), [233177](https://freesound.org/s/233177/), [352698](https://freesound.org/s/352698/), [842313](https://freesound.org/s/842313/), [696776](https://freesound.org/s/696776/), [569926](https://freesound.org/s/569926/), [350424](https://freesound.org/s/350424/), [553374](https://freesound.org/s/553374/), [540162](https://freesound.org/s/540162/), [252768](https://freesound.org/s/252768/), [241032](https://freesound.org/s/241032/), [532180](https://freesound.org/s/532180/), [423301](https://freesound.org/s/423301/), [504626](https://freesound.org/s/504626/), [442773](https://freesound.org/s/442773/), [209578](https://freesound.org/s/209578/), [441593](https://freesound.org/s/441593/), [479573](https://freesound.org/s/479573/), [548373](https://freesound.org/s/548373/), [514228](https://freesound.org/s/514228/) | [Freesound](https://freesound.org), cut and layered in `tools/bon/sounds.py` | CC0 |
+| Trees, palms, grass, land, water, sky, clouds, light, pictures of the menu | made for this game (`src/bon/`, `tools/bon/`) | ours |
+
 ## The rest of Plaxo
 
 | What | Source | Licence |

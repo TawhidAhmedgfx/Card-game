@@ -11,6 +11,8 @@ iPhone: open <https://card-game.tawhid9462006.workers.dev>. All of them use the 
 
 **Games in the card room:** Call Bridge, 29, Marriage, Rummy, Teen Patti, Bridge and Solitaire. All of them can be practised with bots and a tutor.
 
+**সুন্দর বন জঙ্গল (Sundor Bon Jungle, since 4.3):** hunting in a large jungle, alone, in twos or fours (room with a code). Hunt match: ten rounds, every one with more dangerous animals, money for guns and ammo. Jungle expedition: the whole jungle is open, five lists of animals, sudden attacks. 16 MB, fetched when it is opened for the first time; alone it needs no internet afterwards. How it works: `docs/jungle.md`.
+
 **কল অফ বেড়া (Call Off Bera, since 4.1):** a first person shooter, five against five on four grounds (বেড়া বাজার, ভুট্টর স্কুল মাঠ, ফিলটার, বড় পালান), another one in every round: search for opponents, rooms with a code, friends in the team, bots, hotspot, seven weapons, rounds or fight. A game of its own on the first page of Plaxo; its 23 MB come on top of the files of Dead Zone when it is opened for the first time.
 
 **ডেড জোন (Dead Zone):** five against five on three small grounds (ভুট্টর স্কুল মাঠ, ফিলটার, বড় পালান) seen through your own eyes, and a 3D battle royale in Nadipur, an invented Bangladeshi town of one square kilometre. Up to 50 fighters (bots fill up), alone, in twos, fours or tens, six missions, eight people to play, custom rooms, a hundred levels with something new every few of them, a profile everybody arranges himself, 29 emotes, ranks and seasons, and practice without the internet. Its 42 MB of files are fetched when it is opened for the first time.
@@ -20,6 +22,7 @@ iPhone: open <https://card-game.tawhid9462006.workers.dev>. All of them use the 
 | `shared/` | Game rules, bots, tutors and the message list. Used by the app and the server |
 | `src/` | The app (React, Vite, Tailwind) |
 | `shared/dz/`, `src/dz/`, `dzpack/`, `tools/dz/` | Dead Zone. `match.ts` is the referee (server and practice use the same one), `world.ts` walls and floors, `config.ts` every number of the game, `game.ts` one match on the phone, `ai.ts` guards, zombies and bots. `dzpack/` holds the big files, made by the scripts in `tools/dz/`. More: `docs/dead-zone.md` |
+| `src/bon/`, `dzpack/bon/`, `tools/bon/`, `server/src/bon.ts` | The jungle. An engine of its own, see `docs/jungle.md` |
 | `server/` | Cloudflare Worker with two kinds of Durable Objects: the Hub for everything, and one Arena per match of Dead Zone (`arena.ts`, its rooms and profiles are in `dz.ts`). `index.ts`: accounts, chat, tables, calls. `social.ts`: friends, feed, groups, files, owner tools |
 | `shared/lan.ts`, `src/lanline.ts`, `src/Lan.tsx` | Playing by hotspot without internet: the phone of the host is the server. How it works: `docs/dead-zone.md`, "Playing by hotspot" |
 | `android/` | The Android app: shows the web files (packed ones or newer ones from the server), keeps the notification connection, installs updates, and holds the small server for the hotspot (`Lan*.java`). Two apps from one code: `plaxo` and `deadzone` (what differs is in `src/deadzone`) |

@@ -26,6 +26,7 @@ export default {
     const { pathname, searchParams } = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (pathname === '/app') return Response.redirect(appUrl(searchParams, env), 302);
+    if (/^\/arena\/bon\d{5}$/.test(pathname)) return env.ARENA.get(env.ARENA.idFromName(pathname.slice(7)), { locationHint: nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined) }).fetch(req);
     if (/^\/arena\/[a-z0-9]{16}$/.test(pathname)) return env.ARENA.get(env.ARENA.idFromName(pathname.slice(7))).fetch(req);
     if (pathname === '/api/dz') { const near = nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined); return Response.json({ ...await env.ARENA.get(env.ARENA.idFromName(`check-${near}`), { locationHint: near }).probe(), near, hub: await env.HUB.get(env.HUB.idFromName('main')).where() }); }
     if (pathname === '/ws') { const r = new Request(req); r.headers.set('x-near', nearTo(req.cf?.continent as string | undefined, req.cf?.country as string | undefined)); return env.HUB.get(env.HUB.idFromName('main')).fetch(r); }
@@ -209,6 +210,9 @@ export class Hub extends DurableObject<Env> {
     if (p === '/api/delete') { await this.removeUser(uid); return json({ ok: true }); }
     return no('not_found', 404);
   }
+  /** for a room of সুন্দর বন জঙ্গল: whose token is this? */
+  async whois(token: string) { const uid = await this.session(token), u = uid && this.getUser(uid); return u ? { uid: uid!, name: u.name } : null; }
+  gamesOff() { return !!(this.off.games || this.off.zone); }
   async session(token: string): Promise<string | null> {
     if (!token) return null;
     return this.sql.exec<{ uid: string }>('SELECT uid FROM sessions WHERE hash=?', await sha(token)).toArray()[0]?.uid ?? null;

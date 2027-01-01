@@ -8,7 +8,7 @@ import { Avatar, COLORS, Icon, cx } from './ui';
 import { Cam } from './Play';
 
 export function CallScreen() {
-  const { call, me, sid, users, members, mic, cam, speaker, speaking, voiceCh, arena, stack } = useStore(s => s), [sec, setSec] = useState(0), [pick, setPick] = useState<boolean | null>(null), game = !!arena || stack.at(-1)?.k === 'dz', small = pick ?? game;
+  const { call, me, sid, users, members, mic, cam, speaker, speaking, voiceCh, arena, stack } = useStore(s => s), [sec, setSec] = useState(0), [pick, setPick] = useState<boolean | null>(null), game = !!arena || ['dz', 'bon'].includes(stack.at(-1)?.k ?? ''), small = pick ?? game;
   useEffect(() => { setSec(0); setPick(null); if (!call?.live) return; const i = setInterval(() => setSec(x => x + 1), 1000); return () => clearInterval(i); }, [call?.id, call?.live]);
   if (!call) return null;
   const other = users[call.from === me ? call.to : call.from], incoming = call.to === me && !call.live, peer = members.find(m => m.sid !== sid && voiceCh === `call:${call.id}`), time = `${num(Math.floor(sec / 60))}:${num(String(sec % 60).padStart(2, '0'))}`;

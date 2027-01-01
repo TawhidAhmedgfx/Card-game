@@ -26,14 +26,14 @@ import { CallScreen } from './Call';
 import { LanButton, LanOld, LanPage, LanWait } from './Lan';
 
 /** The 3D game is a file of its own, fetched only when somebody plays it. */
-const DeadZone = lazy(() => import('./dz/Dz'));
+const DeadZone = lazy(() => import('./dz/Dz')), Jungle = lazy(() => import('./bon/Bon'));
 
 /** A shared link may carry a table code: /?t=4821 */
 let linkCode = /^\d{4,5}$/.exec(new URLSearchParams(location.search).get('t') ?? '')?.[0] ?? '';
 if (linkCode) history.replaceState(null, '', '/');
 function Screen({ p }: { p: Page }) {
   switch (p.k) {
-    case 'cards': return <CardRoom />; case 'dz': return null; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
+    case 'cards': return <CardRoom />; case 'dz': case 'bon': return null; case 'game': return <GamePage id={p.id} />; case 'solo': return <Solitaire />;
     case 'chat': return <Chat conv={p.id} />; case 'group': return <GroupPage id={p.id} />; case 'newGroup': return <NewGroup />;
     case 'settings': return <Settings />; case 'cardSettings': return <CardSettings />; case 'notes': return <Notes />; case 'find': return <Find />;
     case 'post': return <PostPage id={p.id} />; case 'compose': return <Compose {...p} />; case 'admin': return <Admin />; case 'lan': return <LanPage game={p.game} />;
@@ -41,7 +41,7 @@ function Screen({ p }: { p: Page }) {
 }
 let tried = false; const isBera = (r?: { mode: string; place: string } | null) => r?.place === 'bera' && (r.mode === 'rounds' || r.mode === 'fight');  // as in shared/dz/config.ts, which is not loaded here
 function App() {
-  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), dz = !!arena || stack.at(-1)?.k === 'dz' || (onlyDz && !!token), table = (!!room && tableOpen) || dz, fightNow = useStore(s => s.fight?.rules), top = stack.at(-1), cob = isBera(arena && 'practice' in arena ? arena.practice.rules : fightNow) || (!arena && !fightNow && top?.k === 'dz' && !!top.cob);
+  const { token, ready, room, tableOpen, stack, person, link, server, arena } = useStore(s => s), bon = !arena && stack.at(-1)?.k === 'bon', dz = !bon && (!!arena || stack.at(-1)?.k === 'dz' || (onlyDz && !!token)), table = (!!room && tableOpen) || dz || bon, fightNow = useStore(s => s.fight?.rules), top = stack.at(-1), cob = isBera(arena && 'practice' in arena ? arena.practice.rules : fightNow) || (!arena && !fightNow && top?.k === 'dz' && !!top.cob);
   const calls = useStore(s => !!s.call), [code, setCode] = useState(linkCode);
   useEffect(() => { loadArt(); saidReady(); endSplash(); greetNew(); }, []);
   useEffect(() => { if (calls) hurrySplash(); }, [calls]);
@@ -52,7 +52,7 @@ function App() {
     <>
       <div inert={table || stack.length > 0} className={cx('h-full', (table || stack.length > 1) && 'invisible')}>{!token || !server ? <Login /> : onlyDz ? null : ready ? <Main /> : <NoLine />}</div>
       {stack.map((p, i) => <div key={JSON.stringify(p)} inert={table || i < stack.length - 1} className={cx((table || i < stack.length - 2) && 'invisible')}><Screen p={p} /></div>)}
-      {dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone key={cob ? 'bera' : 'dz'} cob={cob} /></Suspense> : table && <TableScreen room={room!} />}
+      {bon ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#0d1510]" />}><Jungle mode={top?.k === 'bon' ? top.mode : undefined} /></Suspense> : dz ? <Suspense fallback={<div className="fixed inset-0 z-40 bg-[#14191a]" />}><DeadZone key={cob ? 'bera' : 'dz'} cob={cob} /></Suspense> : table && <TableScreen room={room!} />}
       {person && <Person id={person} />}
       {code && ready && !table && <CodeSheet first={code} onClose={() => { linkCode = ''; setCode(''); }} />}
       <Asks /><LanWait /><LanOld /><CallScreen /><UpdateScreen /><Toast />

@@ -1,0 +1,16 @@
+/* The jungle: wet green-black, lamp light yellow, blood red. Square with a small bevel, like stencilled crates. */
+[data-bon] { --bg: #0d1510; --s1: #16211a; --s2: #223027; --line: #33453a; --ink: #f2f0e2; --mute: #a5b3a5; --acc: #f0b13a; --on: #211500; --good: #6fc46a; --bad: #e5483a; color-scheme: dark; background: var(--bg); color: var(--ink); }
+[data-bon] .plate { background: rgb(10 18 13 / .62); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
+[data-bon] .shade { text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 2px rgb(0 0 0 / .55); }
+[data-bon] .go { background: var(--acc); color: var(--on); }
+[data-bon] .bb { position: absolute; display: grid; place-items: center; border-radius: 999px; color: #fff; background: rgb(10 18 13 / .42); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .36); touch-action: none; -webkit-tap-highlight-color: transparent; }
+[data-bon] .bb svg { filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .7)); pointer-events: none; }
+[data-bon] .bb[data-on='true'] { background: rgb(240 177 58 / .5); box-shadow: inset 0 0 0 1.5px #ffe2a3; }
+[data-bon] .bb.fire { background: radial-gradient(circle at 50% 42%, rgb(229 72 58 / .55), rgb(96 18 10 / .5)); box-shadow: inset 0 0 0 2px rgb(255 214 190 / .72); }
+[data-bon] .bb:active { filter: brightness(1.5); }
+[data-bon] .pop { animation: bon-pop .22s ease-out; } @keyframes bon-pop { from { opacity: 0; transform: translateY(-8px); } }
+[data-bon] .shout { animation: bon-shout 2.8s cubic-bezier(.2, 1.3, .4, 1) forwards; } @keyframes bon-shout { 0% { transform: scale(1.5); opacity: 0; } 10% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+[data-bon] .hitx { animation: bon-hit .22s ease-out forwards; } @keyframes bon-hit { from { transform: translate(-50%, -50%) scale(1.35); opacity: 1; } to { transform: translate(-50%, -50%) scale(.95); opacity: 0; } }
+[data-bon] .drift { animation: bon-drift 26s ease-out both; } @keyframes bon-drift { from { transform: scale(1); } to { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { [data-bon] .pop, [data-bon] .shout, [data-bon] .drift { animation: none; } }
+[data-bon] input[type='range'] { width: 100%; accent-color: var(--acc); }

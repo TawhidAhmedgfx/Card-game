@@ -2,7 +2,7 @@ import { isPc } from '../native'; import { Camera, CompressedArrayTexture, Compr
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'; import { Q } from './quality'; import { worldFile, type GroundId } from '../../shared/dz/config';
 
 /** The files of Dead Zone. They are not part of the app: they are fetched when somebody opens the game for the first time, and kept in the browser's cache storage. */
-type Names = { [name: string]: [size: number, hash: string] }; export type Files = { v: string; total: number; files: Names; /** only for High and Ultra */ extra?: { total: number; files: Names }; /** music, fetched after everything else */ songs?: { total: number; files: Names }; /** the game Call Off Bera, fetched by who opens it */ bera?: { total: number; files: Names } };
+type Names = { [name: string]: [size: number, hash: string] }; export type Files = { v: string; total: number; files: Names; /** only for High and Ultra */ extra?: { total: number; files: Names }; /** music, fetched after everything else */ songs?: { total: number; files: Names }; /** the game Call Off Bera, fetched by who opens it */ bera?: { total: number; files: Names }; /** the jungle, fetched by who goes there */ bon?: { total: number; files: Names } };
 const SHELF = 'deadzone';
 /** the small ground that is being played, '' in the town: walls, lanes, houses and soil then come from its own folder */
 let ground: GroundId | '' = ''; export const setGround = (g: GroundId | '') => { ground = g; }; export const onGround = () => ground; export const of = (own: string, town: string) => ground ? worldFile(ground, own) : town;
@@ -15,7 +15,7 @@ const sum = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.sub
 /** a file of mine, for somebody in the same hotspot */
 export async function mine(n: string, server: string): Promise<ArrayBuffer | null> { if (!base) setBase(server); const c = await shelf(), l = await c?.match(LIST); if (n === 'list9.json') return l ? l.arrayBuffer() : null; if (!list) { if (!l) return null; list = await l.json() as Files; } if (!where(n)) return null; return ready.get(n)?.slice(0) ?? (await c?.match(url(n)))?.arrayBuffer() ?? null; }
 /** the list itself is kept beside the files; our window on a PC has an address of its own kind, which the browser does not keep things under */ const LIST = isPc ? 'https://dead-zone.local/list' : 'list';
-const where = (n: string) => list!.files[n] ?? list!.extra?.files[n] ?? list!.songs?.files[n] ?? list!.bera?.files[n], url = (n: string) => `${base}/${n}?${where(n)![1]}`;
+const where = (n: string) => list!.files[n] ?? list!.extra?.files[n] ?? list!.songs?.files[n] ?? list!.bera?.files[n] ?? list!.bon?.files[n], url = (n: string) => `${base}/${n}?${where(n)![1]}`;
 const shelf = async () => { try { return await caches.open(SHELF); } catch { return null; } };  // no cache storage: files then live only as long as the page
 
 export async function plan(): Promise<{ total: number; have: number }> {
@@ -49,11 +49,15 @@ export async function fetchAll(step: (done: number, total: number) => void, stop
     }
   };
   await Promise.all([one(), one(), one()]);
-  const good = new Set([...Object.keys(list!.files), ...Object.keys(list!.extra?.files ?? {}), ...Object.keys(list!.songs?.files ?? {}), ...Object.keys(list!.bera?.files ?? {})].map(n => new URL(url(n), location.href).href)); for (const k of await c?.keys() ?? []) if (!good.has(k.url) && !k.url.endsWith('/list')) await c!.delete(k);
+  const good = new Set([...Object.keys(list!.files), ...Object.keys(list!.extra?.files ?? {}), ...Object.keys(list!.songs?.files ?? {}), ...Object.keys(list!.bera?.files ?? {}), ...Object.keys(list!.bon?.files ?? {})].map(n => new URL(url(n), location.href).href)); for (const k of await c?.keys() ?? []) if (!good.has(k.url) && !k.url.endsWith('/list')) await c!.delete(k);
 }
 /** The pictures for close up. They come by themselves as soon as somebody chooses High or Ultra, and the game goes on meanwhile. */
 /** Call Off Bera needs the files of Dead Zone (people, movements, sounds) and its own */
 export async function planBera() { const c = await shelf(), l = list?.bera; if (!l) throw new Error('no files for bera'); const keys = new Set((await c?.keys())?.map(k => k.url) ?? []); let have = 0; for (const [n, [size]] of Object.entries(l.files)) if (ready.has(n) || keys.has(new URL(url(n), location.href).href)) have += size; return { total: l.total, have }; }
+/** The jungle has files of its own and takes the weapons of Call Off Bera; nothing of Dead Zone is needed */
+const jungle = () => { const b = list?.bon, f: Names = { ...b?.files }; if (!b) throw new Error('no files for the jungle'); for (const [n, x] of Object.entries(list!.bera?.files ?? {})) if (/^bera\/(gun\/|guns\.webp)/.test(n)) f[n] = x; return { files: f, total: Object.values(f).reduce((a, x) => a + x[0], 0) }; };
+export async function planBon() { await plan(); const c = await shelf(), l = jungle(), keys = new Set((await c?.keys())?.map(k => k.url) ?? []); let have = 0; for (const [n, [size]] of Object.entries(l.files)) if (ready.has(n) || keys.has(new URL(url(n), location.href).href)) have += size; return { total: l.total, have }; }
+export const fetchBon = (step: (done: number) => void, stop: AbortSignal) => fetchAll(step, stop, jungle());
 export const fetchBera = (step: (done: number) => void, stop: AbortSignal) => fetchAll(step, stop, list!.bera!);
 export const extra = { have: false, run: false, bad: false, done: 0, total: 0 }; const wait = new Set<() => void>(); export const onExtra = (f: () => void) => { wait.add(f); return () => { wait.delete(f); }; };
 export async function getExtra() {

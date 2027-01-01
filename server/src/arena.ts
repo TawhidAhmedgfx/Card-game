@@ -3,6 +3,7 @@ import { beatOf, groundOfRules, worldFile, type GroundId } from '../../shared/dz
 import { Match, type Row, type Setup, type Tell } from '../../shared/dz/match';
 import { pack, pick, sentAt, unpack } from '../../shared/dz/wire';
 import { World, type Head } from '../../shared/dz/world';
+import { BonRoom } from './bon';
 
 interface Env { HUB: DurableObjectNamespace<import('./index').Hub>; ASSETS: Fetcher }
 export interface Opening extends Setup { tickets: Record<string, number>; chat: boolean }
@@ -22,6 +23,7 @@ export const colo = async () => { try { return /colo=(\w+)/.exec(await (await fe
 /** One running match of Dead Zone. It lives beside the Hub, so fifty people shooting never slow down a card table or a chat. */
 export class Arena extends DurableObject<Env> {
   private m: Match | null = null; private set: Opening | null = null; private lines = new Map<WebSocket, Line>(); private timer: ReturnType<typeof setInterval> | null = null; private seen = new Map<number, number>(); private ended = 0; private n = 0; private heard = 0; private opening: Promise<void> | null = null;
+  /** this object is a room of সুন্দর বন জঙ্গল */ private bon: BonRoom | null = null;
   open(o: Opening) { return this.opening ??= this.start(o); }
   private async start(o: Opening) {
     const w = await town(this.env, groundOfRules(o.rules)), now = Date.now(); this.set = o; this.m = new Match({ id: o.id, seed: o.seed, rules: o.rules, seats: o.seats }, w, now);
@@ -40,6 +42,7 @@ export class Arena extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
+    const bon = /^\/arena\/bon(\d{5})$/.exec(new URL(req.url).pathname); if (bon) { const hub = () => this.env.HUB.get(this.env.HUB.idFromName('main')); this.bon ??= new BonRoom(bon[1]!, async t => hub().whois(t), async () => hub().gamesOff()); const [a, w] = Object.values(new WebSocketPair()); w.accept(); this.bon.accept(w); return new Response(null, { status: 101, webSocket: a }); }
     await this.opening; const [a, w] = Object.values(new WebSocketPair()), slot = this.set?.tickets[new URL(req.url).searchParams.get('k') ?? '']; w.accept(); w.binaryType = 'arraybuffer'; const f = slot === undefined ? null : this.m?.at(slot);
     if (!this.m || this.ended || slot === undefined || !f?.here) { w.send(`{"gone":"${this.ended ? 'over' : 'no'}"}`); w.close(1000); return new Response(null, { status: 101, webSocket: a }); }
     for (const [old, l] of this.lines) if (l.slot === slot) { this.lines.delete(old); try { old.close(1000); } catch { /* gone */ } }
