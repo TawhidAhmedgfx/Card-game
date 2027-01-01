@@ -1,10 +1,10 @@
-"""বেড়া বাজার, the ground of Call Off Bera. Everything here is laid out by ourselves: streets, houses, stalls. python3 map.py <out.npz> <solids.json>
+"""বেড়া বাজার, the ground of Call Off Bera. Everything here is laid out by ourselves: streets, houses, stalls. python3 map.py <out.npz> <solids.json> <lay_*.py: which ground>
    Space: x to the right, y up, z towards us, metres. Faces are quads of a material; 'big' ones get a place in the light picture, small ones carry their light in the corners."""
 import sys, json, math, random
 import numpy as np
 R = random.Random(71)
-MATS = ['p_cream', 'p_lime', 'p_teal', 'p_orange', 'p_pink', 'p_yellow', 'p_white', 'p_blue', 'brick', 'dplaster', 'conc', 'conc2', 'road', 'pave', 'shutter', 'wood', 'metal', 'tin', 'glass', 'flat', 'sign', 'grill', 'tiles']
-SIZE = dict(brick=2.2, dplaster=2.6, conc=2.6, conc2=2.8, road=4.2, pave=2.4, shutter=1.1, wood=1.5, metal=2, tin=1.6, glass=2, flat=1, tiles=2)
+MATS = ['p_cream', 'p_lime', 'p_teal', 'p_orange', 'p_pink', 'p_yellow', 'p_white', 'p_blue', 'brick', 'dplaster', 'conc', 'conc2', 'road', 'pave', 'shutter', 'wood', 'metal', 'tin', 'glass', 'flat', 'sign', 'grill', 'tiles', 'grass', 'soil', 'bark', 'straw']
+SIZE = dict(brick=2.2, dplaster=2.6, conc=2.6, conc2=2.8, road=4.2, pave=2.4, shutter=1.1, wood=1.5, metal=2, tin=1.6, glass=2, flat=1, tiles=2, grass=3.4, soil=3, bark=1.2, straw=1.6)
 Q = {m: [] for m in MATS}; SOL = []; PROPS = []
 class Fr:  # a place on the ground, turned round the upright axis
     def __init__(s, x=0, y=0, z=0, a=0): s.o = np.array([x, y, z], float); c, n = math.cos(a), math.sin(a); s.m = np.array([[c, 0, n], [0, 1, 0], [-n, 0, c]]); s.a = a
@@ -30,31 +30,34 @@ def box(f, m, x, y, z, w, h, d, tint=(1, 1, 1), skip='', big=False, low=None):
     if 'r' not in skip: quad(f, m, (b, y, e), (b, y, c), (b, t, c), (b, t, e), **k)
     if 't' not in skip: quad(f, m, (a, t, e), (b, t, e), (b, t, c), (a, t, c), tint=tint, big=big)
     if 'b' not in skip: quad(f, m, (a, y, c), (b, y, c), (b, y, e), (a, y, e), tint=tint, big=big)
+OUT = [False]  # the light of the first ground was baked with its thin tubes inside out; the others set this
 def tube(f, m, pts, r, tint=(1, 1, 1), n=6):
     pts = [np.array(p, float) for p in pts]; ring = []
     for i, p in enumerate(pts):
         d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]); d /= np.linalg.norm(d) + 1e-9; u = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0)); u /= np.linalg.norm(u); v = np.cross(d, u); ring.append([p + r * (math.cos(2 * math.pi * k / n) * u + math.sin(2 * math.pi * k / n) * v) for k in range(n)])
     for a, b in zip(ring, ring[1:]):
-        for k in range(n): j = (k + 1) % n; quad(f, m, a[k], b[k], b[j], a[j], uv=[(0, 0), (1, 0), (1, .2), (0, .2)], tint=tint)
+        for k in range(n): j = (k + 1) % n; quad(f, m, *((a[k], b[k], b[j], a[j]) if not OUT[0] else (a[j], b[j], b[k], a[k])), uv=[(0, 0), (1, 0), (1, .2), (0, .2)], tint=tint)
 def cyl(f, m, x, y, z, r, h, tint=(1, 1, 1), n=14, top=True):
     c = [(x + r * math.sin(2 * math.pi * k / n), z + r * math.cos(2 * math.pi * k / n)) for k in range(n)]
     for k in range(n):
         a, b = c[k], c[(k + 1) % n]; quad(f, m, (a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + h, b[1]), (a[0], y + h, a[1]), uv=[(k / n * 2, 0), ((k + 1) / n * 2, 0), ((k + 1) / n * 2, h), (k / n * 2, h)], tint=tint)
         if top and k % 2 == 0: e = c[(k + 2) % n]; quad(f, m, (x, y + h, z), (a[0], y + h, a[1]), (b[0], y + h, b[1]), (e[0], y + h, e[1]), tint=tint)
+# mat: 0 stone, 1 ground, 2 metal, 3 wood, 4 bars: stop people, not bullets
 def solid(f, x, y, z, w, h, d, mat=0, a=0): p = f.p((x, y, z)); SOL.append([*map(float, p), w, h, d, f.a + a, mat])
 def prop(f, n, x=0, y=0, z=0, a=0, s=1, hit=None): p = f.p((x, y, z)); PROPS.append([n, *map(float, p), f.a + a, s]); hit and solid(f, x, y, z, *hit, a=a)
-CONC = (.92, .9, .86); DIM = (.62, .6, .57); FH = 3.15; GH = 3.5
+GRASS = np.zeros((27, 39), np.float32)
+FAR = (10, 24); CONC = (.92, .9, .86); DIM = (.62, .6, .57); FH = 3.15; GH = 3.5
 SIGN = [0]; ALPHA = [0]
 def rnd(a, b): return a + (b - a) * R.random()
 def sign(f, x, y, w, h, o, i=None):
-    i = SIGN[0] if i is None else i; SIGN[0] = i + 1; i %= 24; c, r = i % 3, i // 3; u0, v1 = c / 3 + .001, 1 - r / 10 - .001; u1, v0 = u0 + 1 / 3 - .002, v1 - 1 / 10 + .002
+    k = SIGN[0] if i is None else i; SIGN[0] = k + 1; i = k % 24 if i is None else i; c, r = i % 3, i // 3; u0, v1 = c / 3 + .001, 1 - r / 11 - .001; u1, v0 = u0 + 1 / 3 - .002, v1 - 1 / 11 + .002
     quad(f, 'sign', (x - w / 2, y, o), (x + w / 2, y, o), (x + w / 2, y + h, o + .1), (x - w / 2, y + h, o + .1), uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
     for s in (-1, 1): quad(f, 'flat', *((x + s * w / 2, y, o - .16), (x + s * w / 2, y, o), (x + s * w / 2, y + h, o + .1), (x + s * w / 2, y + h, o - .16))[::s], uv=[(0, 0)] * 4, tint=(.2, .2, .2))
     quad(f, 'flat', (x - w / 2, y + h, o + .1), (x + w / 2, y + h, o + .1), (x + w / 2, y + h, o - .16), (x - w / 2, y + h, o - .16), uv=[(0, 0)] * 4, tint=(.25, .25, .25)); quad(f, 'flat', (x - w / 2, y, o - .16), (x + w / 2, y, o - .16), (x + w / 2, y, o), (x - w / 2, y, o), uv=[(0, 0)] * 4, tint=(.12, .12, .12))
 def grill(f, x, y, w, h, o, k, twin=False):  # 4 patterns side by side in one picture with holes, one metre each
     u0 = k / 4 + .002; n = max(1, round(w)); m = max(1, round(h))
     for i in range(n):
-        for j in range(m): quad(f, 'grill', (x - w / 2 + w * i / n, y + h * j / m, o), (x - w / 2 + w * (i + 1) / n, y + h * j / m, o), (x - w / 2 + w * (i + 1) / n, y + h * (j + 1) / m, o), (x - w / 2 + w * i / n, y + h * (j + 1) / m, o), uv=[(u0, .004), (u0 + .246, .004), (u0 + .246, .996), (u0, .996)], tint=GT[k], twin=twin)
+        for j in range(m): quad(f, 'grill', (x - w / 2 + w * i / n, y + h * j / m, o), (x - w / 2 + w * (i + 1) / n, y + h * j / m, o), (x - w / 2 + w * (i + 1) / n, y + h * (j + 1) / m, o), (x - w / 2 + w * i / n, y + h * (j + 1) / m, o), uv=[(u0, .502), (u0 + .246, .502), (u0 + .246, .998), (u0, .998)], tint=GT[k], twin=twin)
 GT = [(.12, .2, .32), (.75, .74, .7), (.16, .15, .15), (.3, .16, .1)]
 def hole(f, m, x0, x1, y0, y1, hx0, hx1, hy0, hy1, deep, tint, low=None):
     """a wall with one opening, and the sides of that opening"""
@@ -78,7 +81,7 @@ def balcony(f, x, y, w, m, tint, k, cage):
     if k < 0: box(f, m, x, y, d - .05, w, .85, .1, tint=tint, skip='b'); [box(f, m, x + s * (w / 2 - .05), y, d / 2, .1, .85, d - .1, tint=tint, skip='bfk') for s in (-1, 1)]
     else:
         h = 2.5 if cage else .95; grill(f, x, y, w, h, d - .03, k, True); [grill(f.at(x + s * (w / 2 - .02), 0, 0, s * math.pi / 2), 0 - s * 0 - 0, y, d, h, 0, k, True) for s in ()]
-        for s in (-1, 1): quad(f, 'grill', (x + s * (w / 2 - .02), y, 0), (x + s * (w / 2 - .02), y, d), (x + s * (w / 2 - .02), y + .95, d), (x + s * (w / 2 - .02), y + .95, 0), uv=[(k / 4 + .002, .004), (k / 4 + .248, .004), (k / 4 + .248, .996), (k / 4 + .002, .996)], tint=GT[k], twin=True)
+        for s in (-1, 1): quad(f, 'grill', (x + s * (w / 2 - .02), y, 0), (x + s * (w / 2 - .02), y, d), (x + s * (w / 2 - .02), y + .95, d), (x + s * (w / 2 - .02), y + .95, 0), uv=[(k / 4 + .002, .502), (k / 4 + .248, .502), (k / 4 + .248, .998), (k / 4 + .002, .998)], tint=GT[k], twin=True)
         box(f, 'flat', x, y + .95, d - .03, w, .05, .06, tint=GT[k], skip='lr')
     if R.random() < .75: laundry(f, x - w / 2 + .15, x + w / 2 - .15, y + (1.55 if k < 0 or cage else 1.12), d - .16 if k < 0 or cage else d + .05)
 def facade(f, w, n, m, tint=(1, 1, 1), ground='shops', old=False, seed=0, balc=.4):
@@ -116,7 +119,7 @@ def facade(f, w, n, m, tint=(1, 1, 1), ground='shops', old=False, seed=0, balc=.
     return H
 def poster(f, x, y, o):
     i = R.randrange(8); u0 = i / 8; w, h = .5, .72
-    quad(f, 'sign', (x - w / 2, y, o), (x + w / 2, y, o), (x + w / 2, y + h, o), (x - w / 2, y + h, o), uv=[(u0 + .003, .003), (u0 + .122, .003), (u0 + .122, .197), (u0 + .003, .197)], tint=(.9, .88, .84))
+    quad(f, 'sign', (x - w / 2, y, o), (x + w / 2, y, o), (x + w / 2, y + h, o), (x - w / 2, y + h, o), uv=[(u0 + .003, .003), (u0 + .122, .003), (u0 + .122, .179), (u0 + .003, .179)], tint=(.9, .88, .84))
 def roof(x0, x1, z0, z1, H, m='conc2'):
     quad(W0, m, (x0, H, z1), (x1, H, z1), (x1, H, z0), (x0, H, z0), big=True)
     for _ in range(2): cx, cz = rnd(x0 + 1.5, x1 - 1.5), rnd(z0 + 1.5, z1 - 1.5); f = Fr(cx, H, cz); box(f, 'brick', 0, 0, 0, 1.5, .9, 1.5, skip='b'); cyl(f, 'flat', 0, .9, 0, .62, 1.3, tint=(.035, .035, .04)); cyl(f, 'flat', 0, 2.2, 0, .3, .15, tint=(.035, .035, .04))
@@ -125,46 +128,22 @@ def block(x0, x1, z0, z1, n, sides):
     H = 0
     for k, (cx, cz, a, w) in dict(s=((x0 + x1) / 2, z1, 0, x1 - x0), n=((x0 + x1) / 2, z0, math.pi, x1 - x0), e=(x1, (z0 + z1) / 2, math.pi / 2, z1 - z0), w=(x0, (z0 + z1) / 2, -math.pi / 2, z1 - z0)).items():
         H = facade(Fr(cx, 0, cz, a), w, n, **sides.get(k, sides['*']))
-    roof(x0, x1, z0, z1, H); solid(W0, (x0 + x1) / 2, -.5, (z0 + z1) / 2, x1 - x0, H + 1.4, z1 - z0)
+    roof(x0, x1, z0, z1, H); solid(W0, (x0 + x1) / 2, -.5, (z0 + z1) / 2, x1 - x0 + .12, H + 1.4, z1 - z0 + .12)
 def row(x0, z0, a, length, styles, deep=8):
     """houses side by side along a street; x0 z0 is the left end seen from the street"""
     f = Fr(x0, 0, z0, a); u = 0; i = 0
     while u < length - .5:
         w = min(length - u, styles[i % len(styles)][0]); w = length - u if length - u - w < 4 else w; _, n, k = styles[i % len(styles)]; g = f.at(u + w / 2, 0, 0); H = facade(g, w, n, **k)
         quad(g, k['m'], (w / 2, 0, 0), (w / 2, 0, -deep), (w / 2, H + .95, -deep), (w / 2, H + .95, 0), tint=k.get('tint', (1, 1, 1)), big=True); quad(g, k['m'], (-w / 2, 0, -deep), (-w / 2, 0, 0), (-w / 2, H + .95, 0), (-w / 2, H + .95, -deep), tint=k.get('tint', (1, 1, 1)), big=True)
-        quad(g, 'conc2', (-w / 2, H, 0), (w / 2, H, 0), (w / 2, H, -deep), (-w / 2, H, -deep), big=True); t = g.at(rnd(-w / 4, w / 4), H, -rnd(2, 5)); box(t, 'brick', 0, 0, 0, 1.5, .9, 1.5, skip='b'); cyl(t, 'flat', 0, .9, 0, .62, 1.3, tint=(.035, .035, .04)); solid(g, 0, -.5, -deep / 2, w, H + 1.4, deep); u += w; i += 1
+        quad(g, 'conc2', (-w / 2, H, 0), (w / 2, H, 0), (w / 2, H, -deep), (-w / 2, H, -deep), big=True); t = g.at(rnd(-w / 4, w / 4), H, -rnd(2, 5)); box(t, 'brick', 0, 0, 0, 1.5, .9, 1.5, skip='b'); cyl(t, 'flat', 0, .9, 0, .62, 1.3, tint=(.035, .035, .04)); solid(g, 0, -.5, -deep / 2 + .03, w + .12, H + 1.4, deep + .06); u += w; i += 1
     return f
-# ---- the ground: 76 by 52 m of streets ----
+# ---- pieces ----
 X, Z = 38, 26
-for i in range(-19, 19):
-    for j in range(-13, 13):
-        x, z = i * 2, j * 2; mid = abs(z + 1) < 5 and abs(x + 1) < 25; quad(W0, 'pave' if (abs(x + 1) < 9 and abs(z + 1) < 7) else 'road', (x, 0, z + 2), (x + 2, 0, z + 2), (x + 2, 0, z), (x, 0, z), big=True, tint=(1.16, 1.08, .96) if not mid else (1.1, 1.05, .97))
 solid(W0, 0, -2, 0, 120, 2, 120, 1)
 N = dict; P = lambda m, **k: dict(m=m, **k)
-row(-X, -Z, 0, 76, [(13, 3, P('p_teal')), (10, 4, P('p_cream', ground=['shop', 'shop', 'door'])), (14, 3, P('p_yellow', old=True)), (12, 4, P('p_lime')), (15, 3, P('brick', old=True, tint=(1, 1, 1))), (12, 4, P('p_pink'))])
-row(X, Z, math.pi, 76, [(12, 4, P('p_orange')), (14, 3, P('p_white')), (12, 3, P('p_cream', old=True)), (13, 4, P('p_blue')), (12, 3, P('p_yellow')), (13, 4, P('p_pink', old=True))])
-row(-X, Z, math.pi / 2, 52, [(13, 4, P('p_lime')), (13, 3, P('p_white')), (13, 3, P('p_orange', old=True)), (13, 4, P('p_cream'))])
-row(X, -Z, -math.pi / 2, 52, [(13, 3, P('p_pink')), (13, 4, P('p_teal')), (13, 3, P('p_cream')), (13, 3, P('brick', old=True))])
-block(-24, -8, -17, -5.2, 3, {'*': P('p_orange'), 'w': P('p_orange', ground=['door', 'wall', 'wall']), 'e': P('p_orange', ground=['wall', 'shop', 'wall']), 's': P('p_orange', ground='shop')})
-block(8, 24, -17, -5.2, 3, {'*': P('p_yellow', old=True), 's': P('p_yellow', old=True, ground='shop'), 'e': P('p_yellow', old=True, ground=['door', 'wall', 'wall'])})
-block(-24, -8, 5.2, 16, 3, {'*': P('brick', old=True), 'n': P('brick', old=True, ground='shop'), 'w': P('brick', old=True, ground=['wall', 'door', 'wall'])})
-block(8, 24, 5.2, 16, 3, {'*': P('p_teal'), 'n': P('p_teal', ground='shop'), 'e': P('p_teal', ground=['wall', 'wall', 'door'])})
-# ---- the market hall in the middle: pillars, a tin roof, two walls that close the view from end to end ----
-h = Fr(0, 0, 0); box(h, 'conc', 0, 0, 0, 10, .16, 9, tint=CONC, skip='b', big=True); solid(h, 0, -.5, 0, 10, .66, 9)
-for x in (-4.7, 0, 4.7):
-    for z in (-4.2, 4.2): box(h, 'conc', x, .16, z, .34, 3.6, .34, tint=CONC, skip='tb', low=DIM); solid(h, x, 0, z, .34, 3.8, .34)
-for z0, s in ((-5.2, 1), (5.2, -1)): quad(h, 'tin', *((-5.6, 3.7, z0), (5.6, 3.7, z0), (5.6, 5, 0), (-5.6, 5, 0))[::-s] if s > 0 else ((-5.6, 3.7, z0), (5.6, 3.7, z0), (5.6, 5, 0), (-5.6, 5, 0)), tint=(.8, .85, .9), twin=True)
-for s in (-1, 1): Q['tin'].append(([h.p(v) for v in ((s * 5.5, 3.7, 5.2 * s), (s * 5.5, 3.7, -5.2 * s), (s * 5.5, 5, 0), (s * 5.5, 5, 0))], [(0, 0), (6, 0), (3, 1), (3, 1)], [(.8, .85, .9)] * 4, False))
-solid(h, 0, 3.75, 0, 11, .2, 10.2)
-for x in (-4.7, 0, 4.7): box(h, 'flat', x, 3.7, 0, .12, .16, 8.6, tint=(.2, .1, .07), skip='lr')
-for x, z0, z1 in ((-1.6, -4.2, .6), (1.6, -.6, 4.2)): box(h, 'p_white', x, .16, (z0 + z1) / 2, .22, 2.5, z1 - z0, skip='b', big=True, low=(.7, .7, .68)); solid(h, x, 0, (z0 + z1) / 2, .22, 2.66, z1 - z0)
 def stall(f, w=2.4, i=0):
     box(f, 'wood', 0, .75, 0, w, .06, .95, tint=(1.1, .9, .7)); [box(f, 'wood', sx * (w / 2 - .06), 0, sz * .4, .07, .75, .07, skip='tb') for sx in (-1, 1) for sz in (-1, 1)]; box(f, 'wood', 0, .2, .44, w, .55, .03, tint=(.9, .75, .6)); solid(f, 0, 0, 0, w, .85, .95)
     for k in range(int(w / .55)): prop(f, ['plastic_crate_01', 'cardboard_box_01', 'plastic_crate_02'][(k + i) % 3], -w / 2 + .35 + k * .55, .81 + (.18 if (k + i) % 3 == 1 else 0), 0, rnd(-.2, .2), 1)
-stall(h.at(-3.4, .16, 2.4, math.pi / 2), 2.8, 0); stall(h.at(3.4, .16, -2.4, -math.pi / 2), 2.8, 1)
-prop(h, 'plastic_monobloc_chair_01', -3.2, .16, -1.4, 1, 1, (.5, .8, .5)); prop(h, 'plastic_monobloc_chair_01', 3.3, .16, 1.6, -2, 1, (.5, .8, .5))
-sign(h.at(0, 0, 5.32), 0, 2.95, 6.2, 1.0, 0, 21); sign(h.at(0, 0, -5.32, math.pi), 0, 2.95, 6.2, 1.0, 0, 21)
-# ---- cover in the lanes ----
 def crate(f, x, z, s=1.2, a=0, y=0):
     g = f.at(x, y, z, a); t = (1.25, 1.02, .74); box(g, 'wood', 0, 0, 0, s, s, s, tint=t, skip='b')
     for sx in (-1, 1):
@@ -198,40 +177,80 @@ def cng(f, x, z, a=0):
             for o in (-.07, .07): quad(t, 'flat', *((0 * 1 + o, 0, 0), p(a0, .24, o), p(a1, .24, o), p(a1, .24, o))[::1 if o > 0 else -1], tint=(.09, .09, .09) if i % 2 else (.05, .05, .05), **k)
     for s in (-1, 1): cyl(g.at(s * .4, .74, 1.2), 'flat', 0, -.07, 0, .085, .14, tint=(.85, .85, .8), n=12)
     solid(g, 0, 0, -.05, 1.35, 1.78, 2.65, 2)
-crate(W0, -14, -21.4, 1.25, .1); crate(W0, -12.7, -21.6, 1.25, -.05); crate(W0, -13.4, -21.5, 1.0, .3, 1.25); prop(W0, 'covered_car', 13, .3, -22.4, math.pi / 2 + .08, 1, (1.8, 1.3, 4.4)); SOL[-1][1] = 0; barrier(W0, -1, -19.2, .12, 2); barrier(W0, 27, -20, 1.3, 2); cng(W0, -27.5, -20, .5)
-crate(W0, -15, 1.4, 1.25, .2); crate(W0, -13.6, 1.9, 1.05, -.3); barrier(W0, -10.8, -2.4, 1.5, 2); crate(W0, 15, -1.4, 1.25, .2); crate(W0, 13.6, -1.9, 1.05, -.3); barrier(W0, 10.8, 2.4, 1.6, 2); barrier(W0, -23.5, 0, 1.57, 2); barrier(W0, 23.5, 0, 1.57, 2)
-crate(W0, 14, 21.4, 1.25, .1); crate(W0, 12.7, 21.6, 1.25, -.05); crate(W0, 13.4, 21.5, 1.0, .3, 1.25); cng(W0, -13, 22, 1.65); barrier(W0, 1, 19.4, -.1, 2); barrier(W0, -27, 20, 1.8, 2); cng(W0, 28, 21, -2.4)
-for x, z, a in ((-29.5, -9, .3), (29.5, 9, .3 + math.pi)): f = Fr(x, 0, z, a); [prop(f, 'cement_bag', (i % 3) * .5 - .5, .18 * (i // 3), 0, math.pi / 2 * 0 + rnd(-.1, .1), 1.05) for i in range(12)]; solid(f, 0, 0, 0, 1.6, .76, .75)
-for x, z in ((-7.2, -14), (-6.6, -14.4), (7.2, 13.6), (6.5, 14), (-35.5, 22), (35, -22)): prop(W0, R.choice(['Barrel_01', 'barrel_03']), x, 0, z, rnd(0, 6), 1.05, (.58, .95, .58))
-for x, z, n in ((-26.6, -23.4, 'metal_trash_can'), (25.6, 14.5, 'metal_trash_can'), (-25, 14.6, 'utility_box_01'), (25, -15.6, 'utility_box_01'), (-7.3, 7.6, 'small_lpg_tank'), (7.3, -7.7, 'small_lpg_tank')): prop(W0, n, x, 0, z, rnd(-.3, .3), 1, (.5, .9, .45))
-for x, z, a in ((-19, 4.4, math.pi), (19, -4.4, 0), (-36.6, 10, math.pi / 2), (36.6, -10, -math.pi / 2)): prop(W0, 'painted_wooden_bench', x, 0, z, a, 1.1, (1.25, .5, .5))
-for x, z in ((-34, 23), (33.4, -24), (-6.9, 15.2), (22, 24.6)): [prop(W0, 'old_tyre', x, .09 + i * .165, z, rnd(0, 6), 1.0) for i in range(3)]
-for x, z in ((-20.5, -4.6), (20.2, 4.7), (-34.6, -24.4), (34.5, 24.5), (-9, 25.2), (9.5, -25.2)): [prop(W0, 'plastic_crate_02', x + rnd(-.05, .05), i * .245, z, rnd(-.2, .2), 1) for i in range(2)]; prop(W0, 'cardboard_box_01', x + .55, .18, z, rnd(0, 3), 1); prop(W0, 'planter_pot_clay', x - .5, 0, z, 0, 1.3)
-# ---- cloth banners over the streets, poles and wires ----
 def banner(x0, z0, x1, z1, y, i, h=1.0):
     d = np.hypot(x1 - x0, z1 - z0); a = math.atan2(-(z1 - z0), x1 - x0); f = Fr((x0 + x1) / 2, 0, (z0 + z1) / 2, a); w = min(d - .6, 7.4)
-    for q, b in ((f, 0), (f.at(0, 0, 0, math.pi), 0)): k = i % 24; u0, v1 = (k % 3) / 3 + .001, 1 - (k // 3) / 10 - .001; quad(q, 'sign', (-w / 2, y, .01), (w / 2, y, .01), (w / 2, y + h, .01), (-w / 2, y + h, .01), uv=[(u0, v1 - .098), (u0 + .331, v1 - .098), (u0 + .331, v1), (u0, v1)])
+    for q, b in ((f, 0), (f.at(0, 0, 0, math.pi), 0)): k = i % 24; u0, v1 = (k % 3) / 3 + .001, 1 - (k // 3) / 11 - .001; quad(q, 'sign', (-w / 2, y, .01), (w / 2, y, .01), (w / 2, y + h, .01), (-w / 2, y + h, .01), uv=[(u0, v1 - .098), (u0 + .331, v1 - .098), (u0 + .331, v1), (u0, v1)])
     for yy in (y + .02, y + h - .02): tube(f, 'flat', [(-d / 2, yy + .15, 0), (-w / 2, yy, 0), (w / 2, yy, 0), (d / 2, yy + .15, 0)], .012, (.1, .1, .1), 3)
-banner(-24, -11, -38, -11, 4.6, 22); banner(24, 11, 38, 11, 4.6, 23); banner(-3, -17, -3, -26, 4.7, 20, 1.1); banner(3, 16, 3, 26, 4.7, 19, 1.1)
 def wires(a, b, n=4):
     a, b = np.array(a, float), np.array(b, float)
     for k in range(n): o = np.array([rnd(-.2, .2), rnd(-.35, .35), rnd(-.2, .2)]); s = rnd(.4, 1.3); tube(W0, 'flat', [a + (b - a) * t + o * (1 if k else 0) + np.array([0, -s * 4 * t * (1 - t), 0]) for t in np.linspace(0, 1, 7)], .013, (.02, .02, .02), 3)
-POLES = [(-25.2, -18.2), (-6.6, -18.2), (6.8, -18.2), (25.2, -18.2), (-25.2, 17.2), (-6.8, 17.2), (6.6, 17.2), (25.2, 17.2)]
-for x, z in POLES:
-    cyl(W0, 'conc', x, 0, z, .15, 8.2, tint=(.85, .83, .8), n=8); solid(W0, x, 0, z, .3, 8, .3); box(Fr(x, 7.4, z), 'flat', 0, 0, 0, 1.4, .1, .1, tint=(.12, .1, .09)); prop(W0, 'power_box_01', x, 2.1, z + (.16 if z < 0 else -.16), 0 if z < 0 else math.pi, .7)
-for i in range(3):
-    for r in (0, 4): wires((POLES[r + i][0], 7.5, POLES[r + i][1]), (POLES[r + i + 1][0], 7.5, POLES[r + i + 1][1]), 5)
-for r, z in ((0, -26), (4, 26)): [wires((POLES[r + i][0], 7.4, POLES[r + i][1]), (POLES[r + i][0] + rnd(-6, 6), rnd(6, 9), z), 3) for i in range(4)]
-wires((-25.2, 7.4, -18.2), (-38, 7, -13), 4); wires((25.2, 7.4, -18.2), (38, 8, -9), 4); wires((-25.2, 7.4, 17.2), (-38, 8, 10), 4); wires((25.2, 7.4, 17.2), (38, 7, 12), 4); wires((-6.6, 7.4, -18.2), (-6.8, 7.4, 17.2), 5); wires((6.8, 7.4, -18.2), (6.6, 7.4, 17.2), 4)
+# ---- what the other grounds have besides ----
+def tree(x, z, h=4.2, r=2.6, s=1):
+    """a mango tree: trunk, boughs, round bunches of leaves"""
+    f = Fr(x, 0, z, rnd(0, 6)); b = (.62, .5, .4); cyl(f, 'bark', 0, 0, 0, .27 * s, h * .62, tint=b, n=9, top=False); cyl(f, 'bark', 0, 0, 0, .4 * s, .28, tint=b, n=9); solid(f, 0, 0, 0, .46 * s, h * .62, .46 * s, 3)
+    for k in range(5): a = k * 1.256 + rnd(-.2, .2); tube(f, 'bark', [(0, h * .55, 0), (math.cos(a) * r * .3, h * .8, math.sin(a) * r * .3), (math.cos(a) * r * .62, h + .2, math.sin(a) * r * .62)], .085 * s, tint=b, n=5)
+    for a, q, y, r1, n in ((0, 0, .95, .62, 15), (.7, .52, .42, .56, 13), (2.3, .55, .55, .5, 12), (3.9, .5, .38, .58, 13), (5.3, .56, .5, .52, 12)):  # five heaps of leaves, none like the other
+        a += rnd(-.25, .25); m = np.array([math.cos(a) * q * r, h + y * r * .85, math.sin(a) * q * r]); r1 *= r
+        for k in range(n):
+            b_ = k * 2.39996 + a; y1 = 1 - 1.75 * (k + .5) / n; w = math.sqrt(max(0, 1 - y1 * y1)); e = np.array([math.cos(b_) * w, y1, math.sin(b_) * w]); t = rnd(1.25, 1.75) * (1 + .18 * y1); leaf(f, 0, m + e * r1 * (1, .74, 1) * rnd(.8, 1.1), e + (rnd(-.45, .45), .3 + rnd(-.3, .3), rnd(-.45, .45)), rnd(1.15, 1.75) * r / 2.6, rnd(0, 6), (t, t, t * .9))
+def leaf(f, k, c, n, w, spin=0, tint=(1, 1, 1)):
+    """one picture of leaves, looking along n"""
+    n = np.array(n, float); n /= np.linalg.norm(n); u = np.cross((0, 1, 0), n) if abs(n[1]) < .95 else np.array([1., 0, 0]); u /= np.linalg.norm(u); v = np.cross(n, u); a, b = u * math.cos(spin) + v * math.sin(spin), v * math.cos(spin) - u * math.sin(spin); h = w / 2; c = np.array(c, float); u0 = k / 4
+    quad(f, 'grill', c - a * h - b * h, c + a * h - b * h, c + a * h + b * h, c - a * h + b * h, uv=[(u0 + .002, .002), (u0 + .248, .002), (u0 + .248, .498), (u0 + .002, .498)], tint=tint, twin=True)
+def blade(f, k, pts, w, tint=(1, 1, 1)):
+    """a long leaf that bends: picture k from foot to tip"""
+    pts = [np.array(p, float) for p in pts]; n = len(pts) - 1; u0 = k / 4
+    for i in range(n):
+        d = pts[min(i + 2, n)] - pts[max(i - 1, 0)]; s = np.cross(d, (0, 1, 0)); s /= np.linalg.norm(s) + 1e-9; a, b = pts[i], pts[i + 1]; v0, v1 = .002 + .496 * i / n, .002 + .496 * (i + 1) / n
+        for g, (ua, ub) in ((-1, (u0 + .002, u0 + .125)), (1, (u0 + .125, u0 + .248))): e = s * w / 2 * g; dr = np.array([0, -.12 * w, 0]); q = [a + e + dr, a, b, b + e + dr] if g < 0 else [a, a + e + dr, b + e + dr, b]; uv = [(ua, v0), (ub, v0), (ub, v1), (ua, v1)]; quad(f, 'grill', *q, uv=uv, tint=tint, twin=True)
+def banana(x, z, n=3, hit=True):
+    for k in range(n):
+        hit and solid(Fr(x + math.cos(k * 2.1) * .42 * (n > 1), 0, z + math.sin(k * 2.1) * .42 * (n > 1)), 0, 0, 0, .2, 2.2, .2, 3)
+        f = Fr(x + math.cos(k * 2.1) * .42 * (n > 1), 0, z + math.sin(k * 2.1) * .42 * (n > 1), rnd(0, 6)); h = rnd(1.9, 2.7); cyl(f, 'bark', 0, 0, 0, .11, h, tint=(.55, .72, .36), n=7, top=False)
+        for j in range(7): a = j * .9 + rnd(-.15, .15); l = rnd(1.5, 2.1); c, s = math.cos(a), math.sin(a); blade(f, 1, [(c * l * t, h - .1 + l * (.75 * t - .95 * t * t), s * l * t) for t in (0, .33, .66, 1)], .62)
+def palm(x, z, h=7):
+    f = Fr(x, 0, z, rnd(0, 6)); tube(f, 'bark', [(0, 0, 0), (.1, h * .35, 0), (.35, h * .7, .1), (.5, h, .15)], .16, tint=(.72, .66, .58), n=8); solid(f, .05, 0, 0, .36, 3, .36, 3)
+    for j in range(13): a = j * 2.39996; l = rnd(2.2, 3); u = .9 - .9 * j / 13; c, s = math.cos(a), math.sin(a); blade(f, 2, [(.5 + c * l * t, h - .05 + l * (u * t - 1.05 * t * t), .15 + s * l * t) for t in (0, .25, .5, .75, 1)], 1.1)
+    for j in range(5): cyl(f, 'flat', .5 + math.cos(j * 1.3) * .24, h - .45, .15 + math.sin(j * 1.3) * .24, .11, .22, tint=(.16, .3, .05), n=7)
+def wall(x0, z0, x1, z1, h=1.1, m='brick', t=.24, top=True, tint=(1, 1, 1)):
+    """a wall of bricks; what one sees is what stops"""
+    d = math.hypot(x1 - x0, z1 - z0); f = Fr((x0 + x1) / 2, 0, (z0 + z1) / 2, math.atan2(-(z1 - z0), x1 - x0)); box(f, m, 0, 0, 0, d, h, t, tint=tint, skip='b', big=True, low=tuple(c * .72 for c in tint)); top and box(f, 'conc', 0, h, 0, d + .06, .07, t + .1, tint=CONC); solid(f, 0, 0, 0, d, h + (.07 if top else 0), t)
+def bricks(x, z, a=0, w=2.4, h=1.15, d=1.1):
+    f = Fr(x, 0, z, a); box(f, 'brick', 0, 0, 0, w, h, d, tint=(1.15, .78, .66), skip='b', big=True); box(f, 'brick', -w * .22, h, 0, w * .5, .16, d * .8, tint=(1.15, .78, .66), skip='b'); solid(f, 0, 0, 0, w, h, d); solid(f, -w * .22, h, 0, w * .5, .16, d * .8)
+def ground(pick):
+    """squares of 2 m; pick(x, z) -> surface, tint, how much grass grows (0 to 1); soft from corner to corner"""
+    for i in range(39):
+        for j in range(27): GRASS[j, i] = pick(i * 2 - 38, j * 2 - 26)[2]
+    for i in range(-19, 19):
+        for j in range(-13, 13): x, z = i * 2, j * 2; m, t, _ = pick(x + 1, z + 1); quad(W0, m, (x, 0, z + 2), (x + 2, 0, z + 2), (x + 2, 0, z), (x, 0, z), big=True, tint=t)
+def shed(x0, x1, z0, z1, h=3.1, m='brick', rise=1.25, tint=(1, 1, 1), roof_='tin', open_=(), seed=0):
+    """a long house of one floor with a sloping roof of tin, closed all round"""
+    w, d = x1 - x0, z1 - z0; cx, cz = (x0 + x1) / 2, (z0 + z1) / 2; low = tuple(c * .72 for c in tint)
+    for fx, fz, a, l in ((cx, z1, 0, w), (cx, z0, math.pi, w), (x1, cz, math.pi / 2, d), (x0, cz, -math.pi / 2, d)):
+        f = Fr(fx, 0, fz, a); n = max(1, round(l / 3.2)); b = l / n
+        for i in range(n):
+            u0, u1 = -l / 2 + b * i, -l / 2 + b * (i + 1); c = (u0 + u1) / 2
+            if (i + int(a * 2)) % 3 == 1: hole(f, m, u0, u1, 0, h, c - .55, c + .55, .05, 2.15, .2, tint, low); t = R.choice([(.9, .5, .4), (.5, .9, 1.3), (.7, 1, .6)]); quad(f, 'metal', (c - .55, .05, -.18), (c + .55, .05, -.18), (c + .55, 2.15, -.18), (c - .55, 2.15, -.18), tint=t)
+            else: hole(f, m, u0, u1, 0, h, c - .6, c + .6, 1.0, 2.2, .18, tint, low); pane(f, c, 1.0, 1.2, 1.2, -.13); grill(f, c, 1.0, 1.2, 1.2, -.04, 2)
+    e = .55; top = h + rise; long = w >= d; A = (lambda p, q, y: (cx + p, y, cz + q)) if long else (lambda p, q, y: (cx - q, y, cz + p)); L, D = (w, d) if long else (d, w)
+    for s in (-1, 1): y0 = h - e * rise / (D / 2); q = [A(-L / 2 - e, s * (D / 2 + e), y0), A(L / 2 + e, s * (D / 2 + e), y0), A(L / 2 + e, 0, top), A(-L / 2 - e, 0, top)]; sl = math.hypot(D / 2 + e, rise); uv = [(0, 0), ((L + 2 * e) / 1.6, 0), ((L + 2 * e) / 1.6, sl / 1.6), (0, sl / 1.6)]; q, uv = (q, uv) if s > 0 else ([q[1], q[0], q[3], q[2]], [uv[1], uv[0], uv[3], uv[2]]); quad(W0, roof_, *q, uv=uv, tint=(.95, .9, .86), big=True); quad(W0, roof_, q[1], q[0], q[3], q[2], uv=[uv[1], uv[0], uv[3], uv[2]], tint=(.5, .48, .45))
+    for s in (-1, 1): a_, b_, c_ = A(s * L / 2, D / 2, h), A(s * L / 2, -D / 2, h), A(s * L / 2, 0, top); q = [a_, b_, c_, c_] if s > 0 else [b_, a_, c_, c_]; quad(W0, m, *q, uv=[(0, 0), (D / 2.4, 0), (D / 4.8, rise / 2.4), (D / 4.8, rise / 2.4)], tint=tint, big=False)
+    solid(W0, cx, -.5, cz, w, h + .5 + rise * .9, d)
+def bed(x, z, w, d):
+    """a vegetable bed: one walks through, it hides nobody"""
+    for i in range(int(w / 1.1)):
+        for j in range(int(d / 1.1)):
+            if R.random() < .85: c = (x - w / 2 + .55 + i * 1.1 + rnd(-.15, .15), rnd(.16, .3), z - d / 2 + .55 + j * 1.1 + rnd(-.15, .15)); leaf(W0, 3, c, (rnd(-.25, .25), 1, rnd(-.25, .25)), rnd(.9, 1.35), rnd(0, 6)); leaf(W0, 3, (c[0], c[1] - .02, c[2]), (rnd(-1, 1), .5, rnd(-1, 1)), rnd(.5, .8), rnd(0, 6))
+exec(open(sys.argv[3]).read())
 # ---- houses far behind the first row, so that the sky has a rim ----
 for i in range(46):
-    a = i / 46 * 2 * math.pi + rnd(-.03, .03); r = rnd(1.0, 1.35); x, z = math.cos(a) * 62 * r, math.sin(a) * 50 * r; hh = rnd(10, 24); m = R.choice(MATS[:8]); w, d = rnd(8, 14), rnd(8, 14); f = Fr(x, 0, z, 0); box(f, m, 0, 0, 0, w, hh, d, skip='b', big=False)
+    a = i / 46 * 2 * math.pi + rnd(-.03, .03); r = rnd(1.0, 1.35); x, z = math.cos(a) * 62 * r, math.sin(a) * 50 * r; hh = rnd(*FAR); m = R.choice(MATS[:8]); w, d = rnd(8, 14), rnd(8, 14); f = Fr(x, 0, z, 0); box(f, m, 0, 0, 0, w, hh, d, skip='b', big=False)
     for s, (ox, oz, an, ww) in enumerate(((0, d / 2, 0, w), (0, -d / 2, math.pi, w), (w / 2, 0, math.pi / 2, d), (-w / 2, 0, -math.pi / 2, d))):
         g = f.at(ox, 0, oz, an); n_ = g.p((0, 0, 1)) - g.p((0, 0, 0))
         if n_[0] * x + n_[2] * z > 0: continue
         for y in np.arange(7, hh - 1.5, 3.1):
             for u in np.arange(-ww / 2 + 1.6, ww / 2 - .8, 2.8): quad(g, 'glass', (u - .6, y, .03), (u + .6, y, .03), (u + .6, y + 1.3, .03), (u - .6, y + 1.3, .03))
-out = {}
+out = {'grass': GRASS}
 for m in MATS:
     q = Q[m]; n = len(q); out[m + '.p'] = np.array([c[0] for c in q], np.float32).reshape(n, 4, 3); out[m + '.uv'] = np.array([c[1] for c in q], np.float32).reshape(n, 4, 2); out[m + '.t'] = np.array([c[2] for c in q], np.float32).reshape(n, 4, 3); out[m + '.b'] = np.array([c[3] for c in q], bool)
 np.savez(sys.argv[1], **out); json.dump(dict(solids=SOL, props=PROPS), open(sys.argv[2], 'w'))

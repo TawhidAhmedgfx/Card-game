@@ -1,7 +1,7 @@
 /** Every number of Dead Zone in one place: health, weapons, bombs, food, armour, zone, missions, levels, people. */
 export type L2 = { bn: string; en: string }; const L = (bn: string, en: string): L2 => ({ bn, en });
 /** The world a match is made of. The server takes the newest one that every phone in the match knows, so a phone that has not been updated yet sees the same things as all others. 1: up to 3.1, 2: rice, full fridges */
-export const GENS = ['3.2.0', '3.3.0', '3.4.0', '3.6.0', '3.7.0', '4.0.0', '4.1.0'], GEN = GENS.length + 1;
+export const GENS = ['3.2.0', '3.3.0', '3.4.0', '3.6.0', '3.7.0', '4.0.0', '4.1.0', '4.2.0'], GEN = GENS.length + 1;
 /** the referee speaks so many times a second */
 export const HP = 200, TICK = 12, MAX = 50, KNOCK_HP = 100, REVIVE_MS = 5000, STEAL_MS = 5000, REACH = 2.6, PICK = 2.4;
 /** On foot, metres a second. fight: while shooting or aiming. quick: how fast the legs reach the wanted speed (13 took a quarter of a second, 30 takes a tenth). */
@@ -126,6 +126,9 @@ export const PLACES: Record<PlaceId, { n: L2; at: [r: number, x: number, z: numb
   gram: { n: L('গ্রাম', 'Village'), at: [[32,-345,280,-363.8,297.2,-324.6,264.7],[44,-345,280,-316.8,304.7,-373.7,255.9],[60,-345,280,-304.8,315.3,-386,245.6]] },
   bhutto: { n: L('ভুট্টর স্কুল মাঠ', "Bhuttor's school field"), at: same([62,0,0,37.1,19.7,-37.1,-19.7]) }, filter: { n: L('ফিলটার', 'Filter'), at: same([76,0,0,-36.8,30.9,27.5,-39.3]) }, palan: { n: L('বড় পালান', 'Boro Palan'), at: same([54,0,0,34,24.7,-34,-24.7]) }, bera: { n: L('বেড়া বাজার', 'Bera Bazar'), at: same([47,0,0,-32,15,32,-15]) } };
 /** times in ms; base: radius in which one is safe, calm: so long in rounds; back: until one stands again; dps: outside the border */
+/** Call Off Bera: every round on another ground. All stand in one world, far from each other; o: the middle of each. The places of the bases are the same on all */
+export const COBS: { id: 'bazar' | 'school' | 'filter' | 'palan'; n: L2; o: [x: number, z: number] }[] = [{ id: 'bazar', n: L('বেড়া বাজার', 'Bera Bazar'), o: [0, 0] }, { id: 'school', n: L('ভুট্টর স্কুল মাঠ', "Bhuttor's school field"), o: [220, 0] }, { id: 'filter', n: L('ফিলটার', 'Filter'), o: [-220, 0] }, { id: 'palan', n: L('বড় পালান', 'Boro Palan'), o: [0, 190] }];
+export const cobOf = (round: number) => COBS[(Math.max(1, round) - 1) % COBS.length]!;
 export const DUEL = { first: 14_000, ready: 9000, round: 120_000, pause: 5000, back: 5000, safe: 3000, calm: 12_000, base: 6.5, dps: 16, most: 10, sizes: [1, 2, 3, 4, 5, 6, 8, 10], rounds: [2, 3, 4, 6, 8], kills: [20, 30, 40, 60, 80], mins: [5, 10, 15], hp: [100, 200, 300], xp: { minute: 5, kill: 2, win: 15, most: 70 }, colors: ['#e5483b', '#3d8bff'], cloth: [0xb3261e, 0x1f4fa8], names: [L('লাল দল', 'Red team'), L('নীল দল', 'Blue team')] };
 /** what one may choose for rounds and fight */
 export const KITS: Record<'all' | 'pistols' | 'snipers' | 'melee', GunId[]> = { all: ['ak', 'm4', 'mp', 'uz', 'shot', 'dmr', 'sniper', 'lmg'], pistols: ['p9', 'p45'], snipers: ['sniper', 'dmr'], melee: ['da', 'knife', 'lathi'] };

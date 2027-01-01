@@ -1,6 +1,6 @@
 /** Three small grounds for five against five, each a world of its own around 0,0: ভুট্টর স্কুল মাঠ (bhutto), ফিলটার (filter), বড় পালান (palan). Which one: DZ_MAP. The same kit, light and files as the town. */
 import { at, box, chance, cyl, noise, pick, quad, reseed, rnd, roadsOf, rod, setGround, solid, trees, F, type Road, type Tint } from './arenakit';
-import { readFileSync } from 'node:fs'; import { barrel, bench, bike, bricks, brickwall, claystove, cng, crate, fence, gate, haystack, pole, rickshaw, sacks, span, teastall, truck, tubewell } from './props';
+import { readFileSync } from 'node:fs'; import { COBS } from '../../../shared/dz/config'; import { barrel, bench, bike, bricks, brickwall, claystove, cng, crate, fence, gate, haystack, pole, rickshaw, sacks, span, teastall, truck, tubewell } from './props';
 import { clothes, gable, hall, house, shops, STYLES, tinhouse } from './houses';
 const MAP = process.env.DZ_MAP ?? 'bhutto', S = Math.PI, E = Math.PI / 2;
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -96,6 +96,6 @@ function palan() {
   const P: [number, number][] = Array.from({ length: 22 }, (_, i) => [Math.sin(i / 22 * 6.2832) * 51, Math.cos(i / 22 * 6.2832) * 45]); put(0, 0, 0, () => P.forEach((p, i) => { const q = P[(i + 1) % 22]!; fence(p[0], p[1], q[0], q[1], 2.1, i % 3 ? 'mat' : 'rusttin'); })); around(55, 66, 44, [6, 0, 5, 3, 1]); around(70, 92, 50, [0, 1, 3, 4, 6]);
   for (const [x, z, a] of [[-66, 26, E], [66, -26, -E], [-22, 60, S], [26, 61, S], [24, -60, 0], [-26, -61, 0]] as const) put(x, z, a, () => tinhouse(9, 5.4, pick(['mud', 'tin'])));
 }
-/** বেড়া বাজার of Call Off Bera: only what one walks against. What one sees comes from tools/bera/map.py */
-function bera() { const M = JSON.parse(readFileSync('tools/bera/map.json', 'utf8')) as { solids: number[][] }, K = ['conc', 'conc', 'pmetal', 'plank']; for (const [x, y, z, w, h, d, a, m] of M.solids) solid(2, x!, y!, z!, w!, h!, d!, K[m!]!, 0, a!); box(0, -3, 0, 1, 1, 1, 'conc', { tag: 0 }); }
+/** The four grounds of Call Off Bera in one world, far from each other: only what one walks against. What one sees comes from tools/bera/map.py. Kind 4: bars, they stop people and no bullets */
+function bera() { for (const c of COBS) { const M = JSON.parse(readFileSync(`tools/bera/map/${c.id}.json`, 'utf8')) as { solids: number[][] }, K = ['conc', 'conc', 'pmetal', 'plank', 'pmetal'] as const; for (const [x, y, z, w, h, d, a, m] of M.solids) solid(0, x! + c.o[0], y!, z! + c.o[1], w!, h!, d!, K[m!]!, m === 4 ? F.bars : 0, a!); } box(0, -3, 0, 1, 1, 1, 'conc', { tag: 0 }); }
 export function build() { ({ bhutto: school, filter, palan, bera } as Record<string, () => void>)[MAP]!(); }

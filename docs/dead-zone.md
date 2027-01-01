@@ -213,12 +213,12 @@ Raw material is not in the repo (see `CREDITS.md`). Order: `people_extract.py`, 
 - Places travel with the time the phone gave them (`Pose.age`, byte 17), 20 beats a second. Measured in a model of the line: on mobile data 325 instead of 380 ms late and a third less shaking.
 - A phone that moves all the time sends about 13 messages a second: about 40 person-hours of this mode a day are free, the big match still 110.
 
-## Call Off Bera (4.1)
-- A game of its own on the engine of Dead Zone: `place: 'bera'` (`isBera()`), cover, menu, score bar in `src/dz/Cob.tsx`, page `{ k: 'dz', cob: true }`. Dead Zone never offers this place; who searches for one never meets the other (`Fights.group`). Older apps are told to update (GEN 8).
-- Ground: `tools/bera/map.py` (streets and houses) -> `look.py`, `sky.py` (pictures) -> `bake.py bake` (Blender: light of sky and bounce) -> `pack.py`; walls to run against: `tools/dz/town/maps.sh bera`. Drawn by `src/dz/bera.ts` with shaders of its own and one shadow picture made when the match loads.
-- Weapons in the hand: `src/dz/rig.ts`, a picture of its own over the world. `at`, `aim`, `muzzle` in `RIGS` say where each stands and what it is aimed with.
+## Call Off Bera (4.1, four grounds 4.2)
+- A game of its own on the engine of Dead Zone: `place: 'bera'` (`isBera()`), cover, menu, score bar in `src/dz/Cob.tsx`, page `{ k: 'dz', cob: true }`. Dead Zone never offers this place; who searches for one never meets the other (`Fights.group`). Older apps are told to update (GEN 9 since 4.2).
+- Grounds (`COBS` in `shared/dz/config.ts`): `tools/bera/map.py out.npz out.json lay_<ground>.py` -> `look.py`, `green.py`, `sky.py` (pictures) -> `bake.py <ground> bake` (Blender, 15 minutes each) -> `pack.py`, `plan.py` (small map); copy the json to `tools/bera/map/`, then `tools/dz/town/maps.sh bera`. All four stand in one world, 190 to 220 m apart (`o`); `cobOf(round)` says which one is played, so server, hotspot and practice need no other world. `bera.ts` keeps this round's and the next one's. After every change: `audit.py <ground>` (what one sees against what is solid) and `test/bera.test.ts`. Drawn by `src/dz/bera.ts` with shaders of its own and one shadow picture made when the match loads.
+- Weapons in the hand: `src/dz/rig.ts`, a picture of its own over the world. `at`, `aim`, `muzzle` in `RIGS` say where each stands and what it is aimed with, `show` how it is held up while loading. Resting is one still pose plus breathing: the recorded idle loops do not close. `Figure.combat`: how all run there. No aim help (`help.ts`).
 - Files: group `bera` in `list9.json`, fetched only by who opens the game.
-- Rules: `COB`, `squadRules`; first to 7 rounds, sides change every 3; or 50 kills. Time to draw (software, 800x375): Low 1.3 times a ground of Dead Zone.
+- Rules: `COB`, `squadRules`; first to 7 rounds, sides change when all grounds were played; or 50 kills. Time to draw (software, 800x375): Low 1.3 times a ground of Dead Zone.
 - Test: `test/cob.e2e.py`, `npm run test:five`.
 
 ## Not done

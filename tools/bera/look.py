@@ -42,5 +42,5 @@ for i in range(4):
     G[:, i * S:(i + 1) * S] = cv2.resize(g, (S, S), interpolation=cv2.INTER_AREA)
 cv2.imwrite(O + 'grill.png', np.dstack([np.full_like(G, 235)] * 3 + [G]))
 h = open(H + '/signs.html').read().replace('FONTL', 'file://' + F + 'anek-bangla-latin-wght-normal.woff2').replace('FONT', 'file://' + F + 'anek-bangla-bengali-wght-normal.woff2'); open('/tmp/signs.html', 'w').write(h)
-with sync_playwright() as p: b = p.chromium.launch(); g = b.new_page(viewport={'width': 2048, 'height': 1280}); g.goto('file:///tmp/signs.html'); g.evaluate('document.fonts.ready'); g.wait_for_timeout(500); g.screenshot(path=O + 'sign.png'); b.close()
-s = rd('../pic/sign.png'); n = cv2.resize(fbm(3, 8, 6), (2048, 1280)); s = s * (.86 + .2 * n[..., None]) * .92 + .02; m = np.clip((cv2.resize(fbm(4, 16, 6), (2048, 1280)) - .71) * 9, 0, .38)[..., None]; wr('sign', s * (1 - m) + np.array([.35, .42, .46]) * m)
+with sync_playwright() as p: b = p.chromium.launch(); g = b.new_page(viewport={'width': 2048, 'height': 1408}); g.goto('file:///tmp/signs.html'); g.evaluate('document.fonts.ready'); g.wait_for_timeout(500); g.screenshot(path=O + 'sign.png'); b.close()
+s = rd('../pic/sign.png'); n = cv2.resize(fbm(3, 8, 6), (2048, 1408)); s = s * (.86 + .2 * n[..., None]) * .92 + .02; m = np.clip((cv2.resize(fbm(4, 16, 6), (2048, 1408)) - .71) * 9, 0, .38)[..., None]; wr('sign', s * (1 - m) + np.array([.35, .42, .46]) * m)

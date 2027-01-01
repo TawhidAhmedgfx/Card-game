@@ -1,8 +1,8 @@
-"""Blender: puts the ground together, makes its props light, bakes the light of sky and bounce, writes one file. python3 bake.py [look x,y,z,tx,ty,tz out.png | bake]"""
+"""Blender: puts the ground together, makes its props light, bakes the light of sky and bounce, writes one file. python3 bake.py <ground> [look x,y,z,tx,ty,tz out.png | bake | again: the light is there already | small: only the small faces were changed]"""
 import bpy, sys, json, math, os, numpy as np, cv2, gzip, struct
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); B = '/home/claude/cob/'; PIC = B + 'pic/'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); B = '/home/claude/cob/'; GR = sys.argv[1]; BG = B + GR + '/'; PIC = B + 'pic/'
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
-D = np.load(B + 'map.npz'); J = json.load(open(B + 'map.json')); MATS = [k[:-2] for k in D.files if k.endswith('.p')]
+D = np.load(BG + 'map.npz'); J = json.load(open(BG + 'map.json')); MATS = [k[:-2] for k in D.files if k.endswith('.p')]
 PIX = {m: m for m in MATS}; bl = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1); SUN = np.array([.5274, .7478, .4032]); SUN = SUN / np.linalg.norm(SUN)
 mats = {}
 def mat(m):
@@ -53,9 +53,9 @@ e = r.color_ramp.elements; e[0].position = 0; e[0].color = (.72, .80, .88, 1); e
 from mathutils import Vector
 L = bpy.data.lights.new('sun', 'SUN'); L.energy = 6.4; L.color = (1, .90, .74); L.angle = .012; S = bpy.data.objects.new('sun', L); sc.collection.objects.link(S); S.rotation_euler = Vector(bl(SUN)).to_track_quat('Z', 'Y').to_euler()
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Punchy'
-if sys.argv[1] == 'look':
+if sys.argv[2] == 'look':
     sc.cycles.samples = 24; sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = 1100, 560
-    for i, v in enumerate(sys.argv[2].split(';')):
-        x, y, z, a, b, c = map(float, v.split(',')); C = bpy.data.cameras.new('c'); C.lens_unit = 'FOV'; C.angle = 1.45; o = bpy.data.objects.new('c', C); sc.collection.objects.link(o); p, q = Vector(bl(np.array([x, y, z]))), Vector(bl(np.array([a, b, c]))); o.location = p; o.rotation_euler = (q - p).to_track_quat('-Z', 'Y').to_euler(); sc.camera = o; sc.render.filepath = f'{sys.argv[3]}{i}.png'; bpy.ops.render.render(write_still=True)
+    for i, v in enumerate(sys.argv[3].split(';')):
+        x, y, z, a, b, c = map(float, v.split(',')); C = bpy.data.cameras.new('c'); C.lens_unit = 'FOV'; C.angle = 1.45; o = bpy.data.objects.new('c', C); sc.collection.objects.link(o); p, q = Vector(bl(np.array([x, y, z]))), Vector(bl(np.array([a, b, c]))); o.location = p; o.rotation_euler = (q - p).to_track_quat('-Z', 'Y').to_euler(); sc.camera = o; sc.render.filepath = f'{sys.argv[4]}{i}.png'; bpy.ops.render.render(write_still=True)
     sys.exit()
 exec(open(os.path.dirname(os.path.abspath(__file__)) + '/light.py').read())

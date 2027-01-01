@@ -78,7 +78,7 @@ export class Mind {
     if (lead && hyp(lead.x - m.x, lead.z - m.z) > 13) { this.follow(dt, lead, 6); return; } if (this.state === 'wary') { if (this.go(this.last, 4.4, 3) || g.time > this.calmT) { this.state = 'calm'; this.goal = null; } return; }
     if (g.time < this.wait) return;
     if (isBera(g.set.rules)) { // five against five in a small place: nobody waits in his base, everybody goes where the others roughly are
-      if (!this.want2) { const l = [...g.men.values()].filter(q => q.kind === 'man' && !q.dead && q.team < 2 && q.team !== m.team), q = l[Math.floor(R() * l.length)]; this.want2 = q && R() < 0.7 ? wander(g.nav, q.x, q.y, q.z, 11, R) : wander(g.nav, 0, 0, 0, 24, R); return; }
+      if (!this.want2) { const l = [...g.men.values()].filter(q => q.kind === 'man' && !q.dead && q.team < 2 && q.team !== m.team), q = l[Math.floor(R() * l.length)]; this.want2 = q && R() < 0.7 ? wander(g.nav, q.x, q.y, q.z, 11, R) : wander(g.nav, z.nx, 0, z.nz, 24, R); return; }
       if (this.go(this.want2, 5.2, 2)) { this.want2 = null; this.wait = g.time + 0.3 + R() * 1.6; } else if (!this.path.length && g.time > this.through + 1) this.want2 = null; return;
     }
     if (!lead && g.set.rules.mission === 'zone' && g.time > this.tryT) { const s = g.hud.sites.find(q => q.left && !this.bad.has(-1 - q.i) && hyp(q.x - m.x, q.z - m.z) < 55); if (s) { if (this.go([s.x, s.y, s.z], 4.6, 1.6)) { this.bad.add(-1 - s.i); this.wait = g.time + 5.6; g.link.send(['@m', m.id, s.i]); } else if (!this.path.length && g.time > this.through + 0.5) this.bad.add(-1 - s.i); return; } this.tryT = g.time + 4 + R() * 6; }

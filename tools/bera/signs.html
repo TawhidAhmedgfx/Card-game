@@ -1,7 +1,7 @@
 <!doctype html><meta charset=utf-8><style>
 @font-face{font-family:A;src:url(FONT) format('woff2');font-weight:100 900}
 @font-face{font-family:A;src:url(FONTL) format('woff2');font-weight:100 900;unicode-range:U+0020-007F}
-*{box-sizing:border-box;margin:0}body{width:2048px;height:1280px;font-family:A,sans-serif;position:relative;background:#222}
+*{box-sizing:border-box;margin:0}body{width:2048px;height:1408px;font-family:A,sans-serif;position:relative;background:#222}
 .s{position:absolute;width:682.66px;height:128px;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.02;border:5px solid rgb(0 0 0/.25)}
 .s b{font-weight:800;font-size:66px;white-space:nowrap}.s small{font-size:23px;font-weight:600;white-space:nowrap;margin-top:-2px}
 .p{position:absolute;bottom:0;width:256px;height:256px;padding:14px;overflow:hidden;text-align:center;line-height:1.05}
@@ -13,7 +13,7 @@ const S=[["বিসমিল্লাহ স্টোর","চাল, ডাল
 ["ইছামতি লাইব্রেরি","বই, খাতা, কলম","#f5f3ea","#8c1616"],["তাওহীদ গেমিং জোন","কম্পিউটার, প্রিন্ট, গেম","#11224d","#5fe0ff"],["করিম চা ঘর","গরম চা, পুরি, সিঙ্গারা","#7a3b12","#ffe9b8"],
 ["সিয়াম সু স্টোর","জুতা, স্যান্ডেল","#d9480f","#fff"],["রাকিব ফল ভান্ডার","আম, কলা, আপেল","#2f8f2f","#fff36b"],["হাসিবুর স্টুডিও","ছবি ও ভিডিও","#232323","#ff5a5a"],
 ["আলফাত মোটরস","বাইক সার্ভিস","#0a58ca","#ffd43b"],["রোহান স্পোর্টস","ব্যাট, বল, জার্সি","#f1f3f5","#0b7a4b"],["বেড়া কাপড় ঘর","শাড়ি, লুঙ্গি, গামছা","#9c1f3f","#ffe3ec"],
-["নদীর পাড় মাছের আড়ত","তাজা মাছ","#155e75","#d7f5ff"],["বেড়া বাজার বণিক সমিতি","স্বাগতম","#fbfaf4","#0a5a2c"],["শুভ নববর্ষ ২০২৭","বেড়া বাজার","#c1121f","#fff3b0"],["বেড়া বাজার","স্থাপিত ১৯৭১","#0a5a2c","#ffd43b"],["নাইট ক্রিকেট টুর্নামেন্ট","বেড়া স্কুল মাঠ","#1b2a6b","#ffe14d"],["বাজার রোড","ধীরে চলুন","#fbfaf4","#1f3f8f"]];
+["নদীর পাড় মাছের আড়ত","তাজা মাছ","#155e75","#d7f5ff"],["বেড়া বাজার বণিক সমিতি","স্বাগতম","#fbfaf4","#0a5a2c"],["শুভ নববর্ষ ২০২৭","বেড়া বাজার","#c1121f","#fff3b0"],["বেড়া বাজার","স্থাপিত ১৯৭১","#0a5a2c","#ffd43b"],["নাইট ক্রিকেট টুর্নামেন্ট","বেড়া স্কুল মাঠ","#1b2a6b","#ffe14d"],["বাজার রোড","ধীরে চলুন","#fbfaf4","#1f3f8f"],["ভুট্টর স্কুল","মাঠ: বিকাল ৪টা থেকে খোলা","#0a5a2c","#fff"],["পানি শোধনাগার","ফিলটার, বেড়া, পাবনা","#0e4aa0","#fff"],["বড় পালান","সবজি বাগান","#fbfaf4","#0a5a2c"]];
 S.forEach(([a,b,c,d],i)=>{document.write(`<div class=s style="left:${i%3*682.66}px;top:${Math.floor(i/3)*128}px;background:linear-gradient(${c},color-mix(in srgb,${c} 82%,#000));color:${d}"><b style="font-size:${a.length>17?54:66}px">${a}</b><small>${b}</small></div>`)});
 [["পাত্র চাই","যোগাযোগ করুন","#fff","#222"],["ভর্তি চলছে","কম্পিউটার কোর্স","#ffe14d","#111"],["বাসা ভাড়া","২ রুম, গ্যাস আছে","#f4f1e8","#a01818"],["হারানো বিজ্ঞপ্তি","একটি ছাগল হারিয়েছে","#fff","#111"],["মেলা","৭ দিন ব্যাপী","#d6336c","#fff"],["টিউশনি","গণিত ও ইংরেজি","#e7f5ff","#0b3a7a"],["ফুটবল ফাইনাল","শুক্রবার বিকাল ৪টা","#2b8a3e","#fff"],["রক্ত দিন","জীবন বাঁচান","#fff","#c92a2a"]].forEach(([a,b,c,d],i)=>document.write(`<div class=p style="left:${i*256}px;background:${c};color:${d}"><b>${a}</b><span>${b}</span><span style="border-top:4px solid;padding-top:12px">বেড়া, পাবনা</span></div>`));
 </script>

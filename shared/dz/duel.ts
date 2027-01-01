@@ -1,10 +1,10 @@
 // Two teams in a small place: rounds without coming back, or a fight with coming back. The referee (match.ts) asks this file who starts where, who may be hurt and when it is over.
-import { duelled, isBera, DUEL, FITS, GUNS, HELM, HP, isGun, KITS, PLACES, VEST, type GunId, type Rules } from './config'; import type { Fighter, Match } from './match'; import type { World } from './world';
+import { BERA, cobOf, COBS, duelled, isBera, DUEL, FITS, GUNS, HELM, HP, isGun, KITS, PLACES, VEST, type GunId, type Rules } from './config'; import type { Fighter, Match } from './match'; import type { World } from './world';
 /** what every phone shows at the top; end: ms of the match */
 export interface DuelState { a: number; b: number; round: number; ph: 'ready' | 'fight' | 'pause'; end: number; /** the teams have changed sides */ swap: boolean; /** who won the last round, -1 nobody */ last: number }
 export interface Ground2 { x: number; z: number; r: number; base: [x: number, z: number][] }
-/** the piece of the town for so many people */
-export function groundOf(R: Pick<Rules, 'place'>, people: number): Ground2 { const [r, x, z, ax, az, bx, bz] = PLACES[R.place].at[people <= 6 ? 0 : people <= 12 ? 1 : 2]!; return { x, z, r, base: [[ax, az], [bx, bz]] }; }
+/** the piece of the town for so many people; in Call Off Bera it depends on the round */
+export function groundOf(R: Pick<Rules, 'place'>, people: number, round = 1): Ground2 { const [r, x, z, ax, az, bx, bz] = PLACES[R.place].at[people <= 6 ? 0 : people <= 12 ? 1 : 2]!, [X, Z] = R.place === BERA ? cobOf(round).o : [0, 0]; return { x: x + X, z: z + Z, r, base: [[ax + X, az + Z], [bx + X, bz + Z]] }; }
 /** guns one may choose from */
 const COB_KITS: Partial<typeof KITS> = { all: ['m4', 'ak', 'mp', 'shot', 'sniper', 'lmg'], pistols: ['p9'], snipers: ['sniper'], melee: ['p9'] };
 export const kitsOf = (R: Pick<Rules, 'guns' | 'gun'> & Partial<Pick<Rules, 'mode' | 'place'>>): GunId[] => isBera(R) && R.guns !== 'same' ? COB_KITS[R.guns]! : R.guns === 'same' ? [R.gun] : KITS[R.guns];
@@ -44,7 +44,7 @@ export class Duel {
     if (s.ph === 'fight') { if (this.rounds) { if (t >= s.end) this.look(now, true); return; } for (const [i, at] of this.back) if (now >= at) { const f = this.m.at(i); this.back.delete(i); if (f?.dead) this.put(f, now); } if (t >= s.end) this.m.finish(now, s.a === s.b ? -1 : s.a > s.b ? 0 : 1); return; }
     if (t < s.end) return; if (s.ph === 'ready') { s.ph = 'fight'; s.end = t + (this.rounds ? DUEL.round : this.R.mins * 60_000); return this.tell(); }
     // after a round: is it won, or has it become too long?
-    if (Math.max(s.a, s.b) >= this.R.goal || s.round >= this.R.goal * 2 + 2) return this.m.finish(now, s.a === s.b ? -1 : s.a > s.b ? 0 : 1); s.round++; s.swap = isBera(this.R) ? Math.floor((s.round - 1) / 3) % 2 === 1 : !s.swap; s.ph = 'ready'; s.end = t + DUEL.ready; this.m.sweep(); for (const f of this.m.all) if (!f.sit) this.put(f, now); this.tell();
+    if (Math.max(s.a, s.b) >= this.R.goal || s.round >= this.R.goal * 2 + 2) return this.m.finish(now, s.a === s.b ? -1 : s.a > s.b ? 0 : 1); s.round++; if (isBera(this.R)) { /* another ground; when all have been played, the same again from the other side */ s.swap = Math.floor((s.round - 1) / COBS.length) % 2 === 1; this.m.ground(s.round); } else s.swap = !s.swap; s.ph = 'ready'; s.end = t + DUEL.ready; this.m.sweep(); for (const f of this.m.all) if (!f.sit) this.put(f, now); this.tell();
   }
 }
 export { duelled };

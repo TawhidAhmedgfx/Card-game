@@ -8,8 +8,8 @@ import { dmId, isGroup, type ToClient } from '../../shared/protocol';
 import { clean, id, type Hub } from './index';
 
 interface Fight { id: string; code: string; host: string; kind: 'squad' | 'custom'; rules: Rules; open: boolean; status: 'lobby' | 'finding' | 'playing'; players: Seated[]; out: string[]; arena: string; tickets: Record<string, string>; in: string[] /* who plays the running match */; side: Record<string, number>; since: number; empty: number; /** who called whom, until he comes or says later */ asks?: { by: string; to: string; at: number }[] }
-/** the oldest generation that can play by these rules: two teams came with 3.2, the small grounds with 4.0, Call Off Bera with 4.1 */
-const needs = (r: Rules) => isBera(r) ? 8 : groundOfRules(r) ? 7 : r.mode !== 'all' ? 2 : 1;
+/** the oldest generation that can play by these rules: two teams came with 3.2, the small grounds with 4.0, Call Off Bera with 4.1, its four grounds with 4.2 */
+const needs = (r: Rules) => isBera(r) ? 9 : groundOfRules(r) ? 7 : r.mode !== 'all' ? 2 : 1;
 const IDLE = 10 * 60_000, ALONE = 7000, TOGETHER = 14_000, LONGEST = 30 * 60_000, AGAIN = 25_000 /* the same friend is called again after this at the earliest */;
 export const DZ_TABLES = 'CREATE TABLE IF NOT EXISTS dz(uid TEXT PRIMARY KEY, d TEXT, xp INT DEFAULT 0, rp INT DEFAULT 0, season INT DEFAULT 0, wins INT DEFAULT 0, kills INT DEFAULT 0);';
 const BOTS = ['রাজু', 'সুমন', 'টুটুল', 'মিলন', 'রতন', 'বাবু', 'শিমুল', 'পলাশ', 'জুয়েল', 'সোহাগ', 'নয়ন', 'কাজল', 'লিটন', 'মামুন', 'রিপন', 'শাকিল', 'হাসান', 'রনি', 'ইমন', 'সজীব', 'তারেক', 'আরিফ', 'ফাহিম', 'নাঈম', 'সাগর', 'আকাশ', 'বিপ্লব', 'হিমেল', 'রুবেল', 'মুন্না', 'ঝর্ণা', 'বৃষ্টি', 'শিউলি', 'চাঁদনী', 'লাবণী', 'পাখি', 'রিমা', 'সুমি', 'মিতু', 'নিশি', 'আঁখি', 'পারুল', 'জবা', 'বেলী', 'কলি', 'রূপা', 'তমা', 'দোলা', 'ঊর্মি', 'কেয়া'];

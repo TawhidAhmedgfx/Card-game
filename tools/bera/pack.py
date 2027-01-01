@@ -1,7 +1,7 @@
 """The pictures of look.py and bake.py -> dzpack/bera/*.ktx2: a stack of all surfaces, a stack of their relief (x, y, roughness), signs, bars, props, sky."""
 import cv2, numpy as np, os, subprocess, sys, urllib.request
 P = '/home/claude/cob/pic/'; O = '/home/claude/tash-adda/dzpack/bera/'; K = '/home/claude/dz/ktx/bin/ktx'; os.makedirs(O, exist_ok=True); T = '/tmp/berapack/'; os.makedirs(T, exist_ok=True)
-L = ['p_cream', 'p_lime', 'p_teal', 'p_orange', 'p_pink', 'p_yellow', 'p_white', 'p_blue', 'brick', 'dplaster', 'conc', 'conc2', 'road', 'pave', 'shutter', 'wood', 'metal', 'tin', 'flat', 'glass']
+L = ['p_cream', 'p_lime', 'p_teal', 'p_orange', 'p_pink', 'p_yellow', 'p_white', 'p_blue', 'brick', 'dplaster', 'conc', 'conc2', 'road', 'pave', 'shutter', 'wood', 'metal', 'tin', 'flat', 'glass', 'grass', 'soil', 'bark', 'straw']
 def run(a, *f, n=0, q=170, srgb=True, lin=False): subprocess.run([K, 'create', *(['--format', 'R8G8B8A8_SRGB' if srgb == 'a' else 'R8G8B8_SRGB', '--assign-oetf', 'srgb', '--encode', 'basis-lz', '--clevel', '2', '--qlevel', str(q)] if not lin else ['--format', 'R8G8B8_UNORM', '--assign-oetf', 'linear', '--encode', 'uastc', '--uastc-quality', '1', '--uastc-rdo', '--uastc-rdo-l', '1.5', '--zstd', '18']), '--generate-mipmap', '--threads', '2', *(['--layers', str(n)] if n else []), *f, O + a], check=True); print(a, os.path.getsize(O + a) // 1024, 'KB')
 C, N = [], []
 for m in L:

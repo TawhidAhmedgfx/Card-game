@@ -23,6 +23,12 @@ with sync_playwright() as pw:
     # alone, without any server
     b(A, 'বটের সাথে').click(); b(side(A), 'খেলা শুরু').click(); phase(A, 'play'); A.wait_for_function("__dz.hud.duel?.ph==='ready'", polling=200); A.wait_for_timeout(1500); shot(A, 'ready'); ok('the weapon chosen in the menu is in my hands', bool(A.wait_for_function("__dz.hud.me.guns[0]?.k==='ak'", polling=200, timeout=9000))); ok('its own ground, its own hands', A.evaluate('!!__dz.bera&&!!__dz.rig&&__dz.eyes&&__dz.set.rules.goal===7&&__dz.set.seats.length===10'))
     A.wait_for_function("__dz.hud.duel?.ph==='fight'", polling=200); A.wait_for_timeout(2500); shot(A, 'fight')
+    # every round on another ground: the referee of the practice is in this window, its clock is put forward
+    for i, (k, name) in enumerate((('school', 'ভুট্টর স্কুল মাঠ'), ('filter', 'ফিলটার'), ('palan', 'বড় পালান'), ('bazar', 'বেড়া বাজার'))):
+        A.wait_for_function("__dz.hud.duel?.ph==='fight'", polling=200); A.evaluate("()=>{const m=__dz.link.match; m.duel.s.end=0; m.at(0).hp=100}"); A.wait_for_function("__dz.hud.duel?.ph==='pause'", polling=100); A.wait_for_timeout(900); ok(f'the next ground is named: {name}', name in A.locator('[data-dz]').first.inner_text()); i or shot(A, 'pause')
+        A.wait_for_function(f"__dz.hud.duel?.ph==='ready'&&__dz.hud.duel.round==={i + 2}", polling=100); A.wait_for_timeout(300); i or shot(A, 'change'); A.wait_for_function(f"__dz.bera.now==='{k}'&&__dz.here", polling=100, timeout=15000); A.wait_for_timeout(300 if i else 1600); shot(A, f'round{i + 2}'); ok(f'round {i + 2} is played on {k}', (i or name in A.locator('[data-dz]').first.inner_text()) and A.evaluate("Math.hypot(__dz.me.x-__dz.zone[0].x,__dz.me.z-__dz.zone[0].z)<47&&[...__dz.men.values()].filter(m=>m.kind==='man').every(m=>Math.hypot(m.x-__dz.zone[0].x,m.z-__dz.zone[0].z)<47)"))
+        if i == 2: A.evaluate("()=>{const d=__dz.link.match.duel.s; d.a=Math.min(d.a,2); d.b=Math.min(d.b,2)}")
+    ok('nothing pulls my view', A.evaluate("__dz.help.target===null"))
     def out(p): p.evaluate('onShellBack()'); b(p, 'বের হও').last.click(); b(p, 'বটের সাথে').wait_for()
     out(A)
     # a room with a code
