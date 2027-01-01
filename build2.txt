@@ -1,0 +1,41 @@
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+[33m[PLUGIN_TIMINGS] JavaScript callbacks ran for 3.2s of the 3.3s build (95%).
+
+  total  %build  calls    avg   max  callback
+   2.7s     83%      1   2.7s  2.7s  plugin vite:worker · load
+   2.5s     77%      3  848ms  2.5s  plugin @tailwindcss/vite:generate:build · transform
+      -       -     72      -     -  plugin vite:asset · load
+
+A "-" means calls of that hook overlapped, so their times include other work.
+To see how much CPU time that hook uses, run the build with `node --cpu-prof`.
+Some callbacks overlapped, so the rows add up to more than 3.2s.
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+[39m
+Updated 1 path from the index
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] shared/dz/config.ts is dynamically imported by src/lanline.ts but also statically imported by shared/dz/car.ts, shared/dz/clock.ts, shared/dz/duel.ts, shared/dz/ice.ts, shared/dz/lobby.ts, ..., dynamic import will not move module into another chunk.
+[39m
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\plaxo\win-unpacked\Plaxo.exe
+  • building        target=nsis file=D:\a\Card-game\Card-game\out-win\plaxo\Plaxo-Setup.exe archs=x64 oneClick=false perMachine=false
+  • no code signing certificate configured, signing is skipped  path=C:\Users\RUNNER~1\AppData\Local\Temp\t-pkYshq\elevate-staging-1\resources\elevate.exe
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\plaxo\Plaxo-Setup.__uninstaller.exe
+  • no code signing certificate configured, signing is skipped  path=D:\a\Card-game\Card-game\out-win\plaxo\Plaxo-Setup.exe
+{"ok":true,"app":"plaxo","version":"4.2.0","open":true,"fresh":true,"relay":false}

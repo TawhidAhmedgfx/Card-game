@@ -1,0 +1,39 @@
+Notun version ache kina dekhchi...
+Plaxo-Setup.exe namche...
+Plaxo.apk namche...
+Dead-Zone-Setup.exe namche...
+Dead-Zone.apk namche...
+Plaxo-Source.zip namche...
+Hoye geche. Version 4.1.0
+PC te: Plaxo-Setup.exe ba Dead-Zone-Setup.exe te double click. Phone e: .apk file ta pathao.
+Notun version ache kina dekhchi...
+Plaxo.apk namche...
+Hoye geche. Version 4.1.0
+PC te: Plaxo-Setup.exe ba Dead-Zone-Setup.exe te double click. Phone e: .apk file ta pathao.
+.:
+total 332710
+drwxr-xr-x 1 runneradmin 197121         0 Jan  1 04:26 .
+drwxr-xr-x 1 runneradmin 197121         0 Jan  1 04:26 ..
+-rwxr-xr-x 1 runneradmin 197121 108517211 Jan  1 04:25 Dead-Zone-Setup.exe
+-rw-r--r-- 1 runneradmin 197121   6245862 Jan  1 04:25 Dead-Zone.apk
+-rw-r--r-- 1 runneradmin 197121      5007 Dec 31 14:28 Get-Latest.bat
+drwxr-xr-x 1 runneradmin 197121         0 Jan  1 04:26 Old
+-rwxr-xr-x 1 runneradmin 197121 108717166 Jan  1 04:25 Plaxo-Setup.exe
+-rw-r--r-- 1 runneradmin 197121 110798179 Jan  1 04:26 Plaxo-Source.zip
+-rw-r--r-- 1 runneradmin 197121   6381030 Jan  1 04:26 Plaxo.apk
+-rw-r--r-- 1 runneradmin 197121      1502 Dec 31 14:28 README.txt
+-rw-r--r-- 1 runneradmin 197121       399 Dec 31 14:28 VERSION.txt
+-rw-r--r-- 1 runneradmin 197121         5 Jan  1 04:25 keep.txt
+
+Old:
+total 9
+drwxr-xr-x 1 runneradmin 197121   0 Jan  1 04:26 .
+drwxr-xr-x 1 runneradmin 197121   0 Jan  1 04:26 ..
+-rw-r--r-- 1 runneradmin 197121   4 Jan  1 04:26 Plaxo.apk
+-rw-r--r-- 1 runneradmin 197121 399 Dec 31 14:28 VERSION.txt
+release: v4.1.0 Dead-Zone-Setup.exe Dead-Zone-Setup.exe.sha256 Dead-Zone.apk Dead-Zone.apk.sha256 Plaxo-Setup.exe Plaxo-Setup.exe.sha256 Plaxo.apk Plaxo.apk.sha256 Tash-Adda.apk
+     the source is whole
+     words
+     the one before is kept
+     nothing else is touched
+ok   the folder is complete
